@@ -16,7 +16,7 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.0.6">
+    <meta name="version" content="1.0.0.7">
     <meta name="channel-category" content="humor">
     <meta name="channel-id" content="4KnYID2jTzEtZW9bMio4">
     <meta name="channel-name" content="Os Caras de Pau TV">
@@ -1146,7 +1146,7 @@
             
             <div class="custom-controls" id="custom-controls">
                 <div class="playback-controls" id="playbackControls">
-                    
+                    <button class="control-btn" id="rewind10Btn" title="Retroceder 10 segundos">-10s</button>
                     <button class="control-btn" id="restartBtn" title="Voltar ao início">⏮ Início</button>
                     <button class="control-btn" id="liveBtn" title="Ir para Ao Vivo"><span class="live-dot" id="liveDot"></span> AO VIVO</button>
                 </div>
@@ -1239,7 +1239,7 @@
         
  <div class="contact-info">Contato: ㅤ@email.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.0.6
+            Versão 1.0.0.7
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -2422,7 +2422,7 @@ function calculateExpectedTime(duration) {
         // CONFIGURAÇÕES DO CANAL
 
         const TV_PROGRAMS = [{"id":0,"name":"","totalVideos":0,"videos":[]}];
-        const TV_PLAYLIST = [{"id":0,"name":"Os Caras de Pau","url":"PTVX::551G1whz1aQ7MB0kkQBpWbFQiZv5yNxwV62R2/vYO34U/kRmSY4ztHU7q0QWTKBilIdmx/dV5Tk5PRL18bRw5MC6ZGH6nmgf+mQZDQ=="},{"id":1,"name":"Os Caras de Pau","url":"PTVX::eM8XCB7e8PH9UG+jRom4kjw0I92XQmioJz69wMrQOweRQFTjFqKHz5PMA0yrZGsGuzUGq+euQnq7F0N3HxO0/xjm/a8JRAfR8fMLBw=="},{"id":2,"name":"Os Caras de Pau","url":"PTVX::ej2ml7dwp6ARuJI9MMGiyQmE7+Ury6Mt9TFaDgbGi0DeE76MLcQHWDXy3sa89GbO2ldJc81N8xZzaKWRTmy+7jECqbCqo/h5YEbyng=="},{"id":3,"name":"Os Caras de Pau","url":"PTVX::wm3SVufRr6CQv6Y0h9hVdiJaGBWPdKYuQix/11fYcYQBTFfoYGka0XcTNWDR8048ZVboZ0UDfXtjEjvpZyEYIzBNW48ZbVgz8/d1Vg=="},{"id":4,"name":"Os Caras de Pau","url":"PTVX::yhm4NgiZZ5jIiOiHcISJSnLL7t/1h1NqzJ8h/0GvxH7UInGoaZ8vIjQZIiogBa7g4Zro/tta9RlFw5d56K/vD2weZmYWCDKeWv1bxQ=="},{"id":5,"name":"Os Caras de Pau","url":"PTVX::WhvS05y7KNjoqw1Rl2XIhhdTcC5qtE5J5N2ujX8VUnArDx8OadFayUeKpCPxNC6X1CfdvHDR+QkGGIG+FB9WbqecikXK+UayFb2DLw=="},{"id":6,"name":"Os Caras de Pau","url":"PTVX::hcIz6mysXc3j6VwO96KSaFcxbkP1yIsLtpnBF28MHRc71G66A87zQKeFMhTmZa9xXHe25HPDjpFuLs+7oh5YIz5WvUcfIBGCvuog4Q=="},{"id":7,"name":"Os Caras de Pau","url":"PTVX::0iix+PwgoXlh3BKpSV2mRYgRPA7YMYphz5xyZDnXYTWkGbD6EK3S6pP2NpUMa9EHHB1wpnWNms6yQmzw0G2B8EE5pOvdpIcNQeiBsw=="},{"id":8,"name":"Os Caras de Pau","url":"PTVX::Jupe9nFPdYnct6NwDIhZjYkriVGN0Q9BXcSRe8/20i6V1o3WZBJLyDihjpQVsFn2dWcAPxMLHzLZFuTGxC5Phn9gaEdmJ0c4bIDpfQ=="},{"id":9,"name":"Os Caras de Pau","url":"PTVX::TcD2Pf6uA0NnyfPNwvljD7FHQpRq34R1d4v/hly4pa6is3ymiRJ8hOmnSjpiJ9BmG8d5RlU3QjwhG/Yk/F6ee2SkxZwG0QV+eTtcIw=="},{"id":10,"name":"Os Caras de Pau","url":"PTVX::SxPtzxQ/rkd7IBa/NgPNSqhu0lBuMIoBuMrIwSIcmLWXQ6ammcmlhhDoLBFQkoIe0ZsILu/jfpWxoz5jdqfFtG7fZoXKs54PeZFHvw=="},{"id":11,"name":"Os Caras de Pau","url":"PTVX::gwowUYrz0hUkDYAK9uMMhMFbcOTvwiXGoVteTcJkmPlnEn2jxjl0rVqH/EpDfx8xX8o+f/iOIP3HOz9pNlgIdGu+WBcnG4CX+rhRzQ=="},{"id":12,"name":"Os Caras de Pau","url":"PTVX::VVLTEQoV9IWxiMqjj9urFEkoHvWwU6YZrlx+atK1rX8+XVpkzE86c4qAFeJcK8k+hqapMEgFQG2arybxBahJjXR1z6eiU6JaBjeyMg=="},{"id":13,"name":"Os Caras de Pau","url":"PTVX::hqmT7hqIdS6gkDyTYMTF+xBYavl1zX9bHPYFcZSjnlhQa0WFWal+W6LfHC0AyivZZ66cTsc5/eZCigICymNMWkDcN9rlDZpHhek80w=="}];
+        const TV_PLAYLIST = [{"id":0,"name":"Os Caras de Pau","url":"PTVX::SaLS5cwemts9O58df+DTJw0VO1ftm/PfLzcqqni7LdJMHsSd4ckcwJ4Avb/GJg/SPtHzAwvv65MylC5oD1NrfDlKz8mjgMvbPJoMQg=="},{"id":1,"name":"Os Caras de Pau","url":"PTVX::zK0ApQq/fDkUIBAKMAeG6+XlSarMLwHU9iAesWDTfC6n91P80l3+cceYBhFwj4QzRNyBV1tTKSBcFjTuLrwthxE9wupTfrjNpCLktA=="},{"id":2,"name":"Os Caras de Pau","url":"PTVX::3aqwVdOIV6P7OGJLf7XyhGw1OHc7bPqaEKostb8jxzbWkKUWYEH8O6YgW8MMMH6IxI8FfLgRPw11XtSYxra/lMt1ZUzDs+M0xoOEtw=="},{"id":3,"name":"Os Caras de Pau","url":"PTVX::qdXBuTqoteaxRmo2mVKZP3wgkZNbdEBARg8ULCb4cx9p+OQPEgX1s/cPonJFUtG7FCFYsE3in1LLiMYQSRfRh3TVvGo+ipDOB+N3hQ=="},{"id":4,"name":"Os Caras de Pau","url":"PTVX::P8jsIgIphVkOQQmfk5cZXZ58kzebUl2hNFEkLDysjN1dROPVWyLIs61yBN/FIDuZGaCUfX+zIuU1VPd55OhyqXbOQ0QhLpYy2kDd7g=="},{"id":5,"name":"Os Caras de Pau","url":"PTVX::FIBXbLsBHFDb9qlx2+qqxL8qvKmnRzF8iN5j9QiZWDAxbS15n1N9IMFe8f680X0Ze7MFIyKKStELchuheZ8nTcXscTaZs2qaGtXn9Q=="},{"id":6,"name":"Os Caras de Pau","url":"PTVX::6BWKxdPFv10anwMWaYBch7HQ6Zf6hir1oIumCUFeFOJbNucX/nxocRaYFKG3JiGTwvFc59LOy26xOtc0w36I87ZxKde8PtqHZsdhHw=="},{"id":7,"name":"Os Caras de Pau","url":"PTVX::HSsIX6CN1b5YERw2ge6m1/m/rmdDWM5C5lMNK1hwXTE49SXyBcIy/Fnxtk+e7VVtHuQp8mAIUi7aum1k6kWA0dxIU+rOaaTWUA3EfQ=="},{"id":8,"name":"Os Caras de Pau","url":"PTVX::tlJK9KyJ0MFhME79kzulfCkAGY7Mb5CGYChEZ2mxoDXbHd1Lfw/+gE7H9Hoi79r2FaDX/vtc7lMpk37MaRZixrhcVXKRlMYt0cTa1g=="},{"id":9,"name":"Os Caras de Pau","url":"PTVX::GAkdQUGlixX29PIuEL354XDzvRErHLE+fOUTgkEPfLnKm+JL2UEekVtL17nkTr07aEnM0Tb8Z13PL5P/KnY9PWJKM66dd21mcdxJ5w=="},{"id":10,"name":"Os Caras de Pau","url":"PTVX::R4ZFlBGXm0QunpEUPYfAsJFdQFiycbaC5hYDzsUgM3UgQFiCpbZeSqc0j7ig2KhomuMt7Y5yUY7v3yB06kUWMfBfbYZI/IffPNMozw=="},{"id":11,"name":"Os Caras de Pau","url":"PTVX::Bb3ZBrI4byPwwOfZIKMw0nqKoYDkKjBC5562NYj9IdJ9hsnJDsWNm5u+zEFOEIeU7zM/qhg2XUG0CyIPsqbo/rfjdVS9uv2O2h810g=="},{"id":12,"name":"Os Caras de Pau","url":"PTVX::fP1CiIlLpqJEazkflECzgqSVr1/7LePnikQsIx/tQvng9DcYcTz92xrgXwWIf+J33LlFDdm+INZjsZKfABQHfSdccmXIuTNHPT4rYA=="},{"id":13,"name":"Os Caras de Pau","url":"PTVX::OSqfizs+avHmlmV1cAbHl74+hxfCcLldUVEVTpyY5HA3ahMEbGCSclMxkMbgBvhfcu+02apEo7iZg6sCV8hHzhSOox5jbfOXUSvOOA=="}];
         const PROGRAMMING_MODE = "playlist";const TOTAL_PROGRAMS = 1;
         const TOTAL_PLAYLIST_VIDEOS = 14;
         const PROGRAM_VIDEO_COUNTS = [0];
@@ -2442,7 +2442,7 @@ function calculateExpectedTime(duration) {
         
         const RELEASE_DATE = "2026-02-17";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.0.6";
+        const CHANNEL_VERSION = "1.0.0.7";
         const CHANNEL_ID = "4KnYID2jTzEtZW9bMio4";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
