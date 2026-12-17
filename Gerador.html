@@ -2625,13 +2625,12 @@ function determinarDataEstreia(dadosGerador) {
                 }
             } catch(e) {}
             
-            // 🔒 Camada 5b: verifica domínio
-            const allowed = ['canaisdetv.online', 'localhost', '127.0.0.1'];
+            // 🔒 Camada 5b: independente do domínio (GitHub Pages e HTTPS)
             const host = (location.hostname || '').toLowerCase();
-            const okDomain = allowed.some(function(d) { return host.indexOf(d) !== -1; });
-            if (!okDomain) {
-                console.warn('🚫 [PROTEÇÃO] Domínio não autorizado:', host);
-                document.body.innerHTML = '<div style="padding:40px;text-align:center;font-family:Arial;color:#fff;background:#1a1a2e;min-height:100vh;"><h2>Conteúdo não autorizado</h2><p>Este canal só funciona em: ' + allowed.join(', ') + '</p></div>';
+            const isLocal = host === 'localhost' || host === '127.0.0.1';
+            if (location.protocol !== 'https:' && !isLocal) {
+                console.warn('🚫 [PROTEÇÃO] A página exige HTTPS:', location.href);
+                document.body.innerHTML = '<div style="padding:40px;text-align:center;font-family:Arial;color:#fff;background:#1a1a2e;min-height:100vh;"><h2>Conexão não segura</h2><p>Abra este canal usando HTTPS.</p></div>';
                 return false;
             }
             
@@ -3026,7 +3025,7 @@ let donationSystem = {
                     channelId: CHANNEL_ID,
                     amount: amount,
                     paymentType: 'donation',
-                    payerEmail: (currentUserChannel && currentUserChannel.email) ? currentUserChannel.email : ('anon-' + Date.now() + '@canaisdetv.online'),
+                    payerEmail: (currentUserChannel && currentUserChannel.email) ? currentUserChannel.email : ('anon-' + Date.now() + '@anonymous.invalid'),
                     payerId: (currentUserChannel && currentUserChannel.uid) ? currentUserChannel.uid : 'anon-' + Date.now(),
                     payerName: (currentUserChannel && (currentUserChannel.displayName || currentUserChannel.email)) ? (currentUserChannel.displayName || currentUserChannel.email) : 'Visitante Anonimo'
                 })
@@ -5854,7 +5853,7 @@ if (slotIndex === currentPlayingSlot) {
             btn.addEventListener('click', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
-                var url = 'https://canaisdetv.online/comercial.html?channelId=${channelId}';
+                var url = new URL('../comercial.html?channelId=${channelId}', window.location.href).href;
                 if (currentUserChannel && currentUserChannel.uid) {
                     window.open(url, '_blank');
                     return;
@@ -9784,7 +9783,7 @@ async function publicarCanal(nomeCanal, dadosGerador) {
             const nomeArquivo = nomeCanal.toLowerCase()
                 .replace(/[^a-z0-9]/g, '-')
                 .replace(/-+/g, '-') + '.html';
-            const urlCanal = `https://canaisdetv.online/canais/${nomeArquivo}`;
+            const urlCanal = new URL('canais/' + nomeArquivo, document.baseURI).href;
             
             return {
                 url: urlCanal,
@@ -10482,7 +10481,7 @@ async function iniciarPublicacao() {
             isAdultContent: !!dadosNormalizados.isAdultContent,
             isOffline: dadosNormalizados.isOffline === true,
             logo: dadosNormalizados.logo || DEFAULT_LOGO,
-            url: (typeof resultado !== 'undefined' && resultado && resultado.url) ? resultado.url : ((typeof tvData !== 'undefined' && tvData && tvData.url) ? tvData.url : dadosNormalizados.url) || ('https://canaisdetv.online/canais/' + channelId + '.html'),   /* [v74-patcher:p1] */
+            url: (typeof resultado !== 'undefined' && resultado && resultado.url && !/canaisdetv\\.online/i.test(resultado.url)) ? resultado.url : new URL('canais/' + channelId + '.html', document.baseURI).href,   /* GitHub Pages: URL relativa ao site */
             programmingMode: dadosNormalizados.programmingMode || 'grade',
             releaseDate: releaseDate || dadosNormalizados.releaseDate || '',
             programNames: __programNames,
@@ -10681,7 +10680,7 @@ async function iniciarPublicacao() {
                             const nomeArquivo = channel.name.toLowerCase()
                                 .replace(/[^a-z0-9]/g, '-')
                                 .replace(/-+/g, '-') + '.html';
-                            const urlCanal = channel.url || `https://canaisdetv.online/canais/${nomeArquivo}`;
+                            const urlCanal = (channel.url && !/canaisdetv\\.online/i.test(channel.url)) ? channel.url : new URL('canais/' + nomeArquivo, document.baseURI).href;
                             
                             const isOffline = channel.isOffline || false;
                             const visibility = channel.visibility || 'brazil';
@@ -10860,7 +10859,7 @@ console.log('---');
                             const actionButtonsHTML = (isSuspended || isAccountSuspended)
                                 ? `<button class="download-channel" data-id="${channel.id}" data-url="${urlCanal}" data-name="${channel.name}">Baixar canal</button>
                                    <button class="delete-channel delete-button" data-id="${channel.id}">Apagar</button>`
-                                : `${urlCanal && urlCanal !== 'https://canaisdetv.online/canais/.html' ?
+                                : `${urlCanal ?
                                     `<button class="watch-channel" data-id="${channel.id}" data-url="${urlCanal}">Abrir ${channel.name}</button>` : ''}
                                    <button class="edit-channel" data-id="${channel.id}">Editar</button>
                                    <button class="monetize-channel" data-id="${channel.id}">Monetizar</button>
@@ -14592,7 +14591,7 @@ window.fetch = function(input, init){
     yc.style.display = 'block';
     yc.innerHTML = '';
 
-    var origin = window.location.origin || 'https://canaisdetv.online';
+    var origin = window.location.origin;
     var url = 'https://www.youtube.com/embed/live_stream' +
               '?channel=' + encodeURIComponent(channelId) +
               '&autoplay=1' +
@@ -14883,4 +14882,5 @@ window.fetch = function(input, init){
     setInterval(hide, 2000);
   } catch(e){}
 })();
+
     
