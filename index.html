@@ -11,11 +11,11 @@
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <meta name="language" content="Portuguese">
 <meta name="revisit-after" content="3 days">
-<link rel="canonical" href="https://canaisdetv.online/">
+<link rel="canonical" href="https://playtronic.github.io/canaisdetvonline/">
 
 <!-- ═══════════ OPEN GRAPH ═══════════ -->
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://canaisdetv.online/">
+<meta property="og:url" content="https://playtronic.github.io/canaisdetvonline/">
 <meta property="og:title" content="Canais de TV Online - Assista TV grátis, crie seu canal">
 <meta property="og:description" content="Assista canais de TV online grátis: notícias, esportes, filmes, séries, animes e muito mais. Crie seu próprio canal de graça!">
 <meta property="og:image" content="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/logotv.png">
@@ -46,13 +46,13 @@
   "@type": "WebSite",
   "name": "Canais de TV Online",
   "alternateName": "Canais de TV",
-  "url": "https://canaisdetv.online/",
+  "url": "https://playtronic.github.io/canaisdetvonline/",
   "description": "Assista canais de TV online grátis. Crie seu próprio canal de TV online de graça!",
   "inLanguage": "pt-BR",
   "publisher": {
     "@type": "Organization",
     "name": "Playtronic",
-    "url": "https://canaisdetv.online/",
+    "url": "https://playtronic.github.io/canaisdetvonline/",
     "logo": {
       "@type": "ImageObject",
       "url": "https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/logotv.png"
@@ -65,7 +65,7 @@
   },
   "potentialAction": {
     "@type": "SearchAction",
-    "target": "https://canaisdetv.online/?q={search_term_string}",
+    "target": "https://playtronic.github.io/canaisdetvonline/?q={search_term_string}",
     "query-input": "required name=search_term_string"
   }
 }
@@ -525,7 +525,7 @@ footer.site-footer{
     <div class="cta-title">Crie seu próprio canal de TV online de graça!</div>
     <div class="cta-desc">Monte sua programação, adicione comerciais e ganhe dinheiro com assinaturas e anúncios.</div>
   </div>
-  <a href="https://canaisdetv.online/Gerador" class="cta-button" target="_blank" rel="noopener">Criar meu canal</a>
+  <a href="https://playtronic.github.io/canaisdetvonline/Gerador" class="cta-button" target="_blank" rel="noopener">Criar meu canal</a>
 </div>
 
 <div id="status"><div class="spinner"></div><p>Carregando canais...</p></div>
@@ -537,12 +537,12 @@ footer.site-footer{
     <div class="cta-title">Pronto para ter seu próprio canal de TV?</div>
     <div class="cta-desc">É grátis, rápido e sem complicação. Monte sua programação, adicione comerciais e comece a monetizar hoje.</div>
   </div>
-  <a href="https://canaisdetv.online/Gerador" class="cta-button" target="_blank" rel="noopener">Criar meu canal agora</a>
+  <a href="https://playtronic.github.io/canaisdetvonline/Gerador" class="cta-button" target="_blank" rel="noopener">Criar meu canal agora</a>
 </div>
 
 <!-- ═══════════ RODAPÉ ═══════════ -->
 <footer class="site-footer">
-  <div class="footer-line">CANAISDETV.ONLINE - TODOS OS DIREITOS RESERVADOS</div>
+  <div class="footer-line">CANAIS DE TV ONLINE - TODOS OS DIREITOS RESERVADOS</div>
   <div class="footer-divider"></div>
   <div class="footer-line footer-contact">
     Contato: <a href="mailto:playtronic@mail.com">playtronic@mail.com</a>
@@ -785,21 +785,6 @@ async function loadAll(){
 
     await Promise.all(channels.map(async c => {
       try {
-        const s = await rtdb.ref('onlineUsers/' + c.id).once('value');
-        if (s.exists()){
-          const v = s.val(); const now = Date.now(); let cnt = 0;
-          Object.keys(v).forEach(k => {
-            const viewer = v[k]; if (!viewer) return;
-            const hb = viewer.lastHeartbeat || viewer.timestamp || 0;
-            if (now - hb < 90000) cnt++;
-          });
-          c.onlineCount = cnt;
-        }
-      } catch(e){}
-    }));
-
-    await Promise.all(channels.map(async c => {
-      try {
         const s = await rtdb.ref('channelStats/' + c.id).once('value');
         if (s.exists()){
           const v = s.val() || {};
@@ -815,7 +800,7 @@ async function loadAll(){
     render();
     statusEl.style.display = 'none';
 
-    setInterval(refreshOnlineCounts, 60000);
+    setupOnlineListeners(channels);
   } catch(e){
     console.error(e);
     statusEl.innerHTML = '<p style="color:#ef4444">Erro ao carregar canais. Recarregue a página.</p>';
@@ -824,23 +809,58 @@ async function loadAll(){
   }
 }
 
-async function refreshOnlineCounts(){
-  await Promise.all(allChannels.map(async c => {
-    try {
-      const s = await rtdb.ref('onlineUsers/' + c.id).once('value');
-      let cnt = 0;
-      if (s.exists()){
-        const v = s.val(); const now = Date.now();
-        Object.keys(v).forEach(k => {
-          const viewer = v[k]; if (!viewer) return;
-          const hb = viewer.lastHeartbeat || viewer.timestamp || 0;
-          if (now - hb < 90000) cnt++;
-        });
-      }
-      c.onlineCount = cnt;
-    } catch(e){}
-  }));
+// Contagem em tempo real dos espectadores usando listeners do Realtime Database.
+const onlineViewerCache = Object.create(null);
+const onlineViewerListeners = Object.create(null);
+let onlineExpiryTimer = null;
+
+function countActiveViewers(viewers) {
+  if (!viewers || typeof viewers !== 'object') return 0;
+  const now = Date.now();
+  let count = 0;
+  Object.keys(viewers).forEach(key => {
+    const viewer = viewers[key];
+    if (!viewer) return;
+    const heartbeat = Number(viewer.lastHeartbeat || viewer.timestamp || 0);
+    if (heartbeat > 0 && now - heartbeat < 45000) count++;
+  });
+  return count;
+}
+
+function updateChannelOnlineCount(channel) {
+  channel.onlineCount = countActiveViewers(onlineViewerCache[channel.id]);
+}
+
+function recountAllOnlineCounts() {
+  allChannels.forEach(updateChannelOnlineCount);
   render();
+}
+
+function setupOnlineListeners(channels) {
+  // Remove listeners anteriores para evitar duplicações.
+  Object.keys(onlineViewerListeners).forEach(channelId => {
+    try { rtdb.ref('onlineUsers/' + channelId).off('value', onlineViewerListeners[channelId]); } catch (e) {}
+    delete onlineViewerListeners[channelId];
+    delete onlineViewerCache[channelId];
+  });
+
+  channels.forEach(channel => {
+    const viewersRef = rtdb.ref('onlineUsers/' + channel.id);
+    const listener = snapshot => {
+      onlineViewerCache[channel.id] = snapshot.exists() ? (snapshot.val() || {}) : {};
+      updateChannelOnlineCount(channel);
+      render();
+    };
+    onlineViewerListeners[channel.id] = listener;
+    viewersRef.on('value', listener, error => {
+      console.warn('Não foi possível acompanhar espectadores em tempo real do canal ' + channel.name + ':', error);
+    });
+  });
+
+  // O listener recebe alterações instantaneamente. Esta verificação local faz
+  // espectadores sem heartbeat expirarem mesmo quando o nó não recebe novos eventos.
+  if (onlineExpiryTimer) clearInterval(onlineExpiryTimer);
+  onlineExpiryTimer = setInterval(recountAllOnlineCounts, 10000);
 }
 
 function matchesSearch(c){
