@@ -484,25 +484,50 @@ function waitForRegenFrame(){
 
 async function verificarHtmlPublicado(url, channelId, version){
   var lastError = 'HTML ainda não está acessível';
-  for (var tentativa = 1; tentativa <= 10; tentativa++) {
+  var ultimaVersao = '(não identificada)';
+  var ultimoId = '(não identificado)';
+  var totalTentativas = 72;
+  for (var tentativa = 1; tentativa <= totalTentativas; tentativa++) {
     try {
       var alvo = new URL(url, window.location.href);
-      if (alvo.origin !== window.location.origin) throw new Error('URL publicada fora do domínio atual');
-      if (!/\/canais\//.test(alvo.pathname)) throw new Error('URL não corresponde à pasta pública /canais/');
+      if (alvo.origin !== window.location.origin) {
+        throw new Error('URL publicada fora do domínio atual: ' + alvo.origin);
+      }
       alvo.searchParams.set('_verificacao', Date.now() + '-' + tentativa);
-      var resp = await fetch(alvo.href, { method: 'GET', cache: 'no-store' });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      var html = await resp.text();
-      var doc = new DOMParser().parseFromString(html, 'text/html');
-      var idPublicado = doc.querySelector('meta[name=\"channel-id\"]');
-      var versaoPublicada = doc.querySelector('meta[name=\"version\"]');
-      if (!idPublicado || idPublicado.content !== String(channelId)) throw new Error('ID do canal não confere no HTML publicado');
-      if (!versaoPublicada || versaoPublicada.content !== String(version)) throw new Error('Versão publicada não confere (esperada ' + version + ')');
-      return { ok: true, url: alvo.href };
-    } catch(e) { lastError = e.message || String(e); }
-    await new Promise(function(resolve){ setTimeout(resolve, 1200); });
+      var resp = await fetch(alvo.href, {
+        method: 'GET', cache: 'no-store',
+        headers: {'Cache-Control':'no-cache, no-store, must-revalidate','Pragma':'no-cache','Expires':'0'}
+      });
+      if (resp.status === 200) {
+        var html = await resp.text();
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var idPublicado = doc.querySelector('meta[name="channel-id"]');
+        var metaVersao = doc.querySelector('meta[name="version"]');
+        ultimoId = idPublicado ? (idPublicado.content || '').trim() : '(meta ausente)';
+        var metaVersion = metaVersao ? (metaVersao.content || '').trim() : null;
+        var versionMatch = html.match(/Versão\s+([\d.]+)/i);
+        ultimaVersao = (versionMatch && versionMatch[1]) || metaVersion || '(meta ausente)';
+        if (ultimoId === String(channelId) && ultimaVersao === String(version)) {
+          console.info('[Admin] Publicação confirmada na tentativa ' + tentativa + ': canal ' + channelId + ', versão ' + ultimaVersao);
+          return {ok:true,url:alvo.href,version:ultimaVersao,attempts:tentativa};
+        }
+        if (ultimoId !== String(channelId)) {
+          lastError = 'HTML ainda não corresponde ao canal esperado (encontrado: ' + ultimoId + '; esperado: ' + channelId + '). Tentativa ' + tentativa + '/' + totalTentativas;
+        } else {
+          lastError = 'Versão online ' + ultimaVersao + '; aguardando ' + version + '. Tentativa ' + tentativa + '/' + totalTentativas;
+        }
+        console.info('[Admin] ' + lastError);
+      } else {
+        lastError = 'HTTP ' + resp.status + ' ao consultar o HTML; tentativa ' + tentativa + '/' + totalTentativas;
+        console.info('[Admin] ' + lastError + '; repetindo verificação...');
+      }
+    } catch(e) {
+      lastError = (e && e.message) ? e.message : String(e);
+      console.warn('[Admin] Verificação ' + tentativa + '/' + totalTentativas + ' falhou: ' + lastError);
+    }
+    if (tentativa < totalTentativas) await new Promise(function(resolve){setTimeout(resolve,5000)});
   }
-  return { ok: false, error: lastError };
+  return {ok:false,error:lastError + '. Último ID: ' + ultimoId + '; última versão: ' + ultimaVersao + '; versão esperada: ' + version + '. Foram feitas ' + totalTentativas + ' tentativas.'};
 }
 
 async function regenerarCanalComIframe(channelId, ownerUid, channelData){
