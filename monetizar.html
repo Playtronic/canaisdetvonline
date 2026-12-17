@@ -592,7 +592,7 @@ async function loadChannelData(){
   try{
     if(!currentUser)throw new Error('Usuário não autenticado');
     channelId=getUrlParameter('channelId');
-    if(!channelId){document.getElementById('loading').style.display='none';showError('ID do canal não especificado');setTimeout(()=>location.href='https://canaisdetv.online/Gerador',2000);return;}
+    if(!channelId){document.getElementById('loading').style.display='none';showError('ID do canal não especificado');setTimeout(()=>location.href='Gerador',2000);return;}
     await verifyChannelAccess(channelId);
     const doc=await db.collection('users').doc(currentUser.uid).collection('channels').doc(channelId).get();
     if(!doc.exists)throw new Error('Canal não encontrado');
@@ -671,7 +671,7 @@ async function loadChannelData(){
     document.getElementById('loading').style.display='none';
     showError('Erro: '+error.message);
     if(error.message.includes('acesso')||error.message.includes('segurança')||error.message.includes('sessão')){
-      setTimeout(()=>location.href='https://canaisdetv.online/Gerador',3000);
+      setTimeout(()=>location.href='Gerador',3000);
     }
   }
 }
@@ -866,11 +866,11 @@ async function saveMonetization(){
     originalMonetizationData=JSON.parse(JSON.stringify(monetizationData));
     document.getElementById('saveBtn').disabled=true;
     showSuccess('✅ Configurações salvas! Redirecionando para o Gerador...');
-    setTimeout(()=>{location.href='https://canaisdetv.online/Gerador?channelId='+channelId+'&monetizationUpdated=true&source=monetizar';},2000);
+    setTimeout(()=>{location.href='Gerador?channelId='+channelId+'&monetizationUpdated=true&source=monetizar';},2000);
   }catch(error){
     showError('❌ Erro: '+error.message);
     if(error.message.includes('acesso')||error.message.includes('segurança')||error.message.includes('sessão')){
-      setTimeout(()=>location.href='https://canaisdetv.online/Gerador',3000);
+      setTimeout(()=>location.href='Gerador',3000);
     }
   }
 }
@@ -881,7 +881,7 @@ function showSuccess(m){const s=document.getElementById('successMessage');s.text
 document.addEventListener('DOMContentLoaded',function(){
   document.getElementById('saveBtn').addEventListener('click',saveMonetization);
   document.getElementById('cancelBtn').addEventListener('click',()=>{
-    location.href=channelId?'https://canaisdetv.online/Gerador?channelId='+channelId:'https://canaisdetv.online/Gerador';
+    location.href=channelId?'Gerador?channelId='+channelId:'Gerador';
   });
   document.getElementById('adsterraSmartlink').addEventListener('change',function(){document.getElementById('adsterraSettings').style.display=this.checked?'block':'none';checkForChanges();});
   document.getElementById('pixDonations').addEventListener('change',function(){document.getElementById('pixSettings').style.display=this.checked?'block':'none';checkForChanges();});
@@ -913,7 +913,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
   auth.onAuthStateChanged(async(user)=>{
     currentUser=user;
-    if(!user){showError('❌ Sessão expirada. Redirecionando...');setTimeout(()=>location.href='https://canaisdetv.online/Gerador',2000);return;}
+    if(!user){showError('❌ Sessão expirada. Redirecionando...');setTimeout(()=>location.href='Gerador',2000);return;}
     await loadChannelData();
   });
 });
