@@ -179,7 +179,7 @@ select option {
 </head>
 <body>
 
-<iframe id="regenFrame" src="https://canaisdetv.online/Gerador.html"></iframe>
+<iframe id="regenFrame" src="./Gerador.html"></iframe>
 
 <div class="login-screen" id="loginScreen" style="display:none">
   <h1>🛡️ Painel Admin</h1>
@@ -482,13 +482,42 @@ function waitForRegenFrame(){
   });
 }
 
+async function verificarHtmlPublicado(url, channelId, version){
+  var lastError = 'HTML ainda não está acessível';
+  for (var tentativa = 1; tentativa <= 10; tentativa++) {
+    try {
+      var alvo = new URL(url, window.location.href);
+      if (alvo.origin !== window.location.origin) throw new Error('URL publicada fora do domínio atual');
+      if (!/\\/canais\\//.test(alvo.pathname)) throw new Error('URL não corresponde à pasta pública /canais/');
+      alvo.searchParams.set('_verificacao', Date.now() + '-' + tentativa);
+      var resp = await fetch(alvo.href, { method: 'GET', cache: 'no-store' });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      var html = await resp.text();
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      var idPublicado = doc.querySelector('meta[name=\"channel-id\"]');
+      var versaoPublicada = doc.querySelector('meta[name=\"version\"]');
+      if (!idPublicado || idPublicado.content !== String(channelId)) throw new Error('ID do canal não confere no HTML publicado');
+      if (!versaoPublicada || versaoPublicada.content !== String(version)) throw new Error('Versão publicada não confere (esperada ' + version + ')');
+      return { ok: true, url: alvo.href };
+    } catch(e) { lastError = e.message || String(e); }
+    await new Promise(function(resolve){ setTimeout(resolve, 1200); });
+  }
+  return { ok: false, error: lastError };
+}
+
 async function regenerarCanalComIframe(channelId, ownerUid, channelData){
-  await waitForRegenFrame();
-  const win = regenFrame.contentWindow;
   try {
-    // 1) Chama o iframe só para gerar o HTML
+     var frameOk = await waitForRegenFrame();
+     if (!frameOk) throw new Error('Gerador não carregou. Confira se Gerador.html está publicado na mesma pasta do painel.');
+     const win = regenFrame.contentWindow;
+     if (!win || typeof win.__regenerateChannel !== 'function') throw new Error('Função de regeneração do Gerador indisponível');
+     // Recria o HTML com os dados completos atuais e aguarda a publicação.
     const result = await win.__regenerateChannel(channelId, ownerUid, channelData);
-    if (!result.success) return result;
+     if (!result || !result.success) return result || { success:false, error:'Gerador não retornou confirmação' };
+     var online = await verificarHtmlPublicado(result.url, channelId, result.version);
+     if (!online.ok) return { success:false, error:'O gerador retornou sucesso, mas o HTML não foi confirmado online: ' + online.error };
+     result.url = new URL(result.url, window.location.href).href;
+     result.onlineVerified = true;
 
     // 2) Salva metadados no Firestore — do contexto do painel admin (SDK próprio)
     const now = firebase.firestore.FieldValue.serverTimestamp();
@@ -611,6 +640,7 @@ function rpShowSummary(ok, fail, skip, total){
 // REPUBLICAR TODOS (sem confirmação)
 // ═══════════════════════════════════════════════════════════════
 document.getElementById('btnRepublishAll').addEventListener('click', async function(){
+  if (!confirm('Confirma a republicação de TODOS os canais do Canais de TV Online? Cada HTML será recriado com as configurações atuais e o painel verificará se ficou online.')) return;
   if (isRepublishing) {
     console.log('[Admin] Já existe uma republicação em andamento.');
     return;
@@ -658,7 +688,7 @@ document.getElementById('btnRepublishAll').addEventListener('click', async funct
         const result = await regenerarCanalComIframe(ch.channelId, ch.ownerUid, full.channel);
 
         if (result.success) {
-          rpLogLine('OK: ' + ch.name + ' → v' + result.version, 'ok');
+          rpLogLine('ONLINE confirmado: ' + ch.name + ' → v' + result.version + ' — ' + result.url, 'ok');
           ch.url = result.url;
           ch.version = result.version;
           ok++;
@@ -718,7 +748,7 @@ async function republishSingle(ch, btn){
     rpSetProgress(1, 1);
 
     if (result.success) {
-      rpLogLine('OK: ' + ch.name + ' → v' + result.version, 'ok');
+      rpLogLine('ONLINE confirmado: ' + ch.name + ' → v' + result.version + ' — ' + result.url, 'ok');
       rpLogLine('URL: ' + result.url, 'info');
       rpSetCurrent('Concluído!');
       rpShowSummary(1, 0, 0, 1);
@@ -753,7 +783,8 @@ auth.onAuthStateChanged(async u => {
   document.getElementById('mainContent').style.display = 'block';
   document.getElementById('userLabel').textContent = u.email || u.uid;
 
-  await Promise.all([loadChannels(), loadUsers()]);
+  await loadChannels();
+  await loadUsers();
   refreshQuota();
   if (quotaInterval) clearInterval(quotaInterval);
   quotaInterval = setInterval(refreshQuota, 30000);
@@ -886,7 +917,9 @@ function renderChannels(){
 function renderUsers(){
   const list = document.getElementById('listUsers');
   const q = document.getElementById('fSearchUser').value.trim().toLowerCase();
-  const f = allUsers.filter(u => !q || (u.email + ' ' + u.name).toLowerCase().indexOf(q) !== -1);
+  const siteOwnerUids = new Set(allChannels.map(c => String(c.ownerUid || '')).filter(Boolean));
+  const siteUsers = allUsers.filter(u => siteOwnerUids.has(String(u.uid || '')));
+  const f = siteUsers.filter(u => !q || (u.email + ' ' + u.name).toLowerCase().indexOf(q) !== -1);
 
   // [ADMIN-SORT v1] Usuários ordenados por data de criação (mais recentes no topo)
   f.sort((a, b) => {
@@ -896,9 +929,9 @@ function renderUsers(){
   });
 
   document.getElementById('statsUsers').innerHTML =
-    '<span>Total: <b>'+allUsers.length+'</b></span>' +
+    '<span>Total: <b>'+siteUsers.length+'</b></span>' +
     '<span>Exibindo: <b>'+f.length+'</b></span>' +
-    '<span>Suspensas: <b>'+allUsers.filter(u=>u.accountSuspended).length+'</b></span>';
+    '<span>Suspensas: <b>'+siteUsers.filter(u=>u.accountSuspended).length+'</b></span>';
 
   if (!f.length) { list.innerHTML = '<div class="empty">Nenhum usuário.</div>'; return; }
 
@@ -943,8 +976,8 @@ async function onAction(e){
 
   if (act === 'edit' && ch) {
     // Abre o Gerador completo direto, sem confirmacao
-    const url = 'https://canaisdetv.online/Gerador.html?adminEdit=' +
-                encodeURIComponent(ch.channelId) + '&ownerUid=' + encodeURIComponent(ch.ownerUid);
+    const url = new URL('./Gerador.html?adminEdit=' +
+                encodeURIComponent(ch.channelId) + '&ownerUid=' + encodeURIComponent(ch.ownerUid), window.location.href).href;
     window.open(url, '_blank');
     return;
   }
