@@ -488,7 +488,7 @@ async function verificarHtmlPublicado(url, channelId, version){
     try {
       var alvo = new URL(url, window.location.href);
       if (alvo.origin !== window.location.origin) throw new Error('URL publicada fora do domínio atual');
-      if (!/\\/canais\\//.test(alvo.pathname)) throw new Error('URL não corresponde à pasta pública /canais/');
+      if (!/\/canais\//.test(alvo.pathname)) throw new Error('URL não corresponde à pasta pública /canais/');
       alvo.searchParams.set('_verificacao', Date.now() + '-' + tentativa);
       var resp = await fetch(alvo.href, { method: 'GET', cache: 'no-store' });
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
