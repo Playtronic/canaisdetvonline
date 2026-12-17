@@ -9995,26 +9995,28 @@ async function carregarConfiguracoesMonetizacao(channelId) {
 }
 
 
-        // Função para buscar canal por nome no banco de dados
-        async function buscarCanalPorNome(nomeCanal, userId) {
+        // Normaliza nomes para comparação: ignora caixa, acentos e espaços repetidos.
+        function normalizarNomeCanalParaComparacao(nome) {
+            return String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').trim().replace(/\s+/g, ' ');
+        }
+
+        // Busca nomes equivalentes dentro da conta. Falhas são propagadas para bloquear o salvamento.
+        async function buscarCanalPorNome(nomeCanal, userId, excluirCanalId = null) {
+            if (!userId) throw new Error('Não foi possível identificar a conta para verificar o nome.');
+            const nomeProcurado = normalizarNomeCanalParaComparacao(nomeCanal);
+            if (!nomeProcurado) return null;
             try {
-                const querySnapshot = await db.collection('users').doc(userId)
-                    .collection('channels')
-                    .where('name', '==', nomeCanal)
-                    .limit(1)
-                    .get();
-                
-                if (!querySnapshot.empty) {
-                    const doc = querySnapshot.docs[0];
-                    return {
-                        id: doc.id,
-                        ...doc.data()
-                    };
-                }
-                return null;
+                const querySnapshot = await db.collection('users').doc(userId).collection('channels').get();
+                let encontrado = null;
+                querySnapshot.forEach(doc => {
+                    if (excluirCanalId && doc.id === excluirCanalId) return;
+                    const dados = doc.data() || {};
+                    if (normalizarNomeCanalParaComparacao(dados.name) === nomeProcurado) encontrado = { id: doc.id, ...dados };
+                });
+                return encontrado;
             } catch (error) {
-                console.error("Erro ao buscar canal por nome:", error);
-                return null;
+                console.error('Erro ao verificar nome no Firestore:', error);
+                throw error;
             }
         }
 
@@ -10110,20 +10112,14 @@ async function salvarCanalBancoDados(channelData, isPublication = false) {
         
         const dadosNormalizados = normalizarDadosCanal(channelData);
         
-        // 🔥 CORREÇÃO: Verificar se é um canal novo (ID temporário)
+        // Identifica se é uma criação por ID temporário.
         const isTemporaryId = currentChannelId && currentChannelId.startsWith('temp-');
-        
-        // Verificar nome duplicado (só se não for edição)
-        if (!editingChannel || originalChannelName !== dadosNormalizados.name || isTemporaryId) {
-            const canalExistente = await buscarCanalPorNome(dadosNormalizados.name, userId);
-            if (canalExistente) {
-                throw new Error(`Já existe um canal com o nome "${dadosNormalizados.name}" para este usuário.`);
-            }
-        }
-        
-        // Se é um ID temporário, NÃO é edição - é um canal novo
-        if (isTemporaryId) {
-            editingChannel = false;
+        if (isTemporaryId) editingChannel = false;
+
+        // Verificação obrigatória antes de salvar; na edição, ignora apenas o próprio documento.
+        const canalExistente = await buscarCanalPorNome(dadosNormalizados.name, userId, editingChannel && currentChannelId ? currentChannelId : null);
+        if (canalExistente) {
+            throw new Error(`Já existe um canal com o nome "${dadosNormalizados.name}" para este usuário. Escolha outro nome.`);
         }
         
         const channelToSave = {
@@ -12889,7 +12885,7 @@ console.log("Preenchendo formulário...");
                     // ─── FIM DA VALIDAÇÃO V7 ───
                     
                     if (currentUser) {
-                        const canalExistente = await buscarCanalPorNome(nome, currentUser.uid);
+                        const canalExistente = await buscarCanalPorNome(nome, currentUser.uid, editingChannel && currentChannelId && !currentChannelId.startsWith('temp-') ? currentChannelId : null);
                         if (canalExistente && (!editingChannel || originalChannelName !== nome)) {
                             nameDuplicateError.textContent = "Já existe um canal com este nome. Por favor, escolha outro.";
                             nameDuplicateError.style.display = 'block';
@@ -12916,7 +12912,7 @@ console.log("Preenchendo formulário...");
                     setTimeout(async () => {
                         try {
                             if (currentUser) {
-                                const canalExistente = await buscarCanalPorNome(nome, currentUser.uid);
+                                const canalExistente = await buscarCanalPorNome(nome, currentUser.uid, editingChannel && currentChannelId && !currentChannelId.startsWith('temp-') ? currentChannelId : null);
                                 if (canalExistente && (!editingChannel || originalChannelName !== nome)) {
                                     nameDuplicateError.textContent = "Já existe um canal com este nome. Por favor, escolha outro.";
                                     nameDuplicateError.style.display = 'block';
@@ -14882,5 +14878,4 @@ window.fetch = function(input, init){
     setInterval(hide, 2000);
   } catch(e){}
 })();
-
     
