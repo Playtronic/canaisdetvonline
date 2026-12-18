@@ -45,34 +45,68 @@ function hideStatus(){$('status').classList.add('hidden')}
 function clock(){ $('clock').textContent=new Date().toLocaleTimeString('pt-BR'); }
 clock();setInterval(clock,1000);
 function cleanText(v){return String(v==null?'':v).replace(/[<>]/g,'').trim()}
-function getProgramNames(ch){let names=Array.isArray(ch.programNames)?ch.programNames:[];if(!names.length&&Array.isArray(ch.programs))names=ch.programs.map(p=>p&&p.name).filter(Boolean);if(!names.length&&Array.isArray(ch.playlistVideos))names=ch.playlistVideos.map(p=>p&&p.name).filter(Boolean);return names;}
-function channelUrl(ch){let u=ch.url||ch.publicUrl||ch.channelUrl||'';if(!u&&ch.channelId)u='https://canaisdetv.online/canais/'+ch.channelId+'.html';return u;}
-async function loadCatalog(){
- showStatus('Carregando canais publicados...');
- try{
-  const snap=await db.collection('channels').get();
-  channels=[];snap.forEach(doc=>{const d=doc.data()||{};if(d.isOffline===true||d.published===false||d.deleted===true)return;const id=d.channelId||doc.id;const url=channelUrl({...d,channelId:id});if(!url)return;channels.push({...d,channelId:id,_docId:doc.id,url});});
-  channels.sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'pt-BR',{numeric:true,sensitivity:'base'}));
-  if(!channels.length){showStatus('Nenhum canal publicado e disponível foi encontrado.');return;}
-  hideStatus();let requested=new URLSearchParams(location.search).get('canal');let n=Number(requested);loadChannel(Number.isInteger(n)&&n>0?Math.min(n-1,channels.length-1):0);
- }catch(e){console.error('[PLAYER] Falha ao consultar channels:',e);showStatus('Não foi possível carregar os canais. Verifique as regras de leitura da coleção channels.');}
+const GITHUB_API='https://api.github.com/repos/playtronic/canaisdetvonline/contents/canais';
+const GITHUB_RAW='https://playtronic.github.io/canaisdetvonline/canais/';
+const FIRST_CHANNEL={name:'Manchete Play TV',channelId:'lENIonH5iFVMx64jTO0F',url:GITHUB_RAW+'manchete-play-tv.html'};
+async function readChannelId(file){
+ const response=await fetch(file.download_url,{cache:'no-store'});
+ if(!response.ok)throw new Error('Não foi possível ler '+file.name);
+ const html=await response.text();
+ const match=html.match(/const\s+CHANNEL_ID\s*=\s*["']([^"']+)["']/);
+ const nameMatch=html.match(/const\s+CHANNEL_NAME_STR\s*=\s*["']([^"']*)["']/);
+ return {channelId:match?match[1]:null,name:nameMatch?nameMatch[1]:file.name.replace(/\.html?$/i,'').replace(/[-_]/g,' ')};
 }
-function setProgramInfo(ch){const names=getProgramNames(ch);$('currentProgram').textContent='Você está assistindo: '+(names[0]||'—');$('nextProgram').textContent='Em seguida: '+(names[1]||names[0]||'—');$('afterProgram').textContent='Depois: '+(names[2]||names[1]||'—');}
+async function loadCatalog(){
+ showStatus('Carregando a lista completa de canais publicados...');
+ try{
+  const response=await fetch(GITHUB_API,{cache:'no-store',headers:{'Accept':'application/vnd.github+json'}});
+  if(!response.ok)throw new Error('GitHub retornou HTTP '+response.status);
+  const files=(await response.json()).filter(f=>f.type==='file'&&/\.html?$/i.test(f.name));
+  const entries=[];
+  for(const file of files){
+   if(file.name.toLowerCase()==='manchete-play-tv.html')continue;
+   try{
+    const meta=await readChannelId(file);
+    if(!meta.channelId)continue;
+    const doc=await db.collection('channels').doc(meta.channelId).get();
+    if(!doc.exists)continue;
+    const data=doc.data()||{};
+    if(data.isOffline===true||data.published===false||data.deleted===true)continue;
+    entries.push({...data,channelId:meta.channelId,name:data.name||meta.name,url:GITHUB_RAW+file.name});
+   }catch(err){console.warn('[PLAYER] Canal ignorado:',file.name,err);}
+  }
+  channels=[FIRST_CHANNEL,...entries.sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'pt-BR',{numeric:true,sensitivity:'base'}))];
+  $('channelName').textContent=FIRST_CHANNEL.name;
+  let requested=new URLSearchParams(location.search).get('canal');
+  let n=requested===null?0:Number(requested);
+  if(!Number.isInteger(n)||n<0||n>=channels.length)n=0;
+  hideStatus();loadChannel(n);
+ }catch(e){console.error('[PLAYER] Falha ao carregar catálogo GitHub/Firebase:',e);showStatus('Falha ao carregar os canais do GitHub ou os dados do Firebase: '+(e.message||e));}
+}
 function stopStats(){if(statsRef){statsRef.child('likes').off();statsRef.child('dislikes').off();statsRef.child('userVotes').off();}if(viewerRef)viewerRef.off();statsRef=null;viewerRef=null;}
 function watchStats(ch){stopStats();const id=ch.channelId;statsRef=rtdb.ref('channelStats/'+id);statsRef.child('likes').on('value',s=>{likes=Number(s.val()||0);$('likeCount').textContent=likes});statsRef.child('dislikes').on('value',s=>{dislikes=Number(s.val()||0);$('dislikeCount').textContent=dislikes});statsRef.child('userVotes').on('value',s=>{voteState=authUser?s.child(authUser.uid).val():null;$('likeButton').classList.toggle('active',voteState==='like');$('dislikeButton').classList.toggle('active',voteState==='dislike')});viewerRef=rtdb.ref('onlineUsers/'+id);viewerRef.on('value',s=>{const data=s.val()||{},now=Date.now();let count=0;Object.values(data).forEach(v=>{if(v&&v.isActive!==false&&now-Number(v.lastHeartbeat||v.timestamp||0)<=60000)count++});$('onlineInfo').textContent=count+' usuários online';},e=>{$('onlineInfo').textContent='— usuários online';console.warn('Leitura de espectadores:',e)});}
-function injectFrameStyle(){try{const doc=$('channelFrame').contentDocument;if(!doc)return;const style=doc.createElement('style');style.textContent='.like-dislike-container,#program-info,.program-info,.online-viewers,#onlineViewers,.channel-logo,.channel-name,.subtitle,.debug-info,.social-media-links,.contact-info,.login-button-channel,#loginButtonChannel,#userInfoChannel{display:none!important}.video-wrapper{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:0!important;max-width:none!important}.container{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}.custom-controls{display:none!important}';doc.head.appendChild(style);const rw=doc.getElementById('rewind10Btn'),st=doc.getElementById('restartBtn');$('rewindButton').style.display=(currentChannel&&currentChannel.enableRewind10)?'flex':'none';$('startButton').style.display=(currentChannel&&currentChannel.enableRestart)?'flex':'none';}catch(e){console.warn('[PLAYER] O canal não permite integração visual entre frames (origem diferente).',e.message);}}
-function loadChannel(index){if(!channels.length||index<0||index>=channels.length)return;currentIndex=index;currentChannel=channels[index];$('channelNumber').textContent='Canal: '+String(index+1).padStart(2,'0');$('channelName').textContent=cleanText(currentChannel.name||'Canal sem nome');setProgramInfo(currentChannel);$('onlineInfo').textContent='— usuários online';$('likeCount').textContent='0';$('dislikeCount').textContent='0';$('likeButton').classList.remove('active');$('dislikeButton').classList.remove('active');$('rewindButton').style.display=currentChannel.enableRewind10?'flex':'none';$('startButton').style.display=currentChannel.enableRestart?'flex':'none';watchStats(currentChannel);const token=++frameLoadToken;showStatus('Abrindo '+cleanText(currentChannel.name||'canal')+'...');const frame=$('channelFrame');frame.onload=()=>{if(token!==frameLoadToken)return;hideStatus();injectFrameStyle();};frame.onerror=()=>showStatus('Não foi possível abrir este canal.');frame.src=currentChannel.url;}
+function loadChannel(index){
+ if(!channels.length||index<0||index>=channels.length)return;
+ currentIndex=index;currentChannel=channels[index];
+ $('channelNumber').textContent='Canal: '+String(index).padStart(2,'0');
+ $('channelName').textContent=cleanText(currentChannel.name||'Canal sem nome');
+ // A programação, os controles e o player são os originais do canal gerado.
+ $('currentProgram').style.display='none';$('nextProgram').style.display='none';$('afterProgram').style.display='none';
+ $('likeButton').style.display='none';$('dislikeButton').style.display='none';
+ $('onlineInfo').style.display='none';
+ $('rewindButton').style.display='none';$('startButton').style.display='none';
+ stopStats();
+ const token=++frameLoadToken;showStatus('Abrindo '+cleanText(currentChannel.name||'canal')+'...');
+ const frame=$('channelFrame');
+ frame.onload=()=>{if(token===frameLoadToken)hideStatus();};
+ frame.onerror=()=>{if(token===frameLoadToken)showStatus('Não foi possível abrir este canal.');};
+ frame.src=currentChannel.url;
+}
 $('nextChannel').addEventListener('click',()=>{if(currentIndex<channels.length-1)loadChannel(currentIndex+1);else if(channels.length)loadChannel(0)});
 $('previousChannel').addEventListener('click',()=>{if(currentIndex>0)loadChannel(currentIndex-1);else if(channels.length)loadChannel(channels.length-1)});
-$('manualButton').addEventListener('click',()=>{const el=$('manualInput');el.style.display=el.style.display==='block'?'none':'block';if(el.style.display==='block'){el.value='';el.focus()}});
-$('manualInput').addEventListener('keydown',e=>{if(e.key==='Enter'){const n=Number(e.target.value);if(Number.isInteger(n)&&n>=1&&n<=channels.length){loadChannel(n-1);e.target.style.display='none';}else alert('Digite um número entre 1 e '+channels.length+'.')}});
-function callChannelControl(id){try{const doc=$('channelFrame').contentDocument;const btn=doc&&doc.getElementById(id);if(btn){btn.click();return true}}catch(e){}return false;}
-$('rewindButton').addEventListener('click',()=>{if(!callChannelControl('rewind10Btn'))alert('Não foi possível acionar -10s neste canal.');});
-$('startButton').addEventListener('click',()=>{if(!callChannelControl('restartBtn'))alert('Não foi possível acionar Início neste canal.');});
-async function vote(type){if(!currentChannel)return;if(!authUser){try{const doc=$('channelFrame').contentDocument;const login=doc&&doc.getElementById('loginButtonChannel');if(login){login.click();return;}}catch(e){}alert('Entre na sua conta pelo canal para poder votar.');return;}const base=rtdb.ref('channelStats/'+currentChannel.channelId),userRef=base.child('userVotes/'+authUser.uid);const btn1=$('likeButton'),btn2=$('dislikeButton');btn1.disabled=btn2.disabled=true;try{const s=await userRef.once('value'),old=s.val();if(old===type){await userRef.remove();await base.child(type==='like'?'likes':'dislikes').transaction(v=>Math.max(0,Number(v||0)-1));}else{if(old==='like'||old==='dislike')await base.child(old==='like'?'likes':'dislikes').transaction(v=>Math.max(0,Number(v||0)-1));await userRef.set(type);await base.child(type==='like'?'likes':'dislikes').transaction(v=>Number(v||0)+1);}}catch(e){console.error('[PLAYER] Erro ao votar:',e);alert('Não foi possível registrar seu voto. Verifique a autenticação e as regras do Realtime Database.');}finally{btn1.disabled=btn2.disabled=false;}}
-$('likeButton').addEventListener('click',()=>vote('like'));$('dislikeButton').addEventListener('click',()=>vote('dislike'));
-auth.onAuthStateChanged(user=>{authUser=user;if(user&&currentChannel){const s=rtdb.ref('channelStats/'+currentChannel.channelId+'/userVotes/'+user.uid);s.once('value').then(v=>{voteState=v.val();$('likeButton').classList.toggle('active',voteState==='like');$('dislikeButton').classList.toggle('active',voteState==='dislike')}).catch(()=>{});}});
-// A sessão de espectadores é registrada pela própria página do canal carregada no iframe.
+$('manualButton').addEventListener('click',()=>{const el=$('manualInput');el.style.display=el.style.display==='block'?'none':'block';if(el.style.display==='block'){el.value='';el.focus();}});
+$('manualInput').addEventListener('keydown',e=>{if(e.key==='Enter'){const n=Number(e.target.value);if(Number.isInteger(n)&&n>=0&&n<channels.length){loadChannel(n);e.target.style.display='none';}else alert('Digite um número entre 0 e '+(channels.length-1)+'.');}});
+// A página original do canal controla reprodução, programação, votos e presença.
 loadCatalog();
 })();
 </script>
