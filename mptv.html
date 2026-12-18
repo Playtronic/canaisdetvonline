@@ -1,56 +1,253 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Playtronic TV</title>
-<style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#000;color:#fff;font-family:Arial,sans-serif;overflow:hidden}.stage{position:relative;width:100vw;height:100vh;background:#000;display:flex;align-items:center;justify-content:center}.screen{position:relative;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);background:#000;overflow:hidden}.channel-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}.clock,.number,.votes,.switch,.manual,.info,.transport{position:absolute;z-index:20}.clock{left:2%;top:2%;font-weight:bold;color:#ff0;font-size:clamp(16px,2vw,30px);text-shadow:0 2px 5px #000}.number{top:2%;left:50%;transform:translateX(-50%);font-size:clamp(18px,2.4vw,34px);font-weight:bold;text-shadow:0 2px 5px #000}.votes{display:none!important}.votes button,.switch button,.manual button,.transport button{background:rgba(0,0,0,.78);color:#fff;border:1px solid #777;border-radius:4px;padding:7px 10px;font-weight:bold;cursor:pointer}.votes button.active{color:#ff0;border-color:#ff0}.switch{top:48%;left:1%;right:1%;display:flex;justify-content:space-between;pointer-events:none}.switch button{pointer-events:auto;width:58px;height:58px;font-size:28px;background:rgba(0,0,0,.65)}.manual{right:2%;top:14%;display:none;background:#000;padding:8px;border:1px solid #1590fd}.manual input{width:90px;background:#111;color:white;border:1px solid #777;padding:8px}.info{left:7%;right:7%;bottom:3%;display:grid;gap:6px;pointer-events:none}.viewers{justify-self:start;background:rgba(0,0,0,.65);color:#ff0;padding:6px 12px;font-weight:bold}.channel-name{justify-self:start;background:rgba(21,144,253,.65);padding:7px 12px;font-weight:bold}.program{padding:7px 12px;color:#ff0;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.current{background:rgba(253,12,3,.65)}.nextprog{background:rgba(17,160,1,.65)}.after{background:rgba(21,91,253,.65)}.transport{left:50%;bottom:3%;transform:translateX(-50%);display:flex;gap:6px}.transport button{padding:4px 8px}.transport img{display:block;width:42px;height:30px;object-fit:contain}.status{position:absolute;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.88);padding:12px 18px;text-align:center;max-width:90%;font-weight:bold}.hidden{display:none!important}@media(max-width:600px){.info{left:3%;right:3%;bottom:2%;gap:4px}.program,.channel-name{font-size:12px;padding:5px 7px}.viewers{font-size:12px}.switch button{width:42px;height:48px;font-size:22px}.transport img{width:32px;height:24px}}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101018">
+  <title>Playtronic TV — Player Multicanal</title>
+  <link rel="icon" href="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/favicon.png" type="image/png">
+  <style>
+    *{box-sizing:border-box}
+    html,body{width:100%;height:100%;margin:0;background:#101018;color:#fff;font-family:Arial,Helvetica,sans-serif;overflow:hidden}
+    #hubBar{position:fixed;z-index:2147483000;top:0;left:0;right:0;height:54px;display:flex;align-items:center;gap:9px;padding:8px 12px;background:rgba(12,12,18,.98);border-bottom:1px solid rgba(255,255,255,.15);box-shadow:0 3px 16px rgba(0,0,0,.5)}
+    #hubBrand{font-size:14px;font-weight:800;color:#f4c75e;white-space:nowrap}
+    #channelSelect{flex:1;min-width:0;max-width:650px;background:#262633;color:#fff;border:1px solid #555568;border-radius:7px;padding:8px 10px;font-size:14px}
+    #hubBar button{background:#262633;color:#fff;border:1px solid #555568;border-radius:7px;padding:7px 11px;font-size:18px;line-height:1;cursor:pointer}
+    #hubBar button:disabled{opacity:.35;cursor:not-allowed}
+    #channelCount{font-size:11px;color:#aaa;white-space:nowrap}
+    #clock{margin-left:auto;color:#fff;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+    #playerFrame{position:absolute;top:54px;left:0;width:100%;height:calc(100% - 54px);border:0;background:#101018;display:block}
+    #loading{position:absolute;inset:54px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:#ddd;background:#101018;z-index:5}
+    #loading h1{margin:0 0 10px;color:#f4c75e;font-size:clamp(22px,4vw,34px)}
+    #loading p{max-width:560px;line-height:1.5;color:#aaa}
+    #status{margin-top:12px;color:#f4c75e;font-size:14px}
+    .spinner{width:34px;height:34px;border:4px solid #ffffff2b;border-top-color:#f4c75e;border-radius:50%;animation:spin .8s linear infinite;margin:18px auto}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    #retry{display:none;margin-top:15px;padding:10px 18px;border:0;border-radius:8px;background:#f4c75e;color:#171717;font-weight:700;cursor:pointer}
+    @media(max-width:560px){#hubBar{height:50px;gap:6px;padding:7px}#hubBrand{display:none}#channelSelect{font-size:12px;padding:7px 5px}#hubBar button{padding:6px 8px}#channelCount{display:none}#clock{font-size:13px}#playerFrame{top:50px;height:calc(100% - 50px)}#loading{inset:50px 0 0}}
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 </head>
-<body><main class="stage"><section class="screen">
-<iframe id="channelFrame" class="channel-frame" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
-<div class="clock" id="clock">--:--:--</div><div class="number" id="number">Canal: 00</div>
-<div class="votes"><button id="like">👍 <span id="likes">0</span></button><button id="dislike">👎 <span id="dislikes">0</span></button></div>
-<div class="switch"><button id="down" title="Canal anterior">▼</button><button id="up" title="Próximo canal">▲</button></div>
-<div class="manual" id="manual"><input id="manualNumber" type="number" min="0" placeholder="Nº do canal"><button id="go">Ir</button></div>
-<div class="info"><div class="viewers"><span id="viewers">0</span> usuários online</div><div class="channel-name" id="channelName">Carregando canais...</div><div class="program current">Você está assistindo: <span id="current">—</span></div><div class="program nextprog">Em seguida: <span id="next">—</span></div><div class="program after">Depois: <span id="after">—</span></div></div>
-<div class="transport"><button id="rewind" class="hidden" title="Voltar 10 segundos"><img src="https://drive.google.com/uc?export=view&id=1-q8J2gkGwQUeQfxE7bzAa5crO0uYuv5L" alt="-10s"></button><button id="restart" class="hidden" title="Início"><img src="https://drive.google.com/uc?export=view&id=1V0VoAzRJ6UKgVPh5jB1XDKXnacIilrrS" alt="Início"></button><button id="select">Selecionar canal</button></div>
-<div class="status" id="status">Carregando canais publicados...</div>
-</section></main>
-<script>
-(()=>{'use strict';
-const $=id=>document.getElementById(id);
-const API='https://api.github.com/repos/playtronic/canaisdetvonline/contents/canais';
-const RAW='https://playtronic.github.io/canaisdetvonline/canais/';
-const FIRST='manchete-play-tv.html';
-let channels=[],index=0,currentDoc=null,refreshTimer=null,presenceRef=null,presenceListRef=null,heartbeatTimer=null,authUnsub=null;
-const IMG={};
-function status(s){$('status').textContent=s;$('status').classList.toggle('hidden',!s)}
-function clock(){ $('clock').textContent=new Date().toLocaleTimeString('pt-BR') }clock();setInterval(clock,1000);
-function getConst(src,n,fb=''){const re=new RegExp(`(?:const|let|var)\\s+${n}\\s*=\\s*[\"']([^\"']*)[\"']`);const m=src.match(re);return m?m[1]:fb}
-async function getText(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status+' '+url);return r.text()}
-async function catalog(){try{const r=await fetch(API,{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});if(!r.ok)throw Error('GitHub API: '+r.status);const list=await r.json();const html=list.filter(x=>x.type==='file'&&/\.html?$/i.test(x.name));html.sort((a,b)=>a.name.toLowerCase()===FIRST?-1:b.name.toLowerCase()===FIRST?1:a.name.localeCompare(b.name,'pt-BR'));const out=await Promise.all(html.map(async f=>{try{const src=await getText(RAW+encodeURIComponent(f.name));const id=getConst(src,'CHANNEL_ID');if(!id)return null;return {file:f.name,id,name:getConst(src,'CHANNEL_NAME_STR',f.name.replace(/\.html?$/i,'').replace(/[-_]/g,' ')),src,rewind:/ENABLE_REWIND_10\s*=\s*true/.test(src),restart:/ENABLE_RESTART\s*=\s*true/.test(src)}}catch(e){console.warn('Canal ignorado:',f.name,e);return null}}));const seen=new Set();channels=out.filter(c=>c&&!seen.has(c.id)&&seen.add(c.id));if(!channels.length)throw Error('Nenhum HTML de canal válido encontrado.');status('');const requested=new URLSearchParams(location.search).get('canal');await loadChannel(requested!==null?Math.max(0,Math.min(channels.length-1,Number(requested)||0)):0)}catch(e){console.error(e);status('Erro ao carregar canais: '+e.message)}}
-function injectedCSS(){return `<style id="playtronic-player-only">
-html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;min-height:0!important;background:#000!important;overflow:hidden!important}body{display:flex!important;align-items:center!important;justify-content:center!important}.video-wrapper{position:relative!important;width:min(100vw,177.7778vh)!important;height:min(56.25vw,100vh)!important;max-width:none!important;aspect-ratio:16/9!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important;background:#000!important}#myVideo,#youtubeContainer{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;object-fit:contain!important;background:#000!important;pointer-events:none!important}#youtubeContainer iframe{pointer-events:none!important}#custom-controls{display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important}#likeDislikeContainer{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;position:absolute!important;top:10px!important;right:10px!important;z-index:500!important}#autoplayOverlay{z-index:600!important}#timeDisplay,.commercial-indicator{display:none!important}#program-info,.debug-info{display:none!important}.tv-hide{display:none!important}
-</style>`}
-function injectedScript(){return `<script>(function(){function keepPath(node){for(let n=node;n&&n!==document.body;n=n.parentElement){n.classList.add('tv-keep','tv-fit');if(n.parentElement){for(const s of n.parentElement.children){if(s!==n&&!s.contains(document.querySelector('.video-wrapper'))&&!s.contains(document.querySelector('#program-info'))&&!s.matches('#loginOverlayChannel,.modal,.login-modal,[role=dialog]'))s.classList.add('tv-hide')}}}}function lockTV(){const v=document.getElementById('myVideo');if(v){v.removeAttribute('controls');v.controls=false;v.setAttribute('playsinline','');v.style.pointerEvents='none';}document.querySelectorAll('#youtubeContainer iframe').forEach(f=>{f.style.pointerEvents='none';f.setAttribute('tabindex','-1')});const c=document.getElementById('custom-controls');if(c){c.style.setProperty('display','none','important');c.style.setProperty('visibility','hidden','important');c.style.setProperty('pointer-events','none','important')}const votes=document.getElementById('likeDislikeContainer');if(votes){votes.style.setProperty('display','flex','important');votes.style.setProperty('opacity','1','important');votes.style.setProperty('pointer-events','auto','important')}}function boot(){document.querySelectorAll('#loginOverlayChannel,#loginModalChannel,#userCardChannel,.login-overlay,.modal-overlay,.login-modal,[role=dialog]').forEach(keepPath);const v=document.querySelector('.video-wrapper');if(!v){console.error('[PLAYER] .video-wrapper não encontrado no canal');return}keepPath(v);const p=document.getElementById('program-info');if(p)keepPath(p);lockTV();new MutationObserver(lockTV).observe(v,{subtree:true,childList:true,attributes:true,attributeFilter:['controls','src']});document.body.classList.add('player-only-ready')}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();})();<\/script>`}
-function prepareHTML(ch){let src=ch.src;const base='<base href="'+RAW+encodeURIComponent(ch.file)+'">';src=src.replace(/<head([^>]*)>/i,m=>m+base+injectedCSS());src=src.replace(/<\/body>/i,'<div id=\"onlineViewers\" style=\"display:none!important\">0</div>'+injectedScript()+'</body>');return src}
-function inner(){try{return $('channelFrame').contentDocument}catch(e){return null}}
+<body>
+  <header id="hubBar">
+    <span id="hubBrand">PLAYTRONIC TV</span>
+    <button id="previousChannel" type="button" title="Canal anterior" aria-label="Canal anterior">‹</button>
+    <select id="channelSelect" aria-label="Selecionar canal"><option>Carregando canais...</option></select>
+    <button id="nextChannel" type="button" title="Próximo canal" aria-label="Próximo canal">›</button>
+    <span id="channelCount"></span>
+    <time id="clock">--:--</time>
+  </header>
 
-function destroyChannelFrame(){
- const old=$('channelFrame');
- if(!old)return null;
- try{const d=old.contentDocument;if(d){d.querySelectorAll('video,audio').forEach(m=>{try{m.pause();m.removeAttribute('src');m.querySelectorAll('source').forEach(x=>x.remove());m.load()}catch(e){}});const y=d.getElementById('youtubeContainer');if(y)y.replaceChildren();const v=d.getElementById('myVideo');if(v){v.pause();v.removeAttribute('src');v.load()}}}catch(e){}
- old.onload=null;old.src='about:blank';
- const fresh=document.createElement('iframe');fresh.id='channelFrame';fresh.className=old.className;fresh.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; fullscreen');fresh.setAttribute('allowfullscreen','');
- old.replaceWith(fresh);
- return fresh;
+  <iframe id="playerFrame" title="Player Playtronic TV" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>
+
+  <section id="loading">
+    <h1>PLAYTRONIC TV</h1>
+    <p>Carregando os canais publicados no Firebase.</p>
+    <div class="spinner" id="spinner"></div>
+    <div id="status">Conectando...</div>
+    <button id="retry" type="button">Tentar novamente</button>
+  </section>
+
+<script>
+'use strict';
+
+// Configuração copiada do Gerador.html.
+const firebaseConfig = {
+  apiKey: "AIzaSyAfD0QOlAVb50612u6siwCxzfZfGmgEB2E",
+  authDomain: "playtronic-tv.firebaseapp.com",
+  projectId: "playtronic-tv",
+  storageBucket: "playtronic-tv.firebasestorage.app",
+  messagingSenderId: "272337341020",
+  appId: "1:272337341020:web:a30d949985fd614b5c7499",
+  measurementId: "G-1QRKY0NN0W",
+  databaseURL: "https://playtronic-tv-default-rtdb.firebaseio.com"
+};
+
+if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+const hubDb = firebase.firestore();
+try { hubDb.settings({experimentalForceLongPolling:true}); } catch(e) {}
+
+let channels = [];
+let currentChannelId = null;
+let channelSnapshotUnsubscribe = null;
+const $ = id => document.getElementById(id);
+
+function setStatus(message, isError=false) {
+  $('status').textContent = message;
+  $('status').style.color = isError ? '#ff8585' : '#f4c75e';
 }
-function stopPresence(){try{if(heartbeatTimer)clearInterval(heartbeatTimer);if(authUnsub)authUnsub();if(presenceListRef&&presenceListener)presenceListRef.off('value',presenceListener);if(presenceRef)presenceRef.remove().catch(()=>{});}catch(e){}heartbeatTimer=null;authUnsub=null;presenceRef=null;presenceListRef=null;presenceListener=null;}let presenceListener=null;function startPresence(ch){stopPresence();const d=inner();if(!d||!d.defaultView||!d.defaultView.firebase)return;try{const w=d.defaultView,auth=w.firebase.auth(),rtdb=w.firebase.database();const register=user=>{if(!user)return;const root=rtdb.ref('onlineUsers/'+ch.id);const ref=root.push();presenceListRef=root;presenceRef=ref;const now=Date.now();ref.set({uid:user.uid,timestamp:now,lastHeartbeat:now,isActive:true,sessionStart:now,userAgent:navigator.userAgent.slice(0,100)}).then(()=>ref.onDisconnect().remove()).catch(e=>console.warn('[PLAYER] Presença Firebase:',e));heartbeatTimer=setInterval(()=>{if(presenceRef)presenceRef.update({timestamp:Date.now(),lastHeartbeat:Date.now()}).catch(()=>{});},10000);presenceListener=snap=>{let n=0;const val=snap.val()||{};Object.values(val).forEach(v=>{if(v&&v.uid&&v.lastHeartbeat&&Date.now()-v.lastHeartbeat<45000)n++});$('viewers').textContent=String(n)};root.on('value',presenceListener)};authUnsub=auth.onAuthStateChanged(register);}catch(e){console.warn('[PLAYER] Não foi possível iniciar presença:',e)}}
-function sync(){const d=inner();if(!d)return;const text=id=>d.getElementById(id)?.textContent?.trim()||'—';$('current').textContent=text('currentProgram');$('next').textContent=text('nextProgram');$('after').textContent=text('afterNextProgram');$('viewers').textContent=text('onlineViewers');$('likes').textContent=text('likeCount');$('dislikes').textContent=text('dislikeCount');const lb=d.getElementById('likeBtn'),db=d.getElementById('dislikeBtn');$('like').classList.toggle('active',!!lb&&lb.classList.contains('active'));$('dislike').classList.toggle('active',!!db&&db.classList.contains('active'))}
-function trigger(id){const d=inner();const el=d&&d.getElementById(id);if(el)el.click();else console.warn('[PLAYER] Controle interno ausente:',id)}
-async function loadChannel(i){if(!channels.length)return;index=(i+channels.length)%channels.length;const ch=channels[index];$('number').textContent='Canal: '+String(index).padStart(2,'0');$('channelName').textContent=ch.name;$('rewind').classList.toggle('hidden',!ch.rewind);$('restart').classList.toggle('hidden',!ch.restart);$('current').textContent='Carregando...';$('next').textContent='—';$('after').textContent='—';$('viewers').textContent='0';$('likes').textContent='0';$('dislikes').textContent='0';status('Preparando o player original de '+ch.name+'...');stopPresence();if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null}const frame=destroyChannelFrame();frame.onload=()=>{currentDoc=inner();let tries=0;const wait=setInterval(()=>{tries++;const d=inner();if(d&&d.getElementById('autoplayButton')){clearInterval(wait);status('');sync();if(refreshTimer)clearInterval(refreshTimer);refreshTimer=setInterval(sync,1000);console.log('[PLAYER] Motor original carregado:',ch.name,'ID:',ch.id)}else if(tries>40){clearInterval(wait);status('O player do canal não inicializou. Verifique o console.')}} ,250)};frame.srcdoc=prepareHTML(ch)}
-$('up').onclick=()=>loadChannel(index+1);$('down').onclick=()=>loadChannel(index-1);$('like').onclick=()=>{};$('dislike').onclick=()=>{};$('rewind').onclick=()=>trigger('rewind10Btn');$('restart').onclick=()=>trigger('restartBtn');$('select').onclick=()=>{$('manual').style.display=$('manual').style.display==='block'?'none':'block';$('manualNumber').focus()};$('go').onclick=()=>{const n=Number($('manualNumber').value);if(Number.isInteger(n)&&n>=0&&n<channels.length){$('manual').style.display='none';loadChannel(n)}else status('Informe um canal entre 00 e '+String(channels.length-1).padStart(2,'0'))};$('manualNumber').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
-catalog();window.addEventListener('beforeunload',()=>{if(refreshTimer)clearInterval(refreshTimer);stopPresence()});
-})();
-</script></body></html>
+function getChannelUrl(channel) {
+  let url = String(channel.url || '').trim();
+  // O gerador publica os HTMLs na pasta /canais. O fallback cobre metadados antigos.
+  if (!url || /canaisdetv\.online/i.test(url)) {
+    url = new URL('canais/' + encodeURIComponent(channel.channelId) + '.html', location.href).href;
+  }
+  return url;
+}
+function isSameOrigin(url) {
+  try { return new URL(url, location.href).origin === location.origin; }
+  catch(e) { return false; }
+}
+function renderChannelList() {
+  const select = $('channelSelect');
+  const oldValue = currentChannelId || select.value;
+  select.innerHTML = '';
+  channels.forEach(channel => {
+    const option = document.createElement('option');
+    option.value = channel.channelId;
+    option.textContent = (channel.isOffline ? '[FORA DO AR] ' : '') + channel.name + (channel.isAdultContent ? ' 🔞' : '');
+    select.appendChild(option);
+  });
+  if (!channels.length) {
+    const option = document.createElement('option');
+    option.textContent = 'Nenhum canal publicado';
+    select.appendChild(option);
+    select.disabled = true;
+  } else {
+    select.disabled = false;
+    select.value = channels.some(c => c.channelId === oldValue) ? oldValue : channels[0].channelId;
+  }
+  updateNavigation();
+}
+function currentIndex() { return channels.findIndex(c => c.channelId === currentChannelId); }
+function updateNavigation() {
+  const index = currentIndex();
+  $('channelCount').textContent = channels.length ? ((index >= 0 ? index + 1 : 0) + ' / ' + channels.length) : '0 / 0';
+  $('previousChannel').disabled = channels.length < 2;
+  $('nextChannel').disabled = channels.length < 2;
+}
+
+function injectPlayerOnlyStyle() {
+  const frame = $('playerFrame');
+  try {
+    const doc = frame.contentDocument;
+    if (!doc || !doc.head) return;
+    if (doc.getElementById('playtronic-player-only-style')) return;
+    const style = doc.createElement('style');
+    style.id = 'playtronic-player-only-style';
+    style.textContent = `
+      /* Mantém o player original e remove os elementos externos ao player. */
+      html,body{min-height:100%!important;height:auto!important}
+      body{padding:12px!important;justify-content:center!important;overflow-x:hidden!important}
+      #mainContent{width:100%!important}
+      #mainContent .channel-header,#mainContent .subtitle,
+      #mainContent .action-buttons-wrapper,#mainContent .program-info,
+      #mainContent .debug-info,#mainContent .contact-info,
+      #mainContent .social-media,#mainContent .social-links,
+      #mainContent .social-media-container{display:none!important}
+      #mainContent .container{padding:10px!important;box-shadow:none!important}
+      #mainContent .container>div[style*="margin: 20px auto"]{display:none!important}
+      #mainContent .video-wrapper{margin-top:0!important}
+    `;
+    doc.head.appendChild(style);
+  } catch(error) {
+    console.warn('[PLAYER MULTICANAL] Não foi possível aplicar o modo somente player. Hospede este HTML junto aos canais para permitir acesso entre páginas.', error);
+  }
+}
+
+function openChannel(channelId) {
+  const channel = channels.find(c => c.channelId === channelId);
+  if (!channel) return;
+  const url = getChannelUrl(channel);
+  currentChannelId = channel.channelId;
+  $('channelSelect').value = currentChannelId;
+  updateNavigation();
+  setStatus('Abrindo ' + channel.name + '...');
+  $('loading').style.display = 'flex';
+  $('playerFrame').onload = function() {
+    injectPlayerOnlyStyle();
+    $('loading').style.display = 'none';
+    $('playerFrame').onload = null;
+  };
+  $('playerFrame').onerror = function() {
+    setStatus('Não foi possível abrir o HTML deste canal.', true);
+    $('retry').style.display = 'inline-block';
+  };
+  $('playerFrame').src = url;
+  try { history.replaceState(null, '', location.pathname + '?channel=' + encodeURIComponent(channelId)); } catch(e) {}
+}
+
+async function loadChannels() {
+  $('retry').style.display = 'none';
+  $('spinner').style.display = 'block';
+  setStatus('Consultando a coleção pública channels...');
+  try {
+    // A coleção raiz channels é o índice público que o Gerador.html atualiza ao publicar.
+    const snapshot = await hubDb.collection('channels').get();
+    const found = [];
+    snapshot.forEach(doc => {
+      const data = doc.data() || {};
+      const channelId = data.channelId || doc.id;
+      if (!channelId || data.suspended === true || data.accountSuspended === true) return;
+      found.push({
+        channelId,
+        name: data.name || 'Canal sem nome',
+        logo: data.logo || '',
+        url: data.url || '',
+        isOffline: data.isOffline === true,
+        isAdultContent: data.isAdultContent === true
+      });
+    });
+    found.sort((a,b) => String(a.name).localeCompare(String(b.name), 'pt-BR', {sensitivity:'base'}));
+    channels = found;
+    renderChannelList();
+    $('spinner').style.display = 'none';
+    if (!channels.length) {
+      setStatus('Nenhum canal publicado foi encontrado na coleção channels do Firestore.', true);
+      $('retry').style.display = 'inline-block';
+      return;
+    }
+    const requested = new URLSearchParams(location.search).get('channel');
+    const first = channels.find(c => c.channelId === requested) || channels[0];
+    openChannel(first.channelId);
+
+    // Mantém a lista sincronizada caso novos canais sejam publicados ou suspensos.
+    if (channelSnapshotUnsubscribe) channelSnapshotUnsubscribe();
+    channelSnapshotUnsubscribe = hubDb.collection('channels').onSnapshot(snapshotNow => {
+      const updated = [];
+      snapshotNow.forEach(doc => {
+        const data = doc.data() || {};
+        const id = data.channelId || doc.id;
+        if (!id || data.suspended === true || data.accountSuspended === true) return;
+        updated.push({channelId:id,name:data.name || 'Canal sem nome',logo:data.logo || '',url:data.url || '',isOffline:data.isOffline === true,isAdultContent:data.isAdultContent === true});
+      });
+      updated.sort((a,b) => String(a.name).localeCompare(String(b.name), 'pt-BR', {sensitivity:'base'}));
+      channels = updated;
+      renderChannelList();
+      if (currentChannelId && !channels.some(c => c.channelId === currentChannelId)) {
+        if (channels.length) openChannel(channels[0].channelId);
+      }
+    }, error => console.warn('[PLAYER MULTICANAL] Listener de canais:', error));
+  } catch(error) {
+    console.error('[PLAYER MULTICANAL] Erro ao consultar canais:', error);
+    $('spinner').style.display = 'none';
+    setStatus('Falha ao consultar os canais no Firebase: ' + (error.message || error), true);
+    $('retry').style.display = 'inline-block';
+  }
+}
+
+$('channelSelect').addEventListener('change', event => openChannel(event.target.value));
+$('previousChannel').addEventListener('click', () => {
+  if (channels.length < 2) return;
+  const index = currentIndex();
+  openChannel(channels[(index <= 0 ? channels.length : index) - 1].channelId);
+});
+$('nextChannel').addEventListener('click', () => {
+  if (channels.length < 2) return;
+  const index = currentIndex();
+  openChannel(channels[(index + 1) % channels.length].channelId);
+});
+$('retry').addEventListener('click', loadChannels);
+
+function updateClock() {
+  $('clock').textContent = new Date().toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'});
+}
+updateClock();
+setInterval(updateClock, 1000);
+loadChannels();
+</script>
+</body>
+</html>
