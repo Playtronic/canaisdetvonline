@@ -16,7 +16,7 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.2.3">
+    <meta name="version" content="1.0.2.4">
     <meta name="channel-category" content="desenhos">
     <meta name="channel-id" content="0SAaknUsGIEe4cPvcW1S">
     <meta name="channel-name" content="Cartoon Network">
@@ -1277,7 +1277,7 @@
         
  <div class="contact-info">Contato: playtronic@mail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.2.3
+            Versão 1.0.2.4
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -2443,7 +2443,7 @@ function calculateExpectedTime(duration) {
         // CONFIGURAÇÕES DO CANAL
 
         const TV_PROGRAMS = [];
-        const TV_PLAYLIST = [{"id":0,"name":"Cartoon Network","url":"PTVX::iws75IyS4i3pes0V4FbBZbCt97YIvhWW1XwyIgo+DDICgIzBhDR087EN9efU1IhoMYUqH5P6CwlC0XQA61r/h65JPwD2pgM="}];
+        const TV_PLAYLIST = [{"id":0,"name":"Cartoon Network","url":"PTVX::bIhjY3V64WZsq1h5UvXe0m+jy1dxEg8ia21xHZe7JCjxuR781on73O+qfwYIskxMOcRkmrUGZ+HyPn1htvUe32V6M/Ut1VQ="}];
         const PROGRAMMING_MODE = "playlist";const TOTAL_PROGRAMS = 0;
         const TOTAL_PLAYLIST_VIDEOS = 1;
         const PROGRAM_VIDEO_COUNTS = [];
@@ -2463,7 +2463,7 @@ function calculateExpectedTime(duration) {
         
         const RELEASE_DATE = "2026-12-17";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.2.3";
+        const CHANNEL_VERSION = "1.0.2.4";
         const CHANNEL_ID = "0SAaknUsGIEe4cPvcW1S";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
@@ -4878,20 +4878,17 @@ function verificarFimDoVideo() {
                 
                 const videoUrl = videoInfo.videoUrl || (videoInfo.programa ? videoInfo.programa.videos[currentVideoIndex] : '');
                 
+                // Prepara o primeiro conteúdo sem iniciar a reprodução.
                 if (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) {
-                    carregarVideoYouTube(videoUrl, 0);
+                    carregarVideoYouTube(videoUrl, 0, false);
                 } else {
-                    carregarVideoHTML5(videoUrl, 0);
-                }
-                
-                if (videoElement) {
-                    videoElement.pause();
+                    carregarVideoHTML5(videoUrl, 0, false);
                 }
             }
             
             const aoVivoRecarregado = sessionStorage.getItem('aoVivoRecarregado');
             
-            if (aoVivoRecarregado === 'true') {
+            if (false && aoVivoRecarregado === 'true') { // [PATCH-LIGAR-TV] exige clique explícito em Ligar TV
                 // Caso de recarregamento pelo botão "AO VIVO"
                 userStartedPlayback = true;
                 if (autoplayOverlay) {
