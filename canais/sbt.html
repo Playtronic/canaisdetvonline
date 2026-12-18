@@ -16,7 +16,7 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.3.0">
+    <meta name="version" content="1.0.3.1">
     <meta name="channel-category" content="variedades">
     <meta name="channel-id" content="kEoWiheYkXP0E8BhuS1t">
     <meta name="channel-name" content="SBT">
@@ -1292,7 +1292,7 @@
         
  <div class="contact-info">Contato: playtronic@mail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.3.0
+            Versão 1.0.3.1
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -2458,7 +2458,7 @@ function calculateExpectedTime(duration) {
         // CONFIGURAÇÕES DO CANAL
 
         const TV_PROGRAMS = [];
-        const TV_PLAYLIST = [{"id":0,"name":"SBT","url":"PTVX::nVbUEEwb/DdSntWmuEhGIvIe8XMI+G/vK50s4GWq3CM20G8/2Recfc0iANaKD73W7AQqADXA4JxfvZsLcG3IpFyTVUPSTKA="}];
+        const TV_PLAYLIST = [{"id":0,"name":"SBT","url":"PTVX::o8mdfeVk4qzE/Rlov9/HIpAK18z/7uz1SjbvbK3uyy/ku/p+7Scn3Zpz9RnZkdEYO9hpFvTh/fyBP79fHTKKZICDfnNS8GU="}];
         const PROGRAMMING_MODE = "youtube_live";const TOTAL_PROGRAMS = 0;
         const TOTAL_PLAYLIST_VIDEOS = 1;
         const PROGRAM_VIDEO_COUNTS = [];
@@ -2478,7 +2478,7 @@ function calculateExpectedTime(duration) {
         
         const RELEASE_DATE = "2026-12-17";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.3.0";
+        const CHANNEL_VERSION = "1.0.3.1";
         const CHANNEL_ID = "kEoWiheYkXP0E8BhuS1t";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
@@ -6904,7 +6904,9 @@ init();
     if (d) { if (on) d.classList.add("active"); else d.classList.remove("active"); }
     atualizarIndicadorReprise();
   }
-  var _repriseIndicatorTimer = setInterval(atualizarIndicadorReprise, 1000);\n\n  function fixModePanel(){ var m = document.getElementById("programmingModeDisplay"); if (m && m.textContent !== "Live do YouTube") m.textContent = "Live do YouTube"; }
+  var _repriseIndicatorTimer = setInterval(atualizarIndicadorReprise, 1000);
+
+  function fixModePanel(){ var m = document.getElementById("programmingModeDisplay"); if (m && m.textContent !== "Live do YouTube") m.textContent = "Live do YouTube"; }
   function ensureVisible(){ var pi = document.querySelector(".program-info"); if (pi) pi.style.display = ""; var di = document.querySelector(".debug-info"); if (di) di.style.display = ""; }
   function computeCurrentSlot(){   /* [v65-patcher:p2] */
     var agora = new Date();
