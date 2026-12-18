@@ -16,7 +16,7 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.1.7">
+    <meta name="version" content="1.0.1.8">
     <meta name="channel-category" content="animes">
     <meta name="channel-id" content="dpjPH84NFImnccVvxZGa">
     <meta name="channel-name" content="Os Cavaleiros do Zodíaco 24H">
@@ -1277,7 +1277,7 @@
         
  <div class="contact-info">Contato: marcospramalho77@gmail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.1.7
+            Versão 1.0.1.8
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -2460,7 +2460,7 @@ function calculateExpectedTime(duration) {
         // CONFIGURAÇÕES DO CANAL
 
         const TV_PROGRAMS = [];
-        const TV_PLAYLIST = [{"id":0,"name":"Saga do Santuário - Guerra Galática até 12 Casas","url":"PTVX::2Vm/2OiFDwC1dUwPMECiLdhhKt2Zen5NNFqMdQBVDjdgRrFlX2XuOPf34QfU7qqLY/IAcCYyQnUHD+YZYM/d0p9YraJJ/lspeSdWrg=="},{"id":1,"name":"Saga Santuário - 12 Casas","url":"PTVX::eKEiYvqHEBGJWy2uAjmmgAzdPIfAPBhMZE/3W0WWcpabPVhtifp6WyKFy6Xu+yA9EstnLQus4jTcjdkr/RyJdsvpkNDHWDk="},{"id":2,"name":"Saga de Asgard e Poseidon ","url":"PTVX::60rBb7cCXm8eWhddpPh2M5yF7srtA/5z7gu3gCgo/t2BGx5y8uRLlqzx4FK5JjvTzgMxPwEGv73oecB+TgXecjhaHXEz736QoSiufA=="},{"id":3,"name":"Saga de Hades","url":"PTVX::/Wnl1UU98wMkBZJQ1ijKh4C7F6QJa81Oi0AlNUgoCVBhhWt4TrFCgG0hJRvIhQmGWR1heJsJdaYl9WNVP8JSEYoL9bvBKkV955wx8A=="},{"id":4,"name":"Saga dos Elísios ","url":"PTVX::MPLKTkZU9M8zOnanLXlzqa+p3HB/erAwrqvDPcsgQbYCZslLI01eTnH7U2HuMiqkXkXSC5QfSCTkBDPdke1bmZtwzXjvQEw="}];
+        const TV_PLAYLIST = [{"id":0,"name":"Saga do Santuário - Guerra Galática até 12 Casas","url":"PTVX::XsZTrJW8ipRDq/SlnPVTRCj3Be6alzcjBh45z3kwFXIr/ozFGqv7nRxnsxsPpzXRkjUZk8Z8bw2RCKNK+Sv3qbo8InGwerI9EiyBcw=="},{"id":1,"name":"Saga Santuário - 12 Casas","url":"PTVX::TBJeJGj6rQXMrUw7gtBJD+6CVVDBwR2C762cAF08/F/Gv3taj1FWJokL37iAWqGXlv33VSb40E6ESnIWEH7yMhYTgNNgThw="},{"id":2,"name":"Saga de Asgard e Poseidon ","url":"PTVX::OQlFMyJkf0PR1mVjiwcxIYdZ1UyuiQL81BWG+Uyuv6yBCCazJQyTIyj64T0uXihuiLQY+ievDiLP9wVIZ8DV9SISiwBMowHQy+7cSw=="},{"id":3,"name":"Saga de Hades","url":"PTVX::Kunyp7NR7sVVUis2kMOS/kwmM89TvuptWAxofskdsHCpAsyMpQzi9AgkwdiplRrM/Be4VMZPJF6/L2lisyTqXB2OUAEV33B5tkOMxQ=="},{"id":4,"name":"Saga dos Elísios ","url":"PTVX::dowSJgyTFhaduPNRrwOIeeoG471a+pyeuZ3gi2kd3koThzRZlnuxRZLIdSDbWZehkRbgLss0IG2POVVHkuQDeBBIszLqZ8o="}];
         const PROGRAMMING_MODE = "playlist";const TOTAL_PROGRAMS = 0;
         const TOTAL_PLAYLIST_VIDEOS = 5;
         const PROGRAM_VIDEO_COUNTS = [];
@@ -2480,7 +2480,7 @@ function calculateExpectedTime(duration) {
         
         const RELEASE_DATE = "2026-12-17";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.1.7";
+        const CHANNEL_VERSION = "1.0.1.8";
         const CHANNEL_ID = "dpjPH84NFImnccVvxZGa";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
@@ -2992,6 +2992,11 @@ function onYouTubeIframeAPIReady() {
 
 // Função para criar player do YouTube
 function criarPlayerYouTube(videoId, startSeconds = 0, autoplay = true) {
+    // Barreira final: não criar o player (nem permitir pre-roll) sem clique explícito.
+    if (typeof userStartedPlayback === 'undefined' || userStartedPlayback !== true) {
+        console.warn('[PLAYLIST-GUARD] criação do player bloqueada antes de Ligar TV.');
+        return;
+    }
     // Destruir player anterior se existir
     if (youtubePlayer) {
         youtubePlayer.destroy();
@@ -3151,6 +3156,13 @@ function _iniciarMonitorQualidade() {
 }
 
 function onYouTubePlayerStateChange(event) {
+    /* [PTV-PLAYLIST-AUTOPLAY-GUARD-v1] */
+    // Nunca permitir que o YouTube toque antes do clique explícito em Ligar TV.
+    if (event && event.data === 1 && userStartedPlayback !== true) {
+        try { if (event.target && typeof event.target.pauseVideo === 'function') event.target.pauseVideo(); } catch (e) {}
+        console.warn('[PLAYLIST-GUARD] Reprodução bloqueada antes do clique em Ligar TV.');
+        return;
+    }
     console.log('Estado do YouTube:', event.data, '| currentState:', currentState);
     
     if (event.data === 1 && !_qualidadeMonitor) {
@@ -3887,6 +3899,11 @@ videoElement.setAttribute('playsinline', '');
 }
 
 function _carregarVideoYouTube_raw(url, iniciarNoPercentual = 0, autoplay = true) {
+    // Bloqueio absoluto: nenhum iframe/preroll do YouTube antes do clique em Ligar TV.
+    if (typeof userStartedPlayback === 'undefined' || userStartedPlayback !== true) {
+        console.warn('[PLAYLIST-GUARD] YouTube bloqueado antes do clique em Ligar TV.');
+        return;
+    }
     // Evitar múltiplos carregamentos
     if (isLoadingVideo) {
         console.log('Já está carregando vídeo (YouTube), ignorando chamada duplicada');
@@ -4895,9 +4912,11 @@ function verificarFimDoVideo() {
                 
                 const videoUrl = videoInfo.videoUrl || (videoInfo.programa ? videoInfo.programa.videos[currentVideoIndex] : '');
                 
-                // Prepara o primeiro conteúdo sem iniciar a reprodução.
+                // YouTube: não criar o iframe antes do clique.
+                // Mesmo com autoplay=0, o carregamento do player pode iniciar um anúncio pre-roll.
+                // O botão Ligar TV carregará o vídeo sob gesto explícito do usuário.
                 if (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) {
-                    carregarVideoYouTube(videoUrl, 0, false);
+                    console.log('[TV] YouTube aguardando clique em Ligar TV; iframe ainda não foi criado.');
                 } else {
                     carregarVideoHTML5(videoUrl, 0, false);
                 }
@@ -4928,9 +4947,10 @@ function verificarFimDoVideo() {
                 if (videoInfo) {
                     const videoUrl = videoInfo.videoUrl || (videoInfo.programa ? videoInfo.programa.videos[currentVideoIndex] : '');
                     
-                    // Para o primeiro vídeo, autoplay deve ser false
+                    // YouTube: adiar a criação do iframe até o clique em Ligar TV.
+                    // Assim nenhum anúncio ou vídeo pode começar durante a tela inicial.
                     if (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) {
-                        carregarVideoYouTube(videoUrl, percentualSlot, false);
+                        console.log('[TV] Player YouTube será criado somente após Ligar TV.');
                     } else {
                         carregarVideoHTML5(videoUrl, percentualSlot, false);
                     }
