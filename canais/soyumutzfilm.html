@@ -16,9 +16,9 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.0.0">
+    <meta name="version" content="1.0.0.1">
     <meta name="channel-category" content="infantil">
-    <meta name="channel-id" content="soyumutzfilm">
+    <meta name="channel-id" content="TtgwZ0Ch6z9e5YXcAO1U">
     <meta name="channel-name" content="Soyumutzfilm">
     <meta name="channel-slogan" content="Cartoons">
     <meta name="channel-logo" content="https://yt3.ggpht.com/Zj3A8DcKsONgYafug3cYNQb4banTYxODfmjVY5d8sHR1VmuutzM3WeZJttjiEshIdHoRzyg5=s88-c-k-c0x00ffffff-no-rj">
@@ -1239,7 +1239,7 @@
         
  <div class="contact-info">Contato: Soyumutzfilm@gmail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.0.0
+            Versão 1.0.0.1
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -1260,7 +1260,7 @@
                 let userVotesRef = null;
                 
                 function initializeVoteSystem() {
-                    const channelId = "soyumutzfilm";
+                    const channelId = "TtgwZ0Ch6z9e5YXcAO1U";
                     
                     if (!channelId) {
                         console.error("Channel ID não encontrado");
@@ -1567,7 +1567,7 @@ function cleanupInactiveViewers() {
     
     // Função para calcular dias desde a estreia (PARA TODOS OS MODOS)
     function calcularDiasDesdeEstreiaCanal() {
-        const RELEASE_DATE = "2026-11-02";
+        const RELEASE_DATE = "2026-12-17";
         
         if (!RELEASE_DATE) {
             return 1;
@@ -2423,10 +2423,10 @@ function calculateExpectedTime(duration) {
         const ENABLE_DEBUG = true;
         const IS_ADULT_CONTENT = false;
         
-        const RELEASE_DATE = "2026-11-02";
+        const RELEASE_DATE = "2026-12-17";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.0.0";
-        const CHANNEL_ID = "soyumutzfilm";
+        const CHANNEL_VERSION = "1.0.0.1";
+        const CHANNEL_ID = "TtgwZ0Ch6z9e5YXcAO1U";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
         try {
@@ -2646,7 +2646,7 @@ function calculateExpectedTime(duration) {
             btn.addEventListener('click', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
-                var url = 'https://canaisdetv.online/comercial.html?channelId=soyumutzfilm';
+                var url = new URL('../comercial.html?channelId=TtgwZ0Ch6z9e5YXcAO1U', window.location.href).href;
                 if (currentUserChannel && currentUserChannel.uid) {
                     window.open(url, '_blank');
                     return;
@@ -2937,6 +2937,11 @@ function onYouTubeIframeAPIReady() {
 
 // Função para criar player do YouTube
 function criarPlayerYouTube(videoId, startSeconds = 0, autoplay = true) {
+    // Barreira final: não criar o player (nem permitir pre-roll) sem clique explícito.
+    if (typeof userStartedPlayback === 'undefined' || userStartedPlayback !== true) {
+        console.warn('[PLAYLIST-GUARD] criação do player bloqueada antes de Ligar TV.');
+        return;
+    }
     // Destruir player anterior se existir
     if (youtubePlayer) {
         youtubePlayer.destroy();
@@ -3096,6 +3101,13 @@ function _iniciarMonitorQualidade() {
 }
 
 function onYouTubePlayerStateChange(event) {
+    /* [PTV-PLAYLIST-AUTOPLAY-GUARD-v1] */
+    // Nunca permitir que o YouTube toque antes do clique explícito em Ligar TV.
+    if (event && event.data === 1 && userStartedPlayback !== true) {
+        try { if (event.target && typeof event.target.pauseVideo === 'function') event.target.pauseVideo(); } catch (e) {}
+        console.warn('[PLAYLIST-GUARD] Reprodução bloqueada antes do clique em Ligar TV.');
+        return;
+    }
     console.log('Estado do YouTube:', event.data, '| currentState:', currentState);
     
     if (event.data === 1 && !_qualidadeMonitor) {
@@ -3832,6 +3844,11 @@ videoElement.setAttribute('playsinline', '');
 }
 
 function _carregarVideoYouTube_raw(url, iniciarNoPercentual = 0, autoplay = true) {
+    // Bloqueio absoluto: nenhum iframe/preroll do YouTube antes do clique em Ligar TV.
+    if (typeof userStartedPlayback === 'undefined' || userStartedPlayback !== true) {
+        console.warn('[PLAYLIST-GUARD] YouTube bloqueado antes do clique em Ligar TV.');
+        return;
+    }
     // Evitar múltiplos carregamentos
     if (isLoadingVideo) {
         console.log('Já está carregando vídeo (YouTube), ignorando chamada duplicada');
@@ -4840,20 +4857,19 @@ function verificarFimDoVideo() {
                 
                 const videoUrl = videoInfo.videoUrl || (videoInfo.programa ? videoInfo.programa.videos[currentVideoIndex] : '');
                 
+                // YouTube: não criar o iframe antes do clique.
+                // Mesmo com autoplay=0, o carregamento do player pode iniciar um anúncio pre-roll.
+                // O botão Ligar TV carregará o vídeo sob gesto explícito do usuário.
                 if (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) {
-                    carregarVideoYouTube(videoUrl, 0);
+                    console.log('[TV] YouTube aguardando clique em Ligar TV; iframe ainda não foi criado.');
                 } else {
-                    carregarVideoHTML5(videoUrl, 0);
-                }
-                
-                if (videoElement) {
-                    videoElement.pause();
+                    carregarVideoHTML5(videoUrl, 0, false);
                 }
             }
             
             const aoVivoRecarregado = sessionStorage.getItem('aoVivoRecarregado');
             
-            if (aoVivoRecarregado === 'true') {
+            if (false && aoVivoRecarregado === 'true') { // [PATCH-LIGAR-TV] exige clique explícito em Ligar TV
                 // Caso de recarregamento pelo botão "AO VIVO"
                 userStartedPlayback = true;
                 if (autoplayOverlay) {
@@ -4876,9 +4892,10 @@ function verificarFimDoVideo() {
                 if (videoInfo) {
                     const videoUrl = videoInfo.videoUrl || (videoInfo.programa ? videoInfo.programa.videos[currentVideoIndex] : '');
                     
-                    // Para o primeiro vídeo, autoplay deve ser false
+                    // YouTube: adiar a criação do iframe até o clique em Ligar TV.
+                    // Assim nenhum anúncio ou vídeo pode começar durante a tela inicial.
                     if (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) {
-                        carregarVideoYouTube(videoUrl, percentualSlot, false);
+                        console.log('[TV] Player YouTube será criado somente após Ligar TV.');
                     } else {
                         carregarVideoHTML5(videoUrl, percentualSlot, false);
                     }
@@ -5854,7 +5871,7 @@ let donationSystem = {
                     channelId: CHANNEL_ID,
                     amount: amount,
                     paymentType: 'donation',
-                    payerEmail: (currentUserChannel && currentUserChannel.email) ? currentUserChannel.email : ('anon-' + Date.now() + '@canaisdetv.online'),
+                    payerEmail: (currentUserChannel && currentUserChannel.email) ? currentUserChannel.email : ('anon-' + Date.now() + '@anonymous.invalid'),
                     payerId: (currentUserChannel && currentUserChannel.uid) ? currentUserChannel.uid : 'anon-' + Date.now(),
                     payerName: (currentUserChannel && (currentUserChannel.displayName || currentUserChannel.email)) ? (currentUserChannel.displayName || currentUserChannel.email) : 'Visitante Anonimo'
                 })
@@ -6782,7 +6799,48 @@ init();
     lvc.onclick = function(e){ if(e){e.preventDefault();e.stopPropagation();} goToLiveEdge(); return false; };
   }
   function setText(id, t){ var el = document.getElementById(id); if (el) el.textContent = (t == null ? "-" : t); }
-  function setLiveBadge(on){ var d = document.getElementById("liveDot"); if (d) { if (on) d.classList.add("active"); else d.classList.remove("active"); } }
+  function atualizarIndicadorReprise(){
+    var wrapper = document.querySelector(".video-wrapper");
+    if (!wrapper) return;
+
+    var clock = document.getElementById("timeDisplay");
+    var badge = document.getElementById("repriseIndicator");
+
+    if (!badge){
+      badge = document.createElement("div");
+      badge.id = "repriseIndicator";
+      badge.textContent = "REPRISE";
+      wrapper.appendChild(badge);
+    } else if (badge.parentElement !== wrapper) {
+      wrapper.appendChild(badge);
+    }
+
+    badge.style.cssText = "position:absolute;display:none;z-index:2147483001;text-align:center;font-family:Arial,sans-serif;font-size:12px;font-weight:800;letter-spacing:2px;color:#ffd54a;text-shadow:0 1px 3px #000;line-height:1.2;pointer-events:none;white-space:nowrap;padding:2px 5px;background:rgba(0,0,0,.45);border-radius:3px;";
+
+    var top = 10;
+    var left = 10;
+    if (clock && clock.offsetHeight > 0 && clock.closest(".video-wrapper") === wrapper){
+      var wr = wrapper.getBoundingClientRect();
+      var cr = clock.getBoundingClientRect();
+      top = Math.max(0, cr.bottom - wr.top + 3);
+      left = Math.max(0, cr.left - wr.left);
+    }
+
+    badge.style.top = top + "px";
+    badge.style.left = left + "px";
+
+    // O vídeo carregado é a referência: não depende do array videos estar preenchido.
+    var idAtual = (typeof loadedVideoId !== "undefined" && loadedVideoId) ? String(loadedVideoId) : "";
+    var ehVideoGravado = !isLive && !!idAtual && idAtual.indexOf("live_stream?channel=") !== 0;
+    badge.style.setProperty("display", ehVideoGravado ? "block" : "none", "important");
+  }
+  function setLiveBadge(on){
+    var d = document.getElementById("liveDot");
+    if (d) { if (on) d.classList.add("active"); else d.classList.remove("active"); }
+    atualizarIndicadorReprise();
+  }
+  var _repriseIndicatorTimer = setInterval(atualizarIndicadorReprise, 1000);
+
   function fixModePanel(){ var m = document.getElementById("programmingModeDisplay"); if (m && m.textContent !== "Live do YouTube") m.textContent = "Live do YouTube"; }
   function ensureVisible(){ var pi = document.querySelector(".program-info"); if (pi) pi.style.display = ""; var di = document.querySelector(".debug-info"); if (di) di.style.display = ""; }
   function computeCurrentSlot(){   /* [v65-patcher:p2] */
@@ -6802,6 +6860,11 @@ init();
     return { idx: idx, seek: seekSec };
   }
   function playWhenReady(){
+    // A rotina de espera também respeita a autorização explícita do usuário.
+    if (userStartedPlayback !== true) {
+      console.log('[PLAYLIST-GUARD] playWhenReady bloqueado: aguardando Ligar TV.');
+      return;
+    }
     var tries = 0;
     var iv = setInterval(function(){
       tries++;
@@ -6839,7 +6902,7 @@ init();
   // ═══════════════════════════════════════════════════════════════
   // v9 — iframe para live_stream com origin + referrerpolicy (CORRIGIDO)
   // ═══════════════════════════════════════════════════════════════
-  function carregarLiveStream(videoId) {
+  function carregarLiveStream(videoId, autoPlay) {
     var channelId = String(videoId).replace('live_stream?channel=', '').trim();
     if (!channelId) return false;
 
@@ -6852,10 +6915,10 @@ init();
     yc.style.display = 'block';
     yc.innerHTML = '';
 
-    var origin = window.location.origin || 'https://canaisdetv.online';
+    var origin = window.location.origin;
     var url = 'https://www.youtube.com/embed/live_stream' +
               '?channel=' + encodeURIComponent(channelId) +
-              '&autoplay=1' +
+              '&autoplay=' + ((autoPlay === true && userStartedPlayback === true) ? '1' : '0') +
               '&controls=0' +   /* [v74-patcher:p3] sem controles nativos */
               '&playsinline=1' +
               '&modestbranding=1' +
@@ -6885,7 +6948,7 @@ init();
   function loadIntoPlayer(videoId, seekSec, autoPlay){
     _cancelarSeekPendente();   /* [v76-patcher:p3] */
     if (typeof videoId === 'string' && videoId.indexOf('live_stream?channel=') === 0) {
-      return carregarLiveStream(videoId);
+      return carregarLiveStream(videoId, autoPlay);
     }
 
     if (typeof criarPlayerYouTube !== "function") return false;
@@ -6966,6 +7029,8 @@ init();
       isLive = novoIsLive;
       isUpcoming = novoIsUpcoming;
       if (s.videos && s.videos.length && (!videos.length || novoIsLive)) videos = _sortVideosDeterministic(s.videos);
+      setLiveBadge(novoIsLive);
+      atualizarIndicadorReprise();
       return;
     }
     // Live ativa — servidor já decide qual é a correta (a mais antiga).
