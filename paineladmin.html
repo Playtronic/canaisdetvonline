@@ -543,7 +543,7 @@ async function verificarHtmlPublicado(url, channelId, version){
   };
 }
 
-async function regenerarCanalComIframe(channelId, ownerUid, channelData){
+async function regenerarCanalComIframe(channelId, ownerUid, channelData, verificarOnline){
   var win = null;
   try {
     if (!channelId || !ownerUid) throw new Error('ID do canal ou proprietário ausente.');
@@ -597,12 +597,20 @@ async function regenerarCanalComIframe(channelId, ownerUid, channelData){
       throw new Error('O Gerador não carregou o canal completo em modo de edição administrativa. Nenhuma republicação foi iniciada.');
     }
 
-    // Faz a verificação nativa do Gerador consultar a URL do GitHub Pages,
-    // em vez do domínio legado devolvido pelo Worker.
-    var verificarOriginal = win.verificarDisponibilidadeCanal;
-    win.verificarDisponibilidadeCanal = function(url, expectedVersion, isNewChannel, callback){
-      return verificarOriginal.call(this, urlNoGitHubPages(url), expectedVersion, isNewChannel, callback);
-    };
+    // A atualização individual mantém a verificação original do Gerador.
+    // Na republicação em massa, o callback é liberado sem aguardar a propagação online.
+    if (verificarOnline !== false) {
+      var verificarOriginal = win.verificarDisponibilidadeCanal;
+      win.verificarDisponibilidadeCanal = function(url, expectedVersion, isNewChannel, callback){
+        return verificarOriginal.call(this, urlNoGitHubPages(url), expectedVersion, isNewChannel, callback);
+      };
+    } else {
+      win.verificarDisponibilidadeCanal = function(url, expectedVersion, isNewChannel, callback){
+        console.info('[Admin] Verificação online ignorada somente na republicação em massa.');
+        if (typeof callback === 'function') callback(true, String(expectedVersion || ''));
+        return function(){};
+      };
+    }
 
     // Intercepta apenas o retorno para normalizar a URL. Toda a publicação,
     // validação, geração do HTML e persistência continuam sendo do Gerador real.
@@ -659,9 +667,14 @@ async function regenerarCanalComIframe(channelId, ownerUid, channelData){
     var versao = String(dados.version || '');
     if (!versao) throw new Error('O Gerador publicou, mas não informou a versão gerada.');
 
-    // Segunda confirmação independente no Painel: ID e versão exatos no HTML online.
-    var online = await verificarHtmlPublicado(publicacaoResultado.url, channelId, versao);
-    if (!online.ok) throw new Error('O Gerador concluiu, mas o HTML online não foi confirmado: ' + online.error);
+    // A verificação completa permanece ativa para canais individuais.
+    // Somente a republicação em massa pula a consulta ao HTML público.
+    var onlineVerified = false;
+    if (verificarOnline !== false) {
+      var online = await verificarHtmlPublicado(publicacaoResultado.url, channelId, versao);
+      if (!online.ok) throw new Error('O Gerador concluiu, mas o HTML online não foi confirmado: ' + online.error);
+      onlineVerified = true;
+    }
 
     return {
       success: true,
@@ -671,7 +684,7 @@ async function regenerarCanalComIframe(channelId, ownerUid, channelData){
       releaseDate: dados.release || '',
       programNames: JSON.parse(JSON.stringify(nomes)),
       grade: JSON.parse(JSON.stringify(Array.isArray(dados.grade) ? dados.grade : [])),
-      onlineVerified: true
+      onlineVerified: onlineVerified
     };
   } catch (e) {
     console.error('[Admin] Falha ao republicar pelo Gerador real:', e);
@@ -744,7 +757,7 @@ function rpShowSummary(ok, fail, skip, total){
 // REPUBLICAR TODOS (sem confirmação)
 // ═══════════════════════════════════════════════════════════════
 document.getElementById('btnRepublishAll').addEventListener('click', async function(){
-  if (!confirm('Confirma a republicação de TODOS os canais do Canais de TV Online? Cada HTML será recriado com as configurações atuais e o painel verificará se ficou online.')) return;
+  if (!confirm('Confirma a republicação de TODOS os canais do Canais de TV Online? Cada HTML será recriado pelo Gerador e enviado ao servidor, mas a verificação de disponibilidade online será ignorada para acelerar o lote.')) return;
   if (isRepublishing) {
     console.log('[Admin] Já existe uma republicação em andamento.');
     return;
@@ -789,10 +802,10 @@ document.getElementById('btnRepublishAll').addEventListener('click', async funct
         const full = await callCF('adminGetChannelFull', { channelId: ch.channelId, ownerUid: ch.ownerUid });
         if (!full || !full.channel) throw new Error('dados completos não encontrados');
 
-        const result = await regenerarCanalComIframe(ch.channelId, ch.ownerUid, full.channel);
+        const result = await regenerarCanalComIframe(ch.channelId, ch.ownerUid, full.channel, false);
 
         if (result.success) {
-          rpLogLine('ONLINE confirmado: ' + ch.name + ' → v' + result.version + ' — ' + result.url, 'ok');
+          rpLogLine('PUBLICADO (sem verificação online): ' + ch.name + ' → v' + result.version + ' — ' + result.url, 'ok');
           ch.url = result.url;
           ch.version = result.version;
           ok++;
