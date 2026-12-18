@@ -6303,6 +6303,13 @@ function _iniciarMonitorQualidade() {
 }
 
 function onYouTubePlayerStateChange(event) {
+    /* [PTV-PLAYLIST-AUTOPLAY-GUARD-v1] */
+    // Nunca permitir que o YouTube toque antes do clique explícito em Ligar TV.
+    if (event && event.data === 1 && userStartedPlayback !== true) {
+        try { if (event.target && typeof event.target.pauseVideo === 'function') event.target.pauseVideo(); } catch (e) {}
+        console.warn('[PLAYLIST-GUARD] Reprodução bloqueada antes do clique em Ligar TV.');
+        return;
+    }
     console.log('Estado do YouTube:', event.data, '| currentState:', currentState);
     
     if (event.data === 1 && !_qualidadeMonitor) {
@@ -14575,6 +14582,11 @@ window.fetch = function(input, init){
     return { idx: idx, seek: seekSec };
   }
   function playWhenReady(){
+    // A rotina de espera também respeita a autorização explícita do usuário.
+    if (userStartedPlayback !== true) {
+      console.log('[PLAYLIST-GUARD] playWhenReady bloqueado: aguardando Ligar TV.');
+      return;
+    }
     var tries = 0;
     var iv = setInterval(function(){
       tries++;
