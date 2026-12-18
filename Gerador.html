@@ -14554,7 +14554,9 @@ window.fetch = function(input, init){
     if (d) { if (on) d.classList.add("active"); else d.classList.remove("active"); }
     atualizarIndicadorReprise();
   }
-  var _repriseIndicatorTimer = setInterval(atualizarIndicadorReprise, 1000);\n\n  function fixModePanel(){ var m = document.getElementById("programmingModeDisplay"); if (m && m.textContent !== "Live do YouTube") m.textContent = "Live do YouTube"; }
+  var _repriseIndicatorTimer = setInterval(atualizarIndicadorReprise, 1000);
+
+  function fixModePanel(){ var m = document.getElementById("programmingModeDisplay"); if (m && m.textContent !== "Live do YouTube") m.textContent = "Live do YouTube"; }
   function ensureVisible(){ var pi = document.querySelector(".program-info"); if (pi) pi.style.display = ""; var di = document.querySelector(".debug-info"); if (di) di.style.display = ""; }
   function computeCurrentSlot(){   /* [v65-patcher:p2] */
     var agora = new Date();
