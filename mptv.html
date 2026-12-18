@@ -311,7 +311,7 @@ function countBroadcastOnlineUsers(viewers) {
     const viewer = viewers[key];
     if (!viewer || viewer.isActive === false) return;
     const lastSeen = Number(viewer.lastHeartbeat || viewer.timestamp || 0);
-    if (!lastSeen || now - lastSeen > 45000) return;
+    if (!lastSeen || now - lastSeen > 60000) return;
     // O iframe do canal e a moldura do player podem registrar a mesma pessoa.
     // Contamos UIDs únicos para não duplicar um espectador com duas sessões.
     activeUsers.add(viewer.uid ? String(viewer.uid) : 'session:' + key);
@@ -367,20 +367,22 @@ function attachBroadcastOnlineListener(channelId) {
   }
 }
 
-async function registerBroadcastPresence(channelId, user) {
-  if (!channelId || !user) return;
+async function registerBroadcastPresence(channelId, user = null) {
+  if (!channelId) return;
   if (broadcastPresenceChannelId === channelId && broadcastPresenceRef) return;
   if (broadcastPresencePendingChannelId === channelId) return;
 
   stopBroadcastPresence();
   const generation = broadcastPresenceGeneration;
   broadcastPresencePendingChannelId = channelId;
+
   try {
     const database = firebase.database();
     const presenceRef = database.ref('onlineUsers/' + channelId).child(broadcastPresenceSessionId);
     const now = Date.now();
     const presenceData = {
-      uid: user.uid,
+      // UID real quando autenticado; identificador próprio quando visitante.
+      uid: user && user.uid ? user.uid : 'mptv-session:' + broadcastPresenceSessionId,
       timestamp: now,
       lastHeartbeat: now,
       userAgent: (navigator.userAgent || '').substring(0, 100),
@@ -388,10 +390,13 @@ async function registerBroadcastPresence(channelId, user) {
       sessionStart: now
     };
 
-    // Agenda a remoção automática em desconexões abruptas; a gravação não
-    // depende de o servidor aceitar o onDisconnect.
+    // A limpeza automática não pode impedir o registro da presença.
     try {
-      await presenceRef.onDisconnect().remove();
+      const disconnectPromise = presenceRef.onDisconnect().remove();
+      if (disconnectPromise && typeof disconnectPromise.catch === 'function') {
+        disconnectPromise.catch(error =>
+          console.warn('[PLAYER MULTICANAL] onDisconnect indisponível:', error));
+      }
     } catch (disconnectError) {
       console.warn('[PLAYER MULTICANAL] onDisconnect indisponível:', disconnectError);
     }
@@ -410,14 +415,13 @@ async function registerBroadcastPresence(channelId, user) {
         .catch(error => console.warn('[PLAYER MULTICANAL] Falha ao renovar presença:', error));
     }, 10000);
 
-    broadcastPresencePendingChannelId = null;
     console.info('[PLAYER MULTICANAL] Presença registrada em onlineUsers/' + channelId);
   } catch (error) {
-    console.error('[PLAYER MULTICANAL] Não foi possível registrar presença online:', error);
-    // A leitura continua ativa; quando as regras permitem leitura, ainda mostra
-    // os demais espectadores mesmo que a gravação desta sessão seja recusada.
+    console.error('[PLAYER MULTICANAL] Não foi possível registrar presença em onlineUsers/' + channelId + ':', error);
   } finally {
-    if (broadcastPresencePendingChannelId === channelId && generation === broadcastPresenceGeneration) broadcastPresencePendingChannelId = null;
+    if (broadcastPresencePendingChannelId === channelId && generation === broadcastPresenceGeneration) {
+      broadcastPresencePendingChannelId = null;
+    }
   }
 }
 
@@ -427,42 +431,32 @@ function initializeBroadcastAuthentication() {
   try {
     const auth = firebase.auth();
     broadcastAuthUnsubscribe = auth.onAuthStateChanged(user => {
-      if (user) {
-        if (broadcastOnlineChannelId) {
-          attachBroadcastOnlineListener(broadcastOnlineChannelId);
-          registerBroadcastPresence(broadcastOnlineChannelId, user);
-        }
-        return;
-      }
-
-      // O HTML dos canais só registra presença autenticada. Visitantes recebem
-      // uma sessão anônima Firebase, sem substituir contas já autenticadas.
-      if (!broadcastAnonymousSignInAttempted) {
-        broadcastAnonymousSignInAttempted = true;
-        auth.signInAnonymously().then(credential => {
-          console.info('[PLAYER MULTICANAL] Sessão anônima inicializada para presença online.');
-          if (broadcastOnlineChannelId) {
-            attachBroadcastOnlineListener(broadcastOnlineChannelId);
-            registerBroadcastPresence(broadcastOnlineChannelId, credential.user);
-          }
-        }).catch(error => {
-          broadcastAnonymousSignInFailed = true;
-          console.error('[PLAYER MULTICANAL] Falha no login anônimo. Verifique se o provedor Anônimo está habilitado e se as regras do RTDB permitem leitura:', error);
-          // Fallback para leitura pública, caso as regras do RTDB permitam.
-          if (broadcastOnlineChannelId) attachBroadcastOnlineListener(broadcastOnlineChannelId);
-        });
-      } else if (broadcastAnonymousSignInFailed && broadcastOnlineChannelId) {
-        attachBroadcastOnlineListener(broadcastOnlineChannelId);
-      }
+      if (!broadcastOnlineChannelId) return;
+      attachBroadcastOnlineListener(broadcastOnlineChannelId);
+      // O canal gerado registra visitantes sem exigir login; o MPTV também.
+      registerBroadcastPresence(broadcastOnlineChannelId, user || null);
     }, error => {
       console.error('[PLAYER MULTICANAL] Erro ao observar autenticação Firebase:', error);
-      broadcastAnonymousSignInFailed = true;
-      if (broadcastOnlineChannelId) attachBroadcastOnlineListener(broadcastOnlineChannelId);
+      if (broadcastOnlineChannelId) {
+        attachBroadcastOnlineListener(broadcastOnlineChannelId);
+        registerBroadcastPresence(broadcastOnlineChannelId, null);
+      }
+    });
+
+    // Recria/renova a presença quando o Realtime Database reconectar.
+    const connectionRef = firebase.database().ref('.info/connected');
+    connectionRef.on('value', snapshot => {
+      if (snapshot.val() === true && broadcastOnlineChannelId) {
+        attachBroadcastOnlineListener(broadcastOnlineChannelId);
+        registerBroadcastPresence(broadcastOnlineChannelId, auth.currentUser || null);
+      }
     });
   } catch (error) {
-    console.error('[PLAYER MULTICANAL] Não foi possível inicializar Firebase Auth:', error);
-    broadcastAnonymousSignInFailed = true;
-    if (broadcastOnlineChannelId) attachBroadcastOnlineListener(broadcastOnlineChannelId);
+    console.error('[PLAYER MULTICANAL] Não foi possível inicializar presença Firebase:', error);
+    if (broadcastOnlineChannelId) {
+      attachBroadcastOnlineListener(broadcastOnlineChannelId);
+      registerBroadcastPresence(broadcastOnlineChannelId, null);
+    }
   }
 }
 
