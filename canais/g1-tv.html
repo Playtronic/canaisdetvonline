@@ -16,7 +16,7 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.1.1">
+    <meta name="version" content="1.0.1.2">
     <meta name="channel-category" content="noticias">
     <meta name="channel-id" content="Vmv5jBWj0f6Jp8YfhPU0">
     <meta name="channel-name" content="G1 TV">
@@ -1277,7 +1277,7 @@
         
  <div class="contact-info">Contato: acmebrasil@mail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.1.1
+            Versão 1.0.1.2
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -2463,7 +2463,7 @@ function calculateExpectedTime(duration) {
         
         const RELEASE_DATE = "2026-12-17";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.1.1";
+        const CHANNEL_VERSION = "1.0.1.2";
         const CHANNEL_ID = "Vmv5jBWj0f6Jp8YfhPU0";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
@@ -4878,20 +4878,17 @@ function verificarFimDoVideo() {
                 
                 const videoUrl = videoInfo.videoUrl || (videoInfo.programa ? videoInfo.programa.videos[currentVideoIndex] : '');
                 
+                // Prepara o primeiro conteúdo sem iniciar a reprodução.
                 if (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) {
-                    carregarVideoYouTube(videoUrl, 0);
+                    carregarVideoYouTube(videoUrl, 0, false);
                 } else {
-                    carregarVideoHTML5(videoUrl, 0);
-                }
-                
-                if (videoElement) {
-                    videoElement.pause();
+                    carregarVideoHTML5(videoUrl, 0, false);
                 }
             }
             
             const aoVivoRecarregado = sessionStorage.getItem('aoVivoRecarregado');
             
-            if (aoVivoRecarregado === 'true') {
+            if (false && aoVivoRecarregado === 'true') { // [PATCH-LIGAR-TV] exige clique explícito em Ligar TV
                 // Caso de recarregamento pelo botão "AO VIVO"
                 userStartedPlayback = true;
                 if (autoplayOverlay) {
@@ -6852,7 +6849,24 @@ init();
     lvc.onclick = function(e){ if(e){e.preventDefault();e.stopPropagation();} goToLiveEdge(); return false; };
   }
   function setText(id, t){ var el = document.getElementById(id); if (el) el.textContent = (t == null ? "-" : t); }
-  function setLiveBadge(on){ var d = document.getElementById("liveDot"); if (d) { if (on) d.classList.add("active"); else d.classList.remove("active"); } }
+  function atualizarIndicadorReprise(){
+    var clock = document.getElementById("timeDisplay");
+    if (!clock) return;
+    var badge = document.getElementById("repriseIndicator");
+    if (!badge){
+      badge = document.createElement("div");
+      badge.id = "repriseIndicator";
+      badge.textContent = "REPRISE";
+      badge.style.cssText = "display:none;margin-top:3px;text-align:center;font-family:Arial,sans-serif;font-size:12px;font-weight:800;letter-spacing:2px;color:#ffd54a;text-shadow:0 1px 3px #000;line-height:1.2;pointer-events:none;";
+      clock.insertAdjacentElement("afterend", badge);
+    }
+    badge.style.display = (!isLive && videos.length > 0) ? "block" : "none";
+  }
+  function setLiveBadge(on){
+    var d = document.getElementById("liveDot");
+    if (d) { if (on) d.classList.add("active"); else d.classList.remove("active"); }
+    atualizarIndicadorReprise();
+  }
   function fixModePanel(){ var m = document.getElementById("programmingModeDisplay"); if (m && m.textContent !== "Live do YouTube") m.textContent = "Live do YouTube"; }
   function ensureVisible(){ var pi = document.querySelector(".program-info"); if (pi) pi.style.display = ""; var di = document.querySelector(".debug-info"); if (di) di.style.display = ""; }
   function computeCurrentSlot(){   /* [v65-patcher:p2] */
@@ -7036,6 +7050,8 @@ init();
       isLive = novoIsLive;
       isUpcoming = novoIsUpcoming;
       if (s.videos && s.videos.length && (!videos.length || novoIsLive)) videos = _sortVideosDeterministic(s.videos);
+      setLiveBadge(novoIsLive);
+      atualizarIndicadorReprise();
       return;
     }
     // Live ativa — servidor já decide qual é a correta (a mais antiga).
