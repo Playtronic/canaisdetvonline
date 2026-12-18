@@ -44,6 +44,50 @@
       #tuneDialog h2{font-size:21px}
     }
     @media(max-height:420px) and (orientation:landscape){#channelLabel{font-size:20px;top:6px}#channelControls{gap:6px}#channelControls button{width:40px;height:40px}}
+
+    /* Legendas da transmissão: adicionadas como camada independente do player. */
+    #broadcastInfo{
+      position:fixed;z-index:2147483000;left:10.2%;right:12.7%;bottom:max(8px,env(safe-area-inset-bottom));
+      display:flex;flex-direction:column;align-items:flex-start;gap:5px;
+      font-size:clamp(16px,2.7vw,52px);font-weight:800;line-height:1.12;
+      opacity:0;pointer-events:none;transition:opacity .25s;text-align:left;
+      text-shadow:0 1px 3px rgba(0,0,0,.72);
+    }
+    #broadcastInfo.visible{opacity:1}
+    #broadcastOnline{
+      display:inline-block;max-width:100%;padding:.08em .34em;
+      color:#efff00;background:rgba(0,0,0,.65);font-size:.52em;
+      line-height:1.2;white-space:nowrap;
+    }
+    #broadcastChannelName{
+      display:inline-block;max-width:100%;padding:.06em .48em;
+      color:#fff;background:rgba(0,105,190,.65);font-size:.94em;
+      line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    }
+    #broadcastSchedule{width:100%;display:flex;flex-direction:column;gap:4px}
+    .broadcast-line{
+      display:block;width:100%;min-height:1.22em;padding:.10em .18em;
+      color:#fff500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+      line-height:1.18;font-size:1em;font-weight:800;
+    }
+    #broadcastCurrent{background:rgba(190,0,0,.65)}
+    #broadcastNext{background:rgba(0,128,0,.65)}
+    #broadcastAfter{background:rgba(0,65,190,.65);margin-bottom:0}
+    @media(max-width:760px){
+      #broadcastInfo{left:3.5%;right:13%;bottom:max(7px,env(safe-area-inset-bottom));gap:4px;font-size:clamp(13px,3.25vw,25px)}
+      #broadcastSchedule{gap:3px}
+      .broadcast-line{padding:.14em .2em;white-space:normal;overflow-wrap:anywhere}
+      #broadcastChannelName{font-size:.9em}
+    }
+    @media(max-width:420px){
+      #broadcastInfo{left:2.5%;right:12%;font-size:clamp(11px,3.15vw,15px)}
+      #broadcastOnline{font-size:.62em}
+      #broadcastSchedule{gap:2px}
+    }
+    @media(max-height:420px) and (orientation:landscape){
+      #broadcastInfo{font-size:clamp(12px,2vw,24px);gap:3px;bottom:5px}
+      #broadcastSchedule{gap:2px}
+    }
   </style>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
@@ -69,6 +113,16 @@
     </div>
   </section>
   <iframe id="playerFrame" title="Player Playtronic TV" allow="autoplay; picture-in-picture; encrypted-media"></iframe>
+
+  <section id="broadcastInfo" aria-live="polite" aria-label="Informações da transmissão">
+    <div id="broadcastOnline">ONLINE: <span id="broadcastOnlineCount">0</span></div>
+    <div id="broadcastChannelName">Canal</div>
+    <div id="broadcastSchedule">
+      <div class="broadcast-line" id="broadcastCurrent">Você está assistindo: —</div>
+      <div class="broadcast-line" id="broadcastNext">Em seguida: —</div>
+      <div class="broadcast-line" id="broadcastAfter">Depois: —</div>
+    </div>
+  </section>
 
   <section id="loading">
     <p>Carregando canais...</p>
@@ -100,6 +154,8 @@ let channels = [];
 let currentChannelId = null;
 let channelSnapshotUnsubscribe = null;
 const $ = id => document.getElementById(id);
+let broadcastOnlineRef = null;
+let broadcastOnlineHandler = null;
 
 function setStatus(message, isError=false) {
   $('status').textContent = message;
@@ -211,6 +267,71 @@ function updateNavigation() {
   $('nextChannel').disabled = zapChannels.length < 2;
   $('channelLabel').textContent = 'CANAL: ' + (number == null ? '--' : String(number).padStart(2, '0'));
 }
+
+// Camada informativa independente: nome e presença vêm do Firebase;
+// os títulos dos programas são espelhados do painel atualizado pelo HTML do canal.
+function setupBroadcastInfo(channel) {
+  $('broadcastInfo').classList.add('visible');
+  $('broadcastChannelName').textContent = channel && channel.name ? channel.name : 'Canal';
+  $('broadcastOnlineCount').textContent = '0';
+  $('broadcastCurrent').textContent = 'Você está assistindo: —';
+  $('broadcastNext').textContent = 'Em seguida: —';
+  $('broadcastAfter').textContent = 'Depois: —';
+
+  if (broadcastOnlineRef && broadcastOnlineHandler) {
+    broadcastOnlineRef.off('value', broadcastOnlineHandler);
+  }
+  broadcastOnlineRef = null;
+  broadcastOnlineHandler = null;
+
+  if (!channel || !channel.channelId) return;
+  try {
+    broadcastOnlineRef = firebase.database().ref('onlineUsers/' + channel.channelId);
+    broadcastOnlineHandler = snapshot => {
+      const viewers = snapshot.val() || {};
+      const now = Date.now();
+      let activeCount = 0;
+      Object.keys(viewers).forEach(key => {
+        const viewer = viewers[key];
+        if (!viewer || viewer.isActive === false) return;
+        const lastSeen = Number(viewer.lastHeartbeat || viewer.timestamp || 0);
+        if (lastSeen > 0 && now - lastSeen <= 60000) activeCount++;
+      });
+      $('broadcastOnlineCount').textContent = String(activeCount);
+    };
+    broadcastOnlineRef.on('value', broadcastOnlineHandler, error => {
+      console.warn('[PLAYER MULTICANAL] Não foi possível ler a presença online:', error);
+      $('broadcastOnlineCount').textContent = '—';
+    });
+  } catch (error) {
+    console.warn('[PLAYER MULTICANAL] Realtime Database indisponível para a contagem online:', error);
+    $('broadcastOnlineCount').textContent = '—';
+  }
+}
+
+function syncBroadcastProgramInfo() {
+  try {
+    const frameDocument = $('playerFrame').contentDocument;
+    if (!frameDocument) return;
+    const fields = [
+      ['currentProgram', 'broadcastCurrent', 'Você está assistindo: '],
+      ['nextProgram', 'broadcastNext', 'Em seguida: '],
+      ['afterNextProgram', 'broadcastAfter', 'Depois: ']
+    ];
+    fields.forEach(([sourceId, targetId, label]) => {
+      const source = frameDocument.getElementById(sourceId);
+      const target = $(targetId);
+      if (!source || !target) return;
+      const value = (source.textContent || '').trim();
+      if (value && value !== '-') target.textContent = label + value;
+    });
+  } catch (_) {
+    // Canais externos podem impedir a leitura do DOM; o player continua intacto.
+  }
+}
+
+// Atualiza as legendas mesmo quando a programação muda durante a reprodução.
+setInterval(syncBroadcastProgramInfo, 800);
 function showHud() {
   document.body.classList.add('hud-visible');
   clearTimeout(hudTimer);
@@ -366,6 +487,7 @@ function openChannel(channelId) {
   const url = getChannelUrl(channel);
   currentChannelId = channel.channelId;
   updateNavigation();
+  setupBroadcastInfo(channel);
   setStatus('Abrindo ' + channel.name + '...');
   $('loading').style.display = 'flex';
   $('playerFrame').dataset.autoStartPending = '';
