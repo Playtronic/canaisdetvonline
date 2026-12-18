@@ -163,6 +163,16 @@ let broadcastOnlineChannelId = null;
 let broadcastAnonymousSignInAttempted = false;
 let broadcastAnonymousSignInFailed = false;
 let broadcastOnlineListenerChannelId = null;
+// O player multicanal mantém uma presença própria. Isso garante a contagem
+// mesmo quando o HTML do canal está hospedado em outra origem.
+const broadcastPresenceSessionId = 'mptv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+let broadcastPresenceRef = null;
+let broadcastPresenceChannelId = null;
+let broadcastPresenceHeartbeat = null;
+let broadcastPresenceGeneration = 0;
+let broadcastPresencePendingChannelId = null;
+let broadcastOnlineLastValue = {};
+let broadcastOnlineRefreshTimer = null;
 
 function setStatus(message, isError=false) {
   $('status').textContent = message;
@@ -277,6 +287,42 @@ function updateNavigation() {
 
 // Camada informativa independente: nome e presença vêm do Firebase;
 // os títulos dos programas são espelhados do painel atualizado pelo HTML do canal.
+function stopBroadcastPresence() {
+  broadcastPresenceGeneration++;
+  if (broadcastPresenceHeartbeat) {
+    clearInterval(broadcastPresenceHeartbeat);
+    broadcastPresenceHeartbeat = null;
+  }
+  const previousRef = broadcastPresenceRef;
+  broadcastPresenceRef = null;
+  broadcastPresenceChannelId = null;
+  broadcastPresencePendingChannelId = null;
+  if (previousRef) {
+    previousRef.remove().catch(error => {
+      console.warn('[PLAYER MULTICANAL] Não foi possível encerrar a presença anterior:', error);
+    });
+  }
+}
+
+function countBroadcastOnlineUsers(viewers) {
+  const now = Date.now();
+  const activeUsers = new Set();
+  Object.keys(viewers || {}).forEach(key => {
+    const viewer = viewers[key];
+    if (!viewer || viewer.isActive === false) return;
+    const lastSeen = Number(viewer.lastHeartbeat || viewer.timestamp || 0);
+    if (!lastSeen || now - lastSeen > 45000) return;
+    // O iframe do canal e a moldura do player podem registrar a mesma pessoa.
+    // Contamos UIDs únicos para não duplicar um espectador com duas sessões.
+    activeUsers.add(viewer.uid ? String(viewer.uid) : 'session:' + key);
+  });
+  return activeUsers.size;
+}
+
+function updateBroadcastOnlineCount() {
+  $('broadcastOnlineCount').textContent = String(countBroadcastOnlineUsers(broadcastOnlineLastValue));
+}
+
 function detachBroadcastOnlineListener() {
   if (broadcastOnlineRef && broadcastOnlineHandler) {
     broadcastOnlineRef.off('value', broadcastOnlineHandler);
@@ -284,6 +330,11 @@ function detachBroadcastOnlineListener() {
   broadcastOnlineRef = null;
   broadcastOnlineHandler = null;
   broadcastOnlineListenerChannelId = null;
+  broadcastOnlineLastValue = {};
+  if (broadcastOnlineRefreshTimer) {
+    clearInterval(broadcastOnlineRefreshTimer);
+    broadcastOnlineRefreshTimer = null;
+  }
 }
 
 function attachBroadcastOnlineListener(channelId) {
@@ -292,33 +343,81 @@ function attachBroadcastOnlineListener(channelId) {
   detachBroadcastOnlineListener();
 
   try {
-    // O Gerador grava as sessões exatamente em onlineUsers/{CHANNEL_ID}.
+    // O Gerador usa o ID do documento channels/{id} como chave de onlineUsers.
     const database = firebase.database();
-    broadcastOnlineRef = database.ref('onlineUsers/' + channelId);
-    broadcastOnlineListenerChannelId = channelId;
-    broadcastOnlineHandler = snapshot => {
-      const viewers = snapshot.val() || {};
-      const now = Date.now();
-      let activeCount = 0;
-
-      Object.keys(viewers).forEach(key => {
-        const viewer = viewers[key];
-        if (!viewer || viewer.isActive === false) return;
-        const lastSeen = Number(viewer.lastHeartbeat || viewer.timestamp || 0);
-        // Mesmo limite de 45 segundos usado pelo painel do Gerador.
-        if (lastSeen > 0 && now - lastSeen <= 45000) activeCount++;
-      });
-
-      $('broadcastOnlineCount').textContent = String(activeCount);
+    const onlineRef = database.ref('onlineUsers/' + channelId);
+    const handler = snapshot => {
+      broadcastOnlineLastValue = snapshot.val() || {};
+      updateBroadcastOnlineCount();
     };
 
-    broadcastOnlineRef.on('value', broadcastOnlineHandler, error => {
+    broadcastOnlineRef = onlineRef;
+    broadcastOnlineHandler = handler;
+    broadcastOnlineListenerChannelId = channelId;
+    onlineRef.on('value', handler, error => {
       console.error('[PLAYER MULTICANAL] Falha ao ler onlineUsers/' + channelId + ':', error);
       $('broadcastOnlineCount').textContent = '—';
     });
+
+    // Recalcula mesmo sem novos eventos para expirar heartbeats antigos.
+    broadcastOnlineRefreshTimer = setInterval(updateBroadcastOnlineCount, 10000);
   } catch (error) {
     console.error('[PLAYER MULTICANAL] Realtime Database indisponível para onlineUsers/' + channelId + ':', error);
     $('broadcastOnlineCount').textContent = '—';
+  }
+}
+
+async function registerBroadcastPresence(channelId, user) {
+  if (!channelId || !user) return;
+  if (broadcastPresenceChannelId === channelId && broadcastPresenceRef) return;
+  if (broadcastPresencePendingChannelId === channelId) return;
+
+  stopBroadcastPresence();
+  const generation = broadcastPresenceGeneration;
+  broadcastPresencePendingChannelId = channelId;
+  try {
+    const database = firebase.database();
+    const presenceRef = database.ref('onlineUsers/' + channelId).child(broadcastPresenceSessionId);
+    const now = Date.now();
+    const presenceData = {
+      uid: user.uid,
+      timestamp: now,
+      lastHeartbeat: now,
+      userAgent: (navigator.userAgent || '').substring(0, 100),
+      isActive: true,
+      sessionStart: now
+    };
+
+    // Agenda a remoção automática em desconexões abruptas; a gravação não
+    // depende de o servidor aceitar o onDisconnect.
+    try {
+      await presenceRef.onDisconnect().remove();
+    } catch (disconnectError) {
+      console.warn('[PLAYER MULTICANAL] onDisconnect indisponível:', disconnectError);
+    }
+
+    await presenceRef.set(presenceData);
+    if (generation !== broadcastPresenceGeneration || channelId !== broadcastOnlineChannelId) {
+      presenceRef.remove().catch(() => {});
+      return;
+    }
+
+    broadcastPresenceRef = presenceRef;
+    broadcastPresenceChannelId = channelId;
+    broadcastPresenceHeartbeat = setInterval(() => {
+      const timestamp = Date.now();
+      presenceRef.update({lastHeartbeat: timestamp, timestamp, isActive: true})
+        .catch(error => console.warn('[PLAYER MULTICANAL] Falha ao renovar presença:', error));
+    }, 10000);
+
+    broadcastPresencePendingChannelId = null;
+    console.info('[PLAYER MULTICANAL] Presença registrada em onlineUsers/' + channelId);
+  } catch (error) {
+    console.error('[PLAYER MULTICANAL] Não foi possível registrar presença online:', error);
+    // A leitura continua ativa; quando as regras permitem leitura, ainda mostra
+    // os demais espectadores mesmo que a gravação desta sessão seja recusada.
+  } finally {
+    if (broadcastPresencePendingChannelId === channelId && generation === broadcastPresenceGeneration) broadcastPresencePendingChannelId = null;
   }
 }
 
@@ -329,26 +428,30 @@ function initializeBroadcastAuthentication() {
     const auth = firebase.auth();
     broadcastAuthUnsubscribe = auth.onAuthStateChanged(user => {
       if (user) {
-        // Se já existe uma conta Google/sessão salva, ela é preservada.
-        if (broadcastOnlineChannelId) attachBroadcastOnlineListener(broadcastOnlineChannelId);
+        if (broadcastOnlineChannelId) {
+          attachBroadcastOnlineListener(broadcastOnlineChannelId);
+          registerBroadcastPresence(broadcastOnlineChannelId, user);
+        }
         return;
       }
 
-      // O canal do Gerador só registra espectadores autenticados. Para visitantes
-      // sem conta, usa sessão anônima persistente, sem substituir contas existentes.
+      // O HTML dos canais só registra presença autenticada. Visitantes recebem
+      // uma sessão anônima Firebase, sem substituir contas já autenticadas.
       if (!broadcastAnonymousSignInAttempted) {
         broadcastAnonymousSignInAttempted = true;
         auth.signInAnonymously().then(credential => {
-          console.info('[PLAYER MULTICANAL] Sessão anônima Firebase inicializada para presença online.');
-          if (broadcastOnlineChannelId) attachBroadcastOnlineListener(broadcastOnlineChannelId);
+          console.info('[PLAYER MULTICANAL] Sessão anônima inicializada para presença online.');
+          if (broadcastOnlineChannelId) {
+            attachBroadcastOnlineListener(broadcastOnlineChannelId);
+            registerBroadcastPresence(broadcastOnlineChannelId, credential.user);
+          }
         }).catch(error => {
           broadcastAnonymousSignInFailed = true;
-          console.error('[PLAYER MULTICANAL] Não foi possível iniciar sessão anônima. Verifique se o provedor Anônimo está habilitado no Firebase Authentication:', error);
-          // Ainda tenta leitura pública, caso as regras do RTDB permitam.
+          console.error('[PLAYER MULTICANAL] Falha no login anônimo. Verifique se o provedor Anônimo está habilitado e se as regras do RTDB permitem leitura:', error);
+          // Fallback para leitura pública, caso as regras do RTDB permitam.
           if (broadcastOnlineChannelId) attachBroadcastOnlineListener(broadcastOnlineChannelId);
         });
       } else if (broadcastAnonymousSignInFailed && broadcastOnlineChannelId) {
-        // Fallback para instalações que permitem leitura pública do RTDB.
         attachBroadcastOnlineListener(broadcastOnlineChannelId);
       }
     }, error => {
@@ -365,19 +468,23 @@ function initializeBroadcastAuthentication() {
 
 function setupBroadcastInfo(channel) {
   $('broadcastChannelName').textContent = channel && channel.name ? channel.name : 'Canal';
-  $('broadcastOnlineCount').textContent = '…';
+  $('broadcastOnlineCount').textContent = '0';
   $('broadcastCurrent').textContent = 'Você está assistindo: —';
   $('broadcastNext').textContent = 'Em seguida: —';
   $('broadcastAfter').textContent = 'Depois: —';
 
-  // Prioriza o ID do documento raiz channels/{id}, usado pelo Gerador
-  // para gravar onlineUsers/{id}; o channelId é mantido como fallback.
+  // O Gerador grava em onlineUsers/{ID do documento Firestore}.
   broadcastOnlineChannelId = channel && (channel.firestoreId || channel.channelId) || null;
   detachBroadcastOnlineListener();
+  stopBroadcastPresence();
   initializeBroadcastAuthentication();
 
-  // A autenticação pode já estar restaurada quando outro canal é sintonizado.
-  if (firebase.auth().currentUser || broadcastAnonymousSignInFailed) {
+  // Também cobre a situação em que a autenticação já está restaurada.
+  const currentUser = firebase.auth().currentUser;
+  if (currentUser && broadcastOnlineChannelId) {
+    attachBroadcastOnlineListener(broadcastOnlineChannelId);
+    registerBroadcastPresence(broadcastOnlineChannelId, currentUser);
+  } else if (broadcastAnonymousSignInFailed && broadcastOnlineChannelId) {
     attachBroadcastOnlineListener(broadcastOnlineChannelId);
   }
 }
@@ -669,6 +776,11 @@ $('channelNumberInput').addEventListener('keydown', event => {
 $('channelNumberInput').addEventListener('input', event => { event.target.value = event.target.value.replace(/\D/g,'').slice(0,3); });
 $('retry').addEventListener('click', loadChannels);
 ['mousemove','pointerdown','touchstart','keydown'].forEach(type => document.addEventListener(type, event => { if ($('tuneModal').classList.contains('open')) return; if (event.target && event.target.closest && event.target.closest('#tuneModal')) return; showHud(); }, {passive:true}));
+
+window.addEventListener('pagehide', () => {
+  stopBroadcastPresence();
+  detachBroadcastOnlineListener();
+}, {once:true});
 
 loadChannels();
 </script>
