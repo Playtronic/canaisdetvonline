@@ -16,7 +16,7 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.1.6">
+    <meta name="version" content="1.0.1.7">
     <meta name="channel-category" content="infantil">
     <meta name="channel-id" content="n1KPWxqAg5ub7sWo3rpL">
     <meta name="channel-name" content="TV Evelyn">
@@ -1106,12 +1106,41 @@
 
       <!-- 🔥 LIGHTBOX DE SMARTLINK -->
     
+    <div id="smartlinkOverlay" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 9999; display: none; justify-content: center; align-items: center;">
+
+        <div style="background: rgba(30,30,30,0.95); padding: 35px 40px; border-radius: 15px; text-align: center; border: 3px solid #fdbb2d; max-width: 500px; width: 90%; box-shadow: 0 10px 30px rgba(0,0,0,0.5); backdrop-filter: blur(5px);">
+            <h2 style="color: #fdbb2d; margin-bottom: 20px; font-size: 2rem; text-shadow: 2px 2px 4px rgba(0,0,0,0.5);">🔓 Liberar Canal</h2>
+            <p style="color: white; margin-bottom: 25px; font-size: 1.1rem; line-height: 1.5;">
+                Libere este canal visualizando um único anúncio.<br>
+                <strong>O conteúdo será liberado imediatamente após o clique no botão abaixo.</strong>
+            </p>
+            
+                       <div style="background: rgba(253, 187, 45, 0.1); padding: 15px; border-radius: 8px; margin-bottom: 25px; border-left: 4px solid #fdbb2d; display: flex; align-items: center; gap: 15px;">                <img src="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/logotv.png" style="width: 50px; height: 50px; border-radius: 8px; border: 2px solid #fdbb2d; object-fit: cover;">
+                <div>
+                    <p style="color: rgba(255,255,255,0.9); margin: 0; font-size: 0.95rem;">
+                        <strong>Você está acessando:</strong><br>
+                        <span style="color: #fdbb2d; font-size: 1.1rem; font-weight: bold;">TV Evelyn</span><br>
+                        <span style="font-size: 0.9rem; opacity: 0.8;">Canal de TV Online</span>
+                    </p>
+                </div>
+            </div>
+            
+            <button id="unlockChannelBtn" style="background: linear-gradient(135deg, #2ecc71, #27ae60); color: white; border: none; padding: 15px 40px; border-radius: 8px; font-size: 1.2rem; font-weight: bold; cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 10px rgba(46, 204, 113, 0.3); width: 100%;">
+                Liberar Agora
+            </button>
+            
+            <p style="color: rgba(255,255,255,0.6); margin-top: 15px; font-size: 0.85rem;">
+                Após clicar, uma nova aba será aberta com o anúncio
+            </p>
+        </div>
+    </div>
+    
 
         <div id="mainContent">
         <div class="container" style="position: relative; z-index: 1;">
 
 <div class="channel-header" style="display: flex; flex-direction: column; align-items: center; margin-bottom: 20px;">
-    <img src="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/logotv.png" class="channel-logo-main" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/logotv.png';">
+    <img src="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/logotv.png" class="channel-logo-main" style="cursor:pointer;" title="Clique para atualizar o canal" onclick="location.reload()" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/logotv.png';">
     <h1 style="font-size: 2rem; text-align: center; margin: 0;">TV Evelyn</h1>
 </div>
 
@@ -1248,7 +1277,7 @@
         
  <div class="contact-info">Contato: playtronic@mail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.1.6
+            Versão 1.0.1.7
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -1576,7 +1605,7 @@ function cleanupInactiveViewers() {
     
     // Função para calcular dias desde a estreia (PARA TODOS OS MODOS)
     function calcularDiasDesdeEstreiaCanal() {
-        const RELEASE_DATE = "2026-10-20";
+        const RELEASE_DATE = "2026-12-17";
         
         if (!RELEASE_DATE) {
             return 1;
@@ -2414,7 +2443,7 @@ function calculateExpectedTime(duration) {
         // CONFIGURAÇÕES DO CANAL
 
         const TV_PROGRAMS = [];
-        const TV_PLAYLIST = [{"id":0,"name":"Os Smurfs","url":"PTVX::tdr7eVNrokGn93VJbX2YcYuDEFxCWHG/95BnOGsibVrleEouNs2qQrg5JItmsA9x1ruHprCInIa3JDUoqP9bqFZI4Afcfb8="},{"id":1,"name":"Patrulha Canina","url":"PTVX::lKX8mtvt5LF1BTDEI7WNDlF2VCQ/0VnZFK6SFrF+sbpTzjmSoqY+YUIPP80AmRUpfR3UlFpxecbhIWFj5V9aRKQqh5oMMTo="},{"id":2,"name":"Marsha e o Urso","url":"PTVX::RYaD6kLa0qKsWPnj4ri69pBfrKCoWQB7GB3I+2AwVGSiauruS8ZdOvQdL9lflecXcsc0lfxpTMISzy3W9b0CEZzO4edpgtI="},{"id":3,"name":"Pocoyo","url":"PTVX::dj4FbMZgbNe2spc94nMjlokQTpP8kdxhe6g9LnfMTBBdERT+VjWigZYwT+dk7ztADseu6xxnyUDsfv/IJOpkT82116xzq4g="},{"id":4,"name":"Peppa Pig","url":"PTVX::LWZ2+j8AdyR+77S0I5vhoG6gV+NBFQNactzAv520k6rRSpvnZsd/qLzwzfhz3MtNbqKKMMuc3lGGUzuf/jFjBUPx+V9ztWY="},{"id":5,"name":"A Casa do Mickey Mouse","url":"PTVX::fmcPWFcR3S9wjqI81PcXfnz3K0VvVfRlcyfwG3BQvt+CqHImCPPemOHABrI9zuwc2Led86NNZZ9H2W2BwEllObhilO1wCHI="},{"id":6,"name":"Minnie Toons O Palácio das Festas","url":"PTVX::NPAN1PvF5wBw3eGqVDyT8Iyn89dsWBMsERGpn54nF4Stu4hdNKe1Vc7vy7tjOcWdDdyZXsKoW7wF/FhDChWxku+BjOZmtHQ="},{"id":7,"name":"Pingu","url":"PTVX::AIS7w9O4ikqiYKGjonAklfeVxwcou5czdrPu+CEaVK/cmNaPPsfWYx0B4WAyDtJMeU6UtblfNv1o+CS046wC3+9BrXvGNpE="}];
+        const TV_PLAYLIST = [{"id":0,"name":"Os Smurfs","url":"PTVX::oj1n6tYWSPVVue1DkAjOufyNxiOZ/y7BbSp2ylPyN4YAQkRZ2GEYVpd9z5Cai6ham2XLJGAMBVrjpOaoizzFSHqjxPpsrwk="},{"id":1,"name":"Patrulha Canina","url":"PTVX::2KowA3R11I9G9tkwKZlWzmUIgRCs4CyOg2clRLZ+IbDwn/qB4jA0/F/j9B3umI8tRprGFzfOBqfAFXSrqHj4NdcYDvEGI1U="},{"id":2,"name":"Marsha e o Urso","url":"PTVX::RSrTny4JoPJyXWn1d2bDNLNwpa3HOwQVUXhZHgMACILTjNot/UwgX+omcyRrJ1N42dde26P8QxJxemC9QFZQOb/vwTZVdX8="},{"id":3,"name":"Pocoyo","url":"PTVX::LYYqpwQCZUaJg3WEsFkAS0IRGzDoPy9UNjHu8G4uYA7wfOiejpR8+wVSbnMIeH3lcqj6HXzlKAfHMgrvoKQJhuU9YHPVWyE="},{"id":4,"name":"Peppa Pig","url":"PTVX::8jczdyDZf6YlbXwzAfoKw69wz29boKr4FkbJkq4O0Q3fx6eqBfzLb6oGrZmoMxAhAJ4WsDY2hcOjywsV6ALZYqQ6pVOJeYk="},{"id":5,"name":"A Casa do Mickey Mouse","url":"PTVX::XgiDHbikK2FmC0ONUXKlXIJiFWPToMT7b3cxHRytxlGmcdx/vZ5DSqOtdDV4gPkHjyIPKvGMBuBd3164HsH5EUqNRhrUYVU="},{"id":6,"name":"Minnie Toons O Palácio das Festas","url":"PTVX::k/jE+pxGu8IGOdUNhgNLcQyeCvi2lnxxXtw+S5GtzKZ2wyMf9OzbLBxLQ2AuesBy2KgD0k8ioHhZsaW33sX9yljUGtSVCTo="},{"id":7,"name":"Pingu","url":"PTVX::4mNJNPPQ7YyNkcFsdjagO9RGvAtCxDpzDhR8FDCtn1q93pD+kuciIDsqQ+5DJE76zcK4Ok1XzjClepoZ+e/ON1kbV2PJAzk="}];
         const PROGRAMMING_MODE = "playlist";const TOTAL_PROGRAMS = 0;
         const TOTAL_PLAYLIST_VIDEOS = 8;
         const PROGRAM_VIDEO_COUNTS = [];
@@ -2432,9 +2461,9 @@ function calculateExpectedTime(duration) {
         const ENABLE_DEBUG = true;
         const IS_ADULT_CONTENT = false;
         
-        const RELEASE_DATE = "2026-10-20";
+        const RELEASE_DATE = "2026-12-17";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.1.6";
+        const CHANNEL_VERSION = "1.0.1.7";
         const CHANNEL_ID = "n1KPWxqAg5ub7sWo3rpL";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
@@ -2442,11 +2471,11 @@ function calculateExpectedTime(duration) {
             console.log('[gerarHTML] SUBSCRIPTION_ENABLED =', SUBSCRIPTION_ENABLED,
                 '| dados.monetization =', JSON.stringify(dados.monetization || null));
         } catch(_e) {}
-        const SUBSCRIPTION_PRICE = 0;
+        const SUBSCRIPTION_PRICE = 3.99;
         const SUBSCRIPTION_TRIAL_DAYS = 0;
         const SUBSCRIPTION_PLAN_ID = "";
         const CHANNEL_NAME_STR = "TV Evelyn";
-        const OWNER_UID = "";
+        const OWNER_UID = "1lwVn0KpTJYlW3ZSNKGpwSGHhuj1";
         
         // ==================== CONFIGURAÇÃO DO FIREBASE ====================
         const firebaseConfig = {
@@ -2576,6 +2605,7 @@ function calculateExpectedTime(duration) {
 
         // VARIÁVEIS PARA YOUTUBE API
         let youtubePlayer = null;
+        let currentHlsInstance = null;
         let isYoutubeVideo = false;
         let playerReady = false;
         
@@ -2654,7 +2684,7 @@ function calculateExpectedTime(duration) {
             btn.addEventListener('click', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
-                var url = 'https://canaisdetv.online/comercial.html?channelId=n1KPWxqAg5ub7sWo3rpL';
+                var url = new URL('../comercial.html?channelId=n1KPWxqAg5ub7sWo3rpL', window.location.href).href;
                 if (currentUserChannel && currentUserChannel.uid) {
                     window.open(url, '_blank');
                     return;
@@ -2949,6 +2979,12 @@ function criarPlayerYouTube(videoId, startSeconds = 0, autoplay = true) {
     if (youtubePlayer) {
         youtubePlayer.destroy();
         youtubePlayer = null;
+    }
+    
+    // 🎬 [HLS-CLEANUP-YT] Destruir hls.js anterior
+    if (typeof currentHlsInstance !== 'undefined' && currentHlsInstance) {
+        try { currentHlsInstance.destroy(); } catch(e){}
+        currentHlsInstance = null;
     }
     
     // Esconder vídeo HTML5
@@ -3271,6 +3307,16 @@ function configurarControlesYouTube() {
             window.__lastLiveBtnClick = now;
             console.log('[BTN] AO VIVO clicado');
             try {
+                // 🎬 [HLS-LIVE-EDGE] Pular para borda ao vivo se for HLS live
+                if (typeof currentHlsInstance !== 'undefined' && currentHlsInstance) {
+                    var _hlsLivePos = currentHlsInstance.liveSyncPosition;
+                    if (typeof _hlsLivePos === 'number' && isFinite(_hlsLivePos)) {
+                        videoElement.currentTime = _hlsLivePos;
+                        showControls();
+                        resetControlsTimer();
+                        return;
+                    }
+                }
                 if (isYoutubeVideo && youtubePlayer && playerReady) {
                     var vd = null;
                     try { vd = youtubePlayer.getVideoData ? youtubePlayer.getVideoData() : null; } catch(e){}
@@ -3429,6 +3475,11 @@ function atualizarIconeVolume(volume) {
         }
     }
     
+    // 🎬 HLS (m3u8) — suporte a streams
+    if (url && typeof url === 'string' && /\.m3u8(\?|$|#)/i.test(url)) {
+        return carregarVideoHLS(url, iniciarNoPercentual, autoplay);
+    }
+    
     // 🎥 YouTube delega
     if (url && (url.indexOf('youtube.com') !== -1 || url.indexOf('youtu.be') !== -1)) {
         return _carregarVideoYouTube_raw(url, iniciarNoPercentual, autoplay);
@@ -3436,6 +3487,210 @@ function atualizarIconeVolume(volume) {
     
     // ▶️ HTML5 direto
     return _carregarVideoHTML5_raw(url, iniciarNoPercentual, autoplay);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   🎬 [HLS FUNCTIONS INSERT] Suporte a streams m3u8 (HLS)
+   ═══════════════════════════════════════════════════════════════ */
+var HLS_CDN_URLS = [
+    'https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js',
+    'https://unpkg.com/hls.js@1/dist/hls.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js'
+];
+
+var _hlsJsLoadingPromise = null;
+function _loadHlsJs() {
+    if (typeof Hls !== 'undefined') return Promise.resolve(true);
+    if (_hlsJsLoadingPromise) return _hlsJsLoadingPromise;
+
+    _hlsJsLoadingPromise = (async function() {
+        for (var i = 0; i < HLS_CDN_URLS.length; i++) {
+            var cdnUrl = HLS_CDN_URLS[i];
+            try {
+                await new Promise(function(resolve, reject) {
+                    var s = document.createElement('script');
+                    s.src = cdnUrl;
+                    s.async = true;
+                    s.onload = resolve;
+                    s.onerror = function() { reject(new Error('load failed')); };
+                    document.head.appendChild(s);
+                });
+                if (typeof Hls !== 'undefined') {
+                    console.log('[HLS] hls.js carregado de:', cdnUrl);
+                    return true;
+                }
+            } catch(e) {
+                console.warn('[HLS] CDN falhou:', cdnUrl);
+            }
+        }
+        console.error('[HLS] Todas as CDNs falharam');
+        return false;
+    })();
+
+    return _hlsJsLoadingPromise;
+}
+
+async function carregarVideoHLS(url, iniciarNoPercentual, autoplay) {
+    if (typeof iniciarNoPercentual === 'undefined') iniciarNoPercentual = 0;
+    if (typeof autoplay === 'undefined') autoplay = true;
+
+    console.log('[HLS] Carregando m3u8:', (url || '').substring(0, 100));
+
+    // 1. Destruir YouTube se ativo
+    if (typeof youtubePlayer !== 'undefined' && youtubePlayer) {
+        try { youtubePlayer.destroy(); } catch(e){}
+        youtubePlayer = null;
+        playerReady = false;
+    }
+    isYoutubeVideo = false;
+    if (youtubeContainer) youtubeContainer.style.display = 'none';
+
+    // 2. Destruir instância hls anterior
+    if (typeof currentHlsInstance !== 'undefined' && currentHlsInstance) {
+        try { currentHlsInstance.destroy(); } catch(e){}
+        currentHlsInstance = null;
+    }
+
+    // 3. Reset vídeo
+    if (!videoElement) {
+        console.error('[HLS] videoElement null');
+        return;
+    }
+
+    try {
+        videoElement.pause();
+        videoElement.removeAttribute('src');
+        videoElement.load();
+    } catch(e){}
+
+    videoElement.playsInline = true;
+    videoElement.setAttribute('playsinline', '');
+    videoElement.setAttribute('webkit-playsinline', '');
+    videoElement.style.display = 'block';
+
+    // 4. Callback comum de início
+    function _startPlayback() {
+        if (iniciarNoPercentual > 0 && iniciarNoPercentual < 1) {
+            var dur = videoElement.duration;
+            if (dur && isFinite(dur) && dur > 0) {
+                var startTime = dur * iniciarNoPercentual;
+                if (startTime < dur - 1) {
+                    try { videoElement.currentTime = startTime; } catch(e){}
+                }
+            }
+        }
+
+        if (autoplay && typeof userStartedPlayback !== 'undefined' && userStartedPlayback) {
+            videoElement.muted = (typeof userMuted !== 'undefined') ? userMuted : false;
+            videoElement.volume = videoElement.muted ? 0 : ((typeof userVolume !== 'undefined' && userVolume > 0) ? userVolume : 1.0);
+            var pp = videoElement.play();
+            if (pp && pp.catch) {
+                pp.catch(function(err) {
+                    console.warn('[HLS] play() falhou:', err.name);
+                    if (err.name === 'NotAllowedError') {
+                        videoElement.muted = true;
+                        videoElement.play().catch(function(){});
+                    }
+                });
+            }
+        }
+    }
+
+    // 5. Suporte nativo (Safari / iOS)
+    var canPlayNative = '';
+    try { canPlayNative = videoElement.canPlayType('application/vnd.apple.mpegurl'); } catch(e){}
+    var isAppleDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+
+    if (canPlayNative === 'probably' || (canPlayNative === 'maybe' && (isSafari || isAppleDevice))) {
+        console.log('[HLS] Suporte nativo — usando src direto');
+        videoElement.addEventListener('loadedmetadata', _startPlayback, { once: true });
+        videoElement.src = url;
+        videoElement.load();
+        return;
+    }
+
+    // 6. Precisa de hls.js
+    console.log('[HLS] Navegador sem suporte nativo — usando hls.js');
+    var loaded = await _loadHlsJs();
+    if (!loaded || typeof Hls === 'undefined') {
+        console.error('[HLS] hls.js não carregou — tentando fallback nativo');
+        videoElement.addEventListener('loadedmetadata', _startPlayback, { once: true });
+        videoElement.addEventListener('error', function() {
+            console.error('[HLS] Fallback nativo também falhou');
+            setTimeout(function() {
+                if (typeof currentState !== 'undefined' && currentState === 'program') {
+                    var proximoSlot = getNextSlot();
+                    reproduzirPrograma(proximoSlot, 0);
+                }
+            }, 3000);
+        }, { once: true });
+        videoElement.src = url;
+        videoElement.load();
+        return;
+    }
+
+    if (!Hls.isSupported()) {
+        console.error('[HLS] Hls.isSupported() = false');
+        videoElement.addEventListener('loadedmetadata', _startPlayback, { once: true });
+        videoElement.src = url;
+        videoElement.load();
+        return;
+    }
+
+    // 7. Criar instância hls.js
+    console.log('[HLS] Criando instância hls.js');
+    try {
+        currentHlsInstance = new Hls({
+            enableWorker: true,
+            backBufferLength: 90,
+            maxBufferLength: 30,
+            maxMaxBufferLength: 60,
+            startLevel: -1,
+            capLevelToPlayerSize: false
+        });
+    } catch(e) {
+        console.error('[HLS] Erro ao criar instância:', e);
+        return;
+    }
+
+    currentHlsInstance.on(Hls.Events.MANIFEST_PARSED, function(event, data) {
+        console.log('[HLS] Manifest parsed. Níveis:', data.levels ? data.levels.length : 0);
+        _startPlayback();
+    });
+
+    currentHlsInstance.on(Hls.Events.ERROR, function(event, data) {
+        console.error('[HLS] Erro:', data.type, data.details, data.fatal ? 'FATAL' : '');
+        if (!data.fatal) return;
+
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+            console.log('[HLS] Recuperando de erro de rede...');
+            try { currentHlsInstance.startLoad(); } catch(e){}
+        } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            console.log('[HLS] Recuperando de erro de mídia...');
+            try { currentHlsInstance.recoverMediaError(); } catch(e){}
+        } else {
+            console.error('[HLS] Erro fatal — destruindo e pulando');
+            try { currentHlsInstance.destroy(); } catch(e){}
+            currentHlsInstance = null;
+            setTimeout(function() {
+                if (typeof currentState !== 'undefined' && currentState === 'program') {
+                    var proximoSlot = getNextSlot();
+                    reproduzirPrograma(proximoSlot, 0);
+                }
+            }, 3000);
+        }
+    });
+
+    try {
+        currentHlsInstance.loadSource(url);
+        currentHlsInstance.attachMedia(videoElement);
+    } catch(e) {
+        console.error('[HLS] Erro ao carregar source:', e);
+        try { currentHlsInstance.destroy(); } catch(_e){}
+        currentHlsInstance = null;
+    }
 }
 
 function _carregarVideoHTML5_raw(url, iniciarNoPercentual = 0, autoplay = true) {
@@ -3449,6 +3704,12 @@ function _carregarVideoHTML5_raw(url, iniciarNoPercentual = 0, autoplay = true) 
         youtubeContainer.style.display = 'none';
     }
     isYoutubeVideo = false;
+    
+    // 🎬 [HLS-CLEANUP-HTML5] Destruir hls.js anterior
+    if (typeof currentHlsInstance !== 'undefined' && currentHlsInstance) {
+        try { currentHlsInstance.destroy(); } catch(e){}
+        currentHlsInstance = null;
+    }
     
     // 2. Verificar se elemento de vídeo existe
     if (!videoElement) {
@@ -4236,6 +4497,16 @@ var _ocultarYtInterval = setInterval(function() {
             window.__lastLiveBtnClick = now;
             console.log('[BTN] AO VIVO clicado');
             try {
+                // 🎬 [HLS-LIVE-EDGE] Pular para borda ao vivo se for HLS live
+                if (typeof currentHlsInstance !== 'undefined' && currentHlsInstance) {
+                    var _hlsLivePos = currentHlsInstance.liveSyncPosition;
+                    if (typeof _hlsLivePos === 'number' && isFinite(_hlsLivePos)) {
+                        videoElement.currentTime = _hlsLivePos;
+                        showControls();
+                        resetControlsTimer();
+                        return;
+                    }
+                }
                 if (isYoutubeVideo && youtubePlayer && playerReady) {
                     var vd = null;
                     try { vd = youtubePlayer.getVideoData ? youtubePlayer.getVideoData() : null; } catch(e){}
@@ -5621,7 +5892,7 @@ let donationSystem = {
                     channelId: CHANNEL_ID,
                     amount: amount,
                     paymentType: 'donation',
-                    payerEmail: (currentUserChannel && currentUserChannel.email) ? currentUserChannel.email : ('anon-' + Date.now() + '@canaisdetv.online'),
+                    payerEmail: (currentUserChannel && currentUserChannel.email) ? currentUserChannel.email : ('anon-' + Date.now() + '@anonymous.invalid'),
                     payerId: (currentUserChannel && currentUserChannel.uid) ? currentUserChannel.uid : 'anon-' + Date.now(),
                     payerName: (currentUserChannel && (currentUserChannel.displayName || currentUserChannel.email)) ? (currentUserChannel.displayName || currentUserChannel.email) : 'Visitante Anonimo'
                 })
@@ -5759,6 +6030,38 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
     
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const smartlinkOverlay = document.getElementById('smartlinkOverlay');
+            const unlockBtn = document.getElementById('unlockChannelBtn');
+            const mainContent = document.getElementById('mainContent');
+            
+            if (smartlinkOverlay && unlockBtn && mainContent) {
+                // 1. MOSTRA a lightbox ao carregar
+                smartlinkOverlay.style.display = 'flex';
+                
+                // 2. ESCONDE o conteúdo principal
+                mainContent.style.display = 'none';
+                
+                unlockBtn.addEventListener('click', function() {
+                    // Abre o smartlink em nova aba
+                    window.open('https://resentmentsadflew.com/g6bkm17ms8?key=3e9dbb1b94fede13a46521291a94b454', '_blank');
+                    
+                    // 3. ESCONDE a lightbox
+                    smartlinkOverlay.style.display = 'none';
+                    
+                    // 4. MOSTRA o conteúdo principal
+                    mainContent.style.display = 'block';
+                    
+                    // Inicia o player
+                    if (typeof iniciarPlayer === 'function') {
+                        setTimeout(() => iniciarPlayer(), 300);
+                    }
+                });
+            }
+        });
+    </script>
     
 
 
