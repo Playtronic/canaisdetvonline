@@ -10,13 +10,12 @@
     *{box-sizing:border-box}
     html,body{width:100%;height:100%;margin:0;background:#101018;color:#fff;font-family:Arial,Helvetica,sans-serif;overflow:hidden}
     #hubBar{position:fixed;z-index:2147483000;top:0;left:0;right:0;height:54px;display:flex;align-items:center;gap:9px;padding:8px 12px;background:rgba(12,12,18,.98);border-bottom:1px solid rgba(255,255,255,.15);box-shadow:0 3px 16px rgba(0,0,0,.5)}
-    #hubBrand{font-size:14px;font-weight:800;color:#f4c75e;white-space:nowrap}
     #channelSelect{flex:1;min-width:0;max-width:650px;background:#262633;color:#fff;border:1px solid #555568;border-radius:7px;padding:8px 10px;font-size:14px}
     #hubBar button{background:#262633;color:#fff;border:1px solid #555568;border-radius:7px;padding:7px 11px;font-size:18px;line-height:1;cursor:pointer}
     #hubBar button:disabled{opacity:.35;cursor:not-allowed}
     #channelCount{font-size:11px;color:#aaa;white-space:nowrap}
     #clock{margin-left:auto;color:#fff;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-    #playerFrame{position:absolute;top:54px;left:0;width:100%;height:calc(100% - 54px);border:0;background:#101018;display:block}
+    #playerFrame{position:absolute;top:54px;left:0;width:100%;height:calc(100% - 54px);border:0;background:#000;display:block}
     #loading{position:absolute;inset:54px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:#ddd;background:#101018;z-index:5}
     #loading h1{margin:0 0 10px;color:#f4c75e;font-size:clamp(22px,4vw,34px)}
     #loading p{max-width:560px;line-height:1.5;color:#aaa}
@@ -24,7 +23,7 @@
     .spinner{width:34px;height:34px;border:4px solid #ffffff2b;border-top-color:#f4c75e;border-radius:50%;animation:spin .8s linear infinite;margin:18px auto}
     @keyframes spin{to{transform:rotate(360deg)}}
     #retry{display:none;margin-top:15px;padding:10px 18px;border:0;border-radius:8px;background:#f4c75e;color:#171717;font-weight:700;cursor:pointer}
-    @media(max-width:560px){#hubBar{height:50px;gap:6px;padding:7px}#hubBrand{display:none}#channelSelect{font-size:12px;padding:7px 5px}#hubBar button{padding:6px 8px}#channelCount{display:none}#clock{font-size:13px}#playerFrame{top:50px;height:calc(100% - 50px)}#loading{inset:50px 0 0}}
+    @media(max-width:560px){#hubBar{height:50px;gap:6px;padding:7px}#channelSelect{font-size:12px;padding:7px 5px}#hubBar button{padding:6px 8px}#channelCount{display:none}#clock{font-size:13px}#playerFrame{top:50px;height:calc(100% - 50px)}#loading{inset:50px 0 0}}
   </style>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
@@ -33,7 +32,6 @@
 </head>
 <body>
   <header id="hubBar">
-    <span id="hubBrand">PLAYTRONIC TV</span>
     <button id="previousChannel" type="button" title="Canal anterior" aria-label="Canal anterior">‹</button>
     <select id="channelSelect" aria-label="Selecionar canal"><option>Carregando canais...</option></select>
     <button id="nextChannel" type="button" title="Próximo canal" aria-label="Próximo canal">›</button>
@@ -44,8 +42,7 @@
   <iframe id="playerFrame" title="Player Playtronic TV" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>
 
   <section id="loading">
-    <h1>PLAYTRONIC TV</h1>
-    <p>Carregando os canais publicados no Firebase.</p>
+    <p>Carregando canais...</p>
     <div class="spinner" id="spinner"></div>
     <div id="status">Conectando...</div>
     <button id="retry" type="button">Tentar novamente</button>
@@ -124,30 +121,93 @@ function injectPlayerOnlyStyle() {
   const frame = $('playerFrame');
   try {
     const doc = frame.contentDocument;
-    if (!doc || !doc.head) return;
-    if (doc.getElementById('playtronic-player-only-style')) return;
-    const style = doc.createElement('style');
-    style.id = 'playtronic-player-only-style';
-    style.textContent = `
-      /* Mantém o player original e remove os elementos externos ao player. */
-      html,body{min-height:100%!important;height:auto!important}
-      body{padding:12px!important;justify-content:center!important;overflow-x:hidden!important}
-      #mainContent{width:100%!important}
-      #mainContent .channel-header,#mainContent .subtitle,
-      #mainContent .action-buttons-wrapper,#mainContent .program-info,
-      #mainContent .debug-info,#mainContent .contact-info,
-      #mainContent .social-media,#mainContent .social-links,
-      #mainContent .social-media-container{display:none!important}
-      #mainContent .container{padding:10px!important;box-shadow:none!important}
-      #mainContent .container>div[style*="margin: 20px auto"]{display:none!important}
-      #mainContent .video-wrapper{margin-top:0!important}
-    `;
-    doc.head.appendChild(style);
+    if (!doc || !doc.head || !doc.body) return;
+
+    let style = doc.getElementById('playtronic-player-only-style');
+    if (!style) {
+      style = doc.createElement('style');
+      style.id = 'playtronic-player-only-style';
+      style.textContent = `
+        html,body{width:100%!important;height:100%!important;min-height:100%!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#000!important}
+        body{display:block!important;background:#000!important}
+        body>*:not(#mainContent):not(#ageGateOverlay):not(#ageBlockOverlay):not(#loginOverlayChannel):not(script):not(style){display:none!important}
+        #loginButtonChannel{display:none!important}
+        #mainContent{display:block!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important;background:#000!important}
+        #mainContent>.container{display:block!important;width:100%!important;height:100%!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#000!important}
+        #mainContent .container>:not(.video-wrapper){display:none!important}
+        #mainContent .video-wrapper{display:block!important;position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:min(100vw,calc(100vh*16/9))!important;height:min(100vh,calc(100vw*9/16))!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;aspect-ratio:16/9!important;background:#000!important;border:0!important;border-radius:0!important;overflow:hidden!important}
+        #mainContent .video-wrapper video,#mainContent .video-wrapper iframe,#mainContent .video-wrapper .youtube-container{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important}
+        #mainContent .video-wrapper .custom-controls{z-index:30!important}
+        #mainContent .video-wrapper .like-dislike-container{z-index:40!important}
+        #smartlinkOverlay{display:none!important;visibility:hidden!important;pointer-events:none!important}
+        @media(max-width:560px){#mainContent .video-wrapper{width:min(100vw,calc((100vh - 50px)*16/9))!important;height:min(calc(100vh - 50px),calc(100vw*9/16))!important}}
+      `;
+      doc.head.appendChild(style);
+    }
+
+    // A tela de smartlink é uma barreira de monetização configurada no HTML do canal.
+    // No player multicanal, ela é omitida para que a troca de canal seja contínua.
+    const smartlink = doc.getElementById('smartlinkOverlay');
+    if (smartlink) {
+      smartlink.style.setProperty('display', 'none', 'important');
+      smartlink.style.setProperty('visibility', 'hidden', 'important');
+    }
+    const main = doc.getElementById('mainContent');
+    if (main) main.style.setProperty('display', 'block', 'important');
+
+    // Os canais antigos aguardam um clique em "Ligar TV". O player multicanal
+    // aciona esse início automaticamente uma vez por canal.
+    if (!frame.dataset.autoStartPending) {
+      frame.dataset.autoStartPending = '1';
+      let attempts = 0;
+      const startTimer = setInterval(() => {
+        attempts++;
+        try {
+          const d = frame.contentDocument;
+          const gate = d && d.getElementById('smartlinkOverlay');
+          const content = d && d.getElementById('mainContent');
+          if (gate) gate.style.setProperty('display', 'none', 'important');
+          if (content) content.style.setProperty('display', 'block', 'important');
+          const button = d && d.getElementById('autoplayButton');
+          if (button && !button.dataset.multichannelStarted) {
+            button.dataset.multichannelStarted = '1';
+            // Se o navegador bloquear áudio automático, o fallback inicia mudo.
+            const video = d.getElementById('myVideo');
+            if (video) video.muted = true;
+            try {
+              const yt = d.defaultView.youtubePlayer;
+              if (yt && typeof yt.mute === 'function') yt.mute();
+            } catch (_) {}
+            button.click();
+            setTimeout(() => {
+              try {
+                const v = d.getElementById('myVideo');
+                if (v && v.paused && v.src) {
+                  v.muted = true;
+                  const play = v.play();
+                  if (play && play.catch) play.catch(() => {});
+                }
+                const yt = d.defaultView.youtubePlayer;
+                if (yt && typeof yt.mute === 'function') yt.mute();
+                if (yt && typeof yt.playVideo === 'function') yt.playVideo();
+              } catch (_) {}
+            }, 700);
+            clearInterval(startTimer);
+            frame.dataset.autoStartPending = '';
+          } else if (attempts >= 40) {
+            clearInterval(startTimer);
+            frame.dataset.autoStartPending = '';
+          }
+        } catch (_) {
+          clearInterval(startTimer);
+          frame.dataset.autoStartPending = '';
+        }
+      }, 250);
+    }
   } catch(error) {
-    console.warn('[PLAYER MULTICANAL] Não foi possível aplicar o modo somente player. Hospede este HTML junto aos canais para permitir acesso entre páginas.', error);
+    console.warn('[PLAYER MULTICANAL] Os canais precisam estar no mesmo domínio deste arquivo para que o player possa isolar e iniciar a reprodução automaticamente.', error);
   }
 }
-
 function openChannel(channelId) {
   const channel = channels.find(c => c.channelId === channelId);
   if (!channel) return;
@@ -157,6 +217,7 @@ function openChannel(channelId) {
   updateNavigation();
   setStatus('Abrindo ' + channel.name + '...');
   $('loading').style.display = 'flex';
+  $('playerFrame').dataset.autoStartPending = '';
   $('playerFrame').onload = function() {
     injectPlayerOnlyStyle();
     $('loading').style.display = 'none';
