@@ -14612,7 +14612,7 @@ window.fetch = function(input, init){
   // ═══════════════════════════════════════════════════════════════
   // v9 — iframe para live_stream com origin + referrerpolicy (CORRIGIDO)
   // ═══════════════════════════════════════════════════════════════
-  function carregarLiveStream(videoId) {
+  function carregarLiveStream(videoId, autoPlay) {
     var channelId = String(videoId).replace('live_stream?channel=', '').trim();
     if (!channelId) return false;
 
@@ -14628,7 +14628,7 @@ window.fetch = function(input, init){
     var origin = window.location.origin;
     var url = 'https://www.youtube.com/embed/live_stream' +
               '?channel=' + encodeURIComponent(channelId) +
-              '&autoplay=1' +
+              '&autoplay=' + ((autoPlay === true && userStartedPlayback === true) ? '1' : '0') +
               '&controls=0' +   /* [v74-patcher:p3] sem controles nativos */
               '&playsinline=1' +
               '&modestbranding=1' +
@@ -14658,7 +14658,7 @@ window.fetch = function(input, init){
   function loadIntoPlayer(videoId, seekSec, autoPlay){
     _cancelarSeekPendente();   /* [v76-patcher:p3] */
     if (typeof videoId === 'string' && videoId.indexOf('live_stream?channel=') === 0) {
-      return carregarLiveStream(videoId);
+      return carregarLiveStream(videoId, autoPlay);
     }
 
     if (typeof criarPlayerYouTube !== "function") return false;
