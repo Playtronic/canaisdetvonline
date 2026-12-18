@@ -8047,20 +8047,17 @@ function verificarFimDoVideo() {
                 
                 const videoUrl = videoInfo.videoUrl || (videoInfo.programa ? videoInfo.programa.videos[currentVideoIndex] : '');
                 
+                // Prepara o primeiro conteúdo sem iniciar a reprodução.
                 if (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) {
-                    carregarVideoYouTube(videoUrl, 0);
+                    carregarVideoYouTube(videoUrl, 0, false);
                 } else {
-                    carregarVideoHTML5(videoUrl, 0);
-                }
-                
-                if (videoElement) {
-                    videoElement.pause();
+                    carregarVideoHTML5(videoUrl, 0, false);
                 }
             }
             
             const aoVivoRecarregado = sessionStorage.getItem('aoVivoRecarregado');
             
-            if (aoVivoRecarregado === 'true') {
+            if (false && aoVivoRecarregado === 'true') { // [PATCH-LIGAR-TV] exige clique explícito em Ligar TV
                 // Caso de recarregamento pelo botão "AO VIVO"
                 userStartedPlayback = true;
                 if (autoplayOverlay) {
@@ -14517,7 +14514,24 @@ window.fetch = function(input, init){
     lvc.onclick = function(e){ if(e){e.preventDefault();e.stopPropagation();} goToLiveEdge(); return false; };
   }
   function setText(id, t){ var el = document.getElementById(id); if (el) el.textContent = (t == null ? "-" : t); }
-  function setLiveBadge(on){ var d = document.getElementById("liveDot"); if (d) { if (on) d.classList.add("active"); else d.classList.remove("active"); } }
+  function atualizarIndicadorReprise(){
+    var clock = document.getElementById("timeDisplay");
+    if (!clock) return;
+    var badge = document.getElementById("repriseIndicator");
+    if (!badge){
+      badge = document.createElement("div");
+      badge.id = "repriseIndicator";
+      badge.textContent = "REPRISE";
+      badge.style.cssText = "display:none;margin-top:3px;text-align:center;font-family:Arial,sans-serif;font-size:12px;font-weight:800;letter-spacing:2px;color:#ffd54a;text-shadow:0 1px 3px #000;line-height:1.2;pointer-events:none;";
+      clock.insertAdjacentElement("afterend", badge);
+    }
+    badge.style.display = (!isLive && videos.length > 0) ? "block" : "none";
+  }
+  function setLiveBadge(on){
+    var d = document.getElementById("liveDot");
+    if (d) { if (on) d.classList.add("active"); else d.classList.remove("active"); }
+    atualizarIndicadorReprise();
+  }
   function fixModePanel(){ var m = document.getElementById("programmingModeDisplay"); if (m && m.textContent !== "Live do YouTube") m.textContent = "Live do YouTube"; }
   function ensureVisible(){ var pi = document.querySelector(".program-info"); if (pi) pi.style.display = ""; var di = document.querySelector(".debug-info"); if (di) di.style.display = ""; }
   function computeCurrentSlot(){   /* [v65-patcher:p2] */
@@ -14701,6 +14715,8 @@ window.fetch = function(input, init){
       isLive = novoIsLive;
       isUpcoming = novoIsUpcoming;
       if (s.videos && s.videos.length && (!videos.length || novoIsLive)) videos = _sortVideosDeterministic(s.videos);
+      setLiveBadge(novoIsLive);
+      atualizarIndicadorReprise();
       return;
     }
     // Live ativa — servidor já decide qual é a correta (a mais antiga).
@@ -14859,7 +14875,7 @@ window.fetch = function(input, init){
     var m = document.querySelector(String.fromCharCode(109,101,116,97) + String.fromCharCode(91,110,97,109,101,61,34,112,114,111,103,114,97,109,109,105,110,103,45,109,111,100,101,34,93));
     if (!m || m.getAttribute(String.fromCharCode(99,111,110,116,101,110,116)) !== "youtube_live") return;
     function hide(){
-      var ids = ["custom-controls","timeDisplay","likeDislikeContainer","commercialIndicator"];
+      var ids = ["custom-controls","likeDislikeContainer","commercialIndicator"]; // [PATCH-REPRISE] mantém relógio visível
       for (var i = 0; i < ids.length; i++){
         var el = document.getElementById(ids[i]);
         if (el) el.style.setProperty("display","none","important");
