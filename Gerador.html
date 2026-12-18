@@ -6042,6 +6042,11 @@ if (slotIndex === currentPlayingSlot) {
             };
 
             const registrarSessao = async () => {
+                const usuarioAutenticado = firebase.auth().currentUser;
+                if (!usuarioAutenticado) {
+                    console.warn('[VIEWERS] Aguardando autenticação antes de registrar o espectador.');
+                    return;
+                }
                 if (registrationInProgress || registered) return;
                 registrationInProgress = true;
                 try {
@@ -6063,6 +6068,7 @@ if (slotIndex === currentPlayingSlot) {
                     }
 
                     await viewerRef.set({
+                        uid: usuarioAutenticado.uid,
                         timestamp: Date.now(),
                         lastHeartbeat: Date.now(),
                         userAgent: viewerData.userAgent,
@@ -6089,6 +6095,12 @@ if (slotIndex === currentPlayingSlot) {
                     registrationInProgress = false;
                 }
             };
+
+            // Se a conexão RTDB chegar antes da autenticação, tenta registrar
+            // novamente assim que o Firebase Auth confirmar o usuário.
+            firebase.auth().onAuthStateChanged(user => {
+                if (user) registrarSessao();
+            });
 
             // O listener é instalado antes do registro para refletir imediatamente
             // qualquer sessão já existente no mesmo canal.
@@ -15047,20 +15059,4 @@ window.fetch = function(input, init){
       var ids = ["custom-controls","likeDislikeContainer","commercialIndicator"]; // [PATCH-REPRISE] mantém relógio visível
       for (var i = 0; i < ids.length; i++){
         var el = document.getElementById(ids[i]);
-        if (el) el.style.setProperty("display","none","important");
-      }
-      var ov = document.getElementById("autoplayOverlay");
-      if (ov) ov.style.setProperty("z-index","2147483600","important");
-      var yt = document.getElementById("youtubeContainer");
-      if (yt) yt.style.setProperty("z-index","4","important");
-      var ifr = document.getElementById("__liveStreamIframe");
-      if (ifr) ifr.style.setProperty("z-index","6","important");
-    }
-    hide();
-    setTimeout(hide, 500);
-    setTimeout(hide, 1500);
-    setTimeout(hide, 3000);
-    setInterval(hide, 2000);
-  } catch(e){}
-})();
-    
+        if (el) el.style.s
