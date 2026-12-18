@@ -8054,9 +8054,11 @@ function verificarFimDoVideo() {
                 
                 const videoUrl = videoInfo.videoUrl || (videoInfo.programa ? videoInfo.programa.videos[currentVideoIndex] : '');
                 
-                // Prepara o primeiro conteúdo sem iniciar a reprodução.
+                // YouTube: não criar o iframe antes do clique.
+                // Mesmo com autoplay=0, o carregamento do player pode iniciar um anúncio pre-roll.
+                // O botão Ligar TV carregará o vídeo sob gesto explícito do usuário.
                 if (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) {
-                    carregarVideoYouTube(videoUrl, 0, false);
+                    console.log('[TV] YouTube aguardando clique em Ligar TV; iframe ainda não foi criado.');
                 } else {
                     carregarVideoHTML5(videoUrl, 0, false);
                 }
@@ -8087,9 +8089,10 @@ function verificarFimDoVideo() {
                 if (videoInfo) {
                     const videoUrl = videoInfo.videoUrl || (videoInfo.programa ? videoInfo.programa.videos[currentVideoIndex] : '');
                     
-                    // Para o primeiro vídeo, autoplay deve ser false
+                    // YouTube: adiar a criação do iframe até o clique em Ligar TV.
+                    // Assim nenhum anúncio ou vídeo pode começar durante a tela inicial.
                     if (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) {
-                        carregarVideoYouTube(videoUrl, percentualSlot, false);
+                        console.log('[TV] Player YouTube será criado somente após Ligar TV.');
                     } else {
                         carregarVideoHTML5(videoUrl, percentualSlot, false);
                     }
