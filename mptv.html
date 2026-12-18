@@ -173,6 +173,8 @@ let broadcastPresenceGeneration = 0;
 let broadcastPresencePendingChannelId = null;
 let broadcastOnlineLastValue = {};
 let broadcastOnlineRefreshTimer = null;
+// Impede que a programação do iframe anterior reapareça durante a troca de canal.
+let broadcastProgramSyncEnabled = false;
 
 function setStatus(message, isError=false) {
   $('status').textContent = message;
@@ -461,6 +463,8 @@ function initializeBroadcastAuthentication() {
 }
 
 function setupBroadcastInfo(channel) {
+  // Bloqueia a sincronização até o novo HTML do canal terminar de carregar.
+  broadcastProgramSyncEnabled = false;
   $('broadcastChannelName').textContent = channel && channel.name ? channel.name : 'Canal';
   $('broadcastOnlineCount').textContent = '0';
   $('broadcastCurrent').textContent = 'Você está assistindo: —';
@@ -484,6 +488,7 @@ function setupBroadcastInfo(channel) {
 }
 
 function syncBroadcastProgramInfo() {
+  if (!broadcastProgramSyncEnabled) return;
   try {
     const frameDocument = $('playerFrame').contentDocument;
     if (!frameDocument) return;
@@ -670,6 +675,8 @@ function openChannel(channelId) {
   $('playerFrame').dataset.autoStartPending = '';
   $('playerFrame').onload = function() {
     injectPlayerOnlyStyle();
+    // Só agora a programação do iframe pertence ao canal recém-selecionado.
+    broadcastProgramSyncEnabled = true;
     $('loading').style.display = 'none';
     $('playerFrame').onload = null;
   };
