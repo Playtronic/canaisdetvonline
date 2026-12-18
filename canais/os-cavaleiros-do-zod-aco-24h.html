@@ -16,7 +16,7 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.1.6">
+    <meta name="version" content="1.0.1.7">
     <meta name="channel-category" content="animes">
     <meta name="channel-id" content="dpjPH84NFImnccVvxZGa">
     <meta name="channel-name" content="Os Cavaleiros do Zodíaco 24H">
@@ -1277,7 +1277,7 @@
         
  <div class="contact-info">Contato: marcospramalho77@gmail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.1.6
+            Versão 1.0.1.7
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -1622,7 +1622,7 @@ function cleanupInactiveViewers() {
     
     // Função para calcular dias desde a estreia (PARA TODOS OS MODOS)
     function calcularDiasDesdeEstreiaCanal() {
-        const RELEASE_DATE = "2026-11-02";
+        const RELEASE_DATE = "2026-12-17";
         
         if (!RELEASE_DATE) {
             return 1;
@@ -2460,7 +2460,7 @@ function calculateExpectedTime(duration) {
         // CONFIGURAÇÕES DO CANAL
 
         const TV_PROGRAMS = [];
-        const TV_PLAYLIST = [{"id":0,"name":"Saga do Santuário - Guerra Galática até 12 Casas","url":"PTVX::FSHirS/k+Q/nMva1xWJMb9JDOjPk00wxTF3bdQ0cb3kRBTKGZF62Qz90EKkWlqkk3sZ34cfflvf9shwpa2CmKUzC+kXI0yosJVYszg=="},{"id":1,"name":"Saga Santuário - 12 Casas","url":"PTVX::wmcIjpxlbpP5n/EOVXiAgnppJVwdNYhcic9575M1Y9DwHtEvPSfRyI4AiuV3ccfvtQvN6LkUg/6cQQ7ZjeTir2DRvpdPtBA="},{"id":2,"name":"Saga de Asgard e Poseidon ","url":"PTVX::zf0vNkthuIWsnX+5muC3RZhGGkj+G5oadfKP7kJIAwzB6GCszXqosmj6FX5M3c6miYlkHWOVHFWPO8AEvqMNJj6Y7nzOKEWO/vDZEQ=="},{"id":3,"name":"Saga de Hades","url":"PTVX::fN7CJj4JKOwI7xAv9vdVjJI2GVeR6AIcq2zrn+rzQaynE6GoAF+SFybj/1UCNatb3n42kUDL50FBfOlOAS1WR3ePqvyqNOgujzxv/w=="},{"id":4,"name":"Saga dos Elísios ","url":"PTVX::WaipM2sh501RdXCeBOMx7wDTxDekRxbASGz2F/cVqs+85tYglnxGAjIp8hw11WM3jj9ESNZ9BEGmIVTnWzzQUHpkFBP5UK0="}];
+        const TV_PLAYLIST = [{"id":0,"name":"Saga do Santuário - Guerra Galática até 12 Casas","url":"PTVX::2Vm/2OiFDwC1dUwPMECiLdhhKt2Zen5NNFqMdQBVDjdgRrFlX2XuOPf34QfU7qqLY/IAcCYyQnUHD+YZYM/d0p9YraJJ/lspeSdWrg=="},{"id":1,"name":"Saga Santuário - 12 Casas","url":"PTVX::eKEiYvqHEBGJWy2uAjmmgAzdPIfAPBhMZE/3W0WWcpabPVhtifp6WyKFy6Xu+yA9EstnLQus4jTcjdkr/RyJdsvpkNDHWDk="},{"id":2,"name":"Saga de Asgard e Poseidon ","url":"PTVX::60rBb7cCXm8eWhddpPh2M5yF7srtA/5z7gu3gCgo/t2BGx5y8uRLlqzx4FK5JjvTzgMxPwEGv73oecB+TgXecjhaHXEz736QoSiufA=="},{"id":3,"name":"Saga de Hades","url":"PTVX::/Wnl1UU98wMkBZJQ1ijKh4C7F6QJa81Oi0AlNUgoCVBhhWt4TrFCgG0hJRvIhQmGWR1heJsJdaYl9WNVP8JSEYoL9bvBKkV955wx8A=="},{"id":4,"name":"Saga dos Elísios ","url":"PTVX::MPLKTkZU9M8zOnanLXlzqa+p3HB/erAwrqvDPcsgQbYCZslLI01eTnH7U2HuMiqkXkXSC5QfSCTkBDPdke1bmZtwzXjvQEw="}];
         const PROGRAMMING_MODE = "playlist";const TOTAL_PROGRAMS = 0;
         const TOTAL_PLAYLIST_VIDEOS = 5;
         const PROGRAM_VIDEO_COUNTS = [];
@@ -2478,9 +2478,9 @@ function calculateExpectedTime(duration) {
         const ENABLE_DEBUG = true;
         const IS_ADULT_CONTENT = false;
         
-        const RELEASE_DATE = "2026-11-02";
+        const RELEASE_DATE = "2026-12-17";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.1.6";
+        const CHANNEL_VERSION = "1.0.1.7";
         const CHANNEL_ID = "dpjPH84NFImnccVvxZGa";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
@@ -2701,7 +2701,7 @@ function calculateExpectedTime(duration) {
             btn.addEventListener('click', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
-                var url = 'https://canaisdetv.online/comercial.html?channelId=dpjPH84NFImnccVvxZGa';
+                var url = new URL('../comercial.html?channelId=dpjPH84NFImnccVvxZGa', window.location.href).href;
                 if (currentUserChannel && currentUserChannel.uid) {
                     window.open(url, '_blank');
                     return;
@@ -4895,20 +4895,17 @@ function verificarFimDoVideo() {
                 
                 const videoUrl = videoInfo.videoUrl || (videoInfo.programa ? videoInfo.programa.videos[currentVideoIndex] : '');
                 
+                // Prepara o primeiro conteúdo sem iniciar a reprodução.
                 if (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) {
-                    carregarVideoYouTube(videoUrl, 0);
+                    carregarVideoYouTube(videoUrl, 0, false);
                 } else {
-                    carregarVideoHTML5(videoUrl, 0);
-                }
-                
-                if (videoElement) {
-                    videoElement.pause();
+                    carregarVideoHTML5(videoUrl, 0, false);
                 }
             }
             
             const aoVivoRecarregado = sessionStorage.getItem('aoVivoRecarregado');
             
-            if (aoVivoRecarregado === 'true') {
+            if (false && aoVivoRecarregado === 'true') { // [PATCH-LIGAR-TV] exige clique explícito em Ligar TV
                 // Caso de recarregamento pelo botão "AO VIVO"
                 userStartedPlayback = true;
                 if (autoplayOverlay) {
@@ -5909,7 +5906,7 @@ let donationSystem = {
                     channelId: CHANNEL_ID,
                     amount: amount,
                     paymentType: 'donation',
-                    payerEmail: (currentUserChannel && currentUserChannel.email) ? currentUserChannel.email : ('anon-' + Date.now() + '@canaisdetv.online'),
+                    payerEmail: (currentUserChannel && currentUserChannel.email) ? currentUserChannel.email : ('anon-' + Date.now() + '@anonymous.invalid'),
                     payerId: (currentUserChannel && currentUserChannel.uid) ? currentUserChannel.uid : 'anon-' + Date.now(),
                     payerName: (currentUserChannel && (currentUserChannel.displayName || currentUserChannel.email)) ? (currentUserChannel.displayName || currentUserChannel.email) : 'Visitante Anonimo'
                 })
