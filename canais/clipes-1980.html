@@ -16,7 +16,7 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.0.1">
+    <meta name="version" content="1.0.0.2">
     <meta name="channel-category" content="musica">
     <meta name="channel-id" content="QUMcPJCqOGitykY22r4l">
     <meta name="channel-name" content="Clipes 1980">
@@ -1239,7 +1239,7 @@
         
  <div class="contact-info">Contato: marcospramalho77@gmail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.0.1
+            Versão 1.0.0.2
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -1584,7 +1584,7 @@ function cleanupInactiveViewers() {
     
     // Função para calcular dias desde a estreia (PARA TODOS OS MODOS)
     function calcularDiasDesdeEstreiaCanal() {
-        const RELEASE_DATE = "2026-11-13";
+        const RELEASE_DATE = "2026-12-17";
         
         if (!RELEASE_DATE) {
             return 1;
@@ -2422,7 +2422,7 @@ function calculateExpectedTime(duration) {
         // CONFIGURAÇÕES DO CANAL
 
         const TV_PROGRAMS = [];
-        const TV_PLAYLIST = [{"id":0,"name":"2 In a Room","url":"PTVX::wHSaWxeMnvT+A8evR3nPbG+3ydsb2htRNB+sUqtiU9nANs7SzoiTiwGj6hSyPHW6eauNxyuLqe1WXXWWBI8U54jQ/bDBOwSEpGFHbQ=="}];
+        const TV_PLAYLIST = [{"id":0,"name":"2 In a Room","url":"PTVX::MD0JxI1YoGSlwXHOYR3Flo0AbKTIqKn9QOGUQSoqBEcFlvp6kgIAe1xjRbSdYFM2IGnlwBgmvqMaVTFeJdZDrzdtqTrv9jVko4datQ=="}];
         const PROGRAMMING_MODE = "playlist";const TOTAL_PROGRAMS = 0;
         const TOTAL_PLAYLIST_VIDEOS = 1;
         const PROGRAM_VIDEO_COUNTS = [];
@@ -2440,9 +2440,9 @@ function calculateExpectedTime(duration) {
         const ENABLE_DEBUG = true;
         const IS_ADULT_CONTENT = false;
         
-        const RELEASE_DATE = "2026-11-13";
+        const RELEASE_DATE = "2026-12-17";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.0.1";
+        const CHANNEL_VERSION = "1.0.0.2";
         const CHANNEL_ID = "QUMcPJCqOGitykY22r4l";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
@@ -2663,7 +2663,7 @@ function calculateExpectedTime(duration) {
             btn.addEventListener('click', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
-                var url = 'https://canaisdetv.online/comercial.html?channelId=QUMcPJCqOGitykY22r4l';
+                var url = new URL('../comercial.html?channelId=QUMcPJCqOGitykY22r4l', window.location.href).href;
                 if (currentUserChannel && currentUserChannel.uid) {
                     window.open(url, '_blank');
                     return;
@@ -4857,20 +4857,17 @@ function verificarFimDoVideo() {
                 
                 const videoUrl = videoInfo.videoUrl || (videoInfo.programa ? videoInfo.programa.videos[currentVideoIndex] : '');
                 
+                // Prepara o primeiro conteúdo sem iniciar a reprodução.
                 if (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) {
-                    carregarVideoYouTube(videoUrl, 0);
+                    carregarVideoYouTube(videoUrl, 0, false);
                 } else {
-                    carregarVideoHTML5(videoUrl, 0);
-                }
-                
-                if (videoElement) {
-                    videoElement.pause();
+                    carregarVideoHTML5(videoUrl, 0, false);
                 }
             }
             
             const aoVivoRecarregado = sessionStorage.getItem('aoVivoRecarregado');
             
-            if (aoVivoRecarregado === 'true') {
+            if (false && aoVivoRecarregado === 'true') { // [PATCH-LIGAR-TV] exige clique explícito em Ligar TV
                 // Caso de recarregamento pelo botão "AO VIVO"
                 userStartedPlayback = true;
                 if (autoplayOverlay) {
@@ -5871,7 +5868,7 @@ let donationSystem = {
                     channelId: CHANNEL_ID,
                     amount: amount,
                     paymentType: 'donation',
-                    payerEmail: (currentUserChannel && currentUserChannel.email) ? currentUserChannel.email : ('anon-' + Date.now() + '@canaisdetv.online'),
+                    payerEmail: (currentUserChannel && currentUserChannel.email) ? currentUserChannel.email : ('anon-' + Date.now() + '@anonymous.invalid'),
                     payerId: (currentUserChannel && currentUserChannel.uid) ? currentUserChannel.uid : 'anon-' + Date.now(),
                     payerName: (currentUserChannel && (currentUserChannel.displayName || currentUserChannel.email)) ? (currentUserChannel.displayName || currentUserChannel.email) : 'Visitante Anonimo'
                 })
