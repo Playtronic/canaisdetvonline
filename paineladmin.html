@@ -544,71 +544,138 @@ async function verificarHtmlPublicado(url, channelId, version){
 }
 
 async function regenerarCanalComIframe(channelId, ownerUid, channelData){
+  var win = null;
   try {
-     var frameOk = await waitForRegenFrame();
-     if (!frameOk) throw new Error('Gerador não carregou. Confira se Gerador.html está publicado na mesma pasta do painel.');
-     const win = regenFrame.contentWindow;
-     if (!win || typeof win.__regenerateChannel !== 'function') throw new Error('Função de regeneração do Gerador indisponível');
-     const result = await win.__regenerateChannel(channelId, ownerUid, channelData);
-     if (!result || !result.success) return result || { success:false, error:'Gerador não retornou confirmação' };
-     var online = await verificarHtmlPublicado(result.url, channelId, result.version);
-     if (!online.ok) return { success:false, error:'O gerador retornou sucesso, mas o HTML não foi confirmado online: ' + online.error };
-     result.url = new URL(result.url, window.location.href).href;
-     result.onlineVerified = true;
+    if (!channelId || !ownerUid) throw new Error('ID do canal ou proprietário ausente.');
+    if (!regenFrame) throw new Error('Iframe do Gerador não encontrado.');
 
-    // 2) Salva metadados no Firestore — do contexto do painel admin (SDK próprio)
-    const now = firebase.firestore.FieldValue.serverTimestamp();
-
-    // v47 — Clonar arrays cross-realm (iframe → painel) antes de salvar no Firestore
-    // O SDK do painel rejeita arrays que vêm de outro realm JavaScript (o iframe).
-    // JSON.parse(JSON.stringify(...)) força a criação de arrays novos no realm atual.
-    var safeProgramNames = JSON.parse(JSON.stringify(result.programNames || []));
-    var safeGrade = JSON.parse(JSON.stringify(result.grade || []));
-
-    // Calcula as durações por programa
-    var programDurations = [];
-    if (Array.isArray(safeGrade)) {
-      for (var _i = 0; _i < safeGrade.length; _i++) {
-        var _idx = safeGrade[_i];
-        var _p = (channelData.programs || [])[_idx];
-        var _cnt = _p && Array.isArray(_p.videos) ? _p.videos.length : 1;
-        programDurations.push(_cnt);
+    // Converte o endereço legado para o caminho equivalente no GitHub Pages.
+    // A conversão acontece somente no Painel Admin; Gerador.html permanece intacto.
+    function urlNoGitHubPages(url){
+      var u = new URL(url, window.location.href);
+      if (u.hostname === 'canaisdetv.online' || u.hostname === 'www.canaisdetv.online') {
+        var base = new URL('./', window.location.href);
+        var relativo = u.pathname.replace(/^\/+/, '');
+        var destino = new URL(relativo, base);
+        destino.search = u.search;
+        destino.hash = u.hash;
+        return destino.href;
       }
+      return u.href;
     }
 
-    // users/{uid}/channels/{cid}
-    await dbAdmin.collection('users').doc(ownerUid)
-      .collection('channels').doc(channelId)
-      .set({
-        url: result.url,
-        version: result.version,
-        updatedAt: now,
-        published: true
-      }, { merge: true });
+    // Uma sessão limpa do Gerador por canal, usando o modo oficial adminEdit.
+    regenFrameReady = false;
+    var geradorUrl = new URL('./Gerador.html', window.location.href);
+    geradorUrl.searchParams.set('adminEdit', String(channelId));
+    geradorUrl.searchParams.set('ownerUid', String(ownerUid));
+    geradorUrl.searchParams.set('_adminRepublish', String(Date.now()));
+    regenFrame.src = geradorUrl.href;
 
-    // channels/{cid} (doc público — usado pela home)
-    await dbAdmin.collection('channels').doc(channelId).set({
-      channelId: channelId,
-      ownerId: ownerUid,
-      name: channelData.name || '',
-      slogan: channelData.slogan || '',
-      category: channelData.category || '',
-      isAdultContent: !!channelData.isAdultContent,
-      logo: channelData.logo || '',
-      url: result.url,
-      programmingMode: result.programmingMode || 'grade',
-      releaseDate: result.releaseDate || '',
-      programNames: safeProgramNames,
-      grade: safeGrade,
-      programDurations: programDurations,
-      youtubeChannelId: channelData.youtubeChannelId || '',
-      youtubeOfflineBehavior: channelData.youtubeOfflineBehavior || 'videos',
-      updatedAt: now
-    }, { merge: true });
+    var inicio = Date.now();
+    while (Date.now() - inicio < 90000) {
+      try {
+        win = regenFrame.contentWindow;
+        var nomeCampo = win && win.document.getElementById('tvName');
+        if (win && win.__adminEditMode &&
+            String(win.__adminEditMode.channelId) === String(channelId) &&
+            win.__adminEditStarted && nomeCampo &&
+            String(nomeCampo.value || '').trim() === String((channelData && channelData.name) || '').trim() &&
+            typeof win.iniciarPublicacao === 'function' &&
+            typeof win.publicarCanal === 'function' &&
+            typeof win.verificarDisponibilidadeCanal === 'function') break;
+      } catch (e) {}
+      await new Promise(function(resolve){ setTimeout(resolve, 400); });
+    }
 
-    return result;
+    if (!win || !win.__adminEditStarted ||
+        !win.document.getElementById('tvName') ||
+        String(win.document.getElementById('tvName').value || '').trim() !== String((channelData && channelData.name) || '').trim() ||
+        typeof win.iniciarPublicacao !== 'function' ||
+        typeof win.publicarCanal !== 'function' ||
+        typeof win.verificarDisponibilidadeCanal !== 'function') {
+      throw new Error('O Gerador não carregou o canal completo em modo de edição administrativa. Nenhuma republicação foi iniciada.');
+    }
+
+    // Faz a verificação nativa do Gerador consultar a URL do GitHub Pages,
+    // em vez do domínio legado devolvido pelo Worker.
+    var verificarOriginal = win.verificarDisponibilidadeCanal;
+    win.verificarDisponibilidadeCanal = function(url, expectedVersion, isNewChannel, callback){
+      return verificarOriginal.call(this, urlNoGitHubPages(url), expectedVersion, isNewChannel, callback);
+    };
+
+    // Intercepta apenas o retorno para normalizar a URL. Toda a publicação,
+    // validação, geração do HTML e persistência continuam sendo do Gerador real.
+    var publicarOriginal = win.publicarCanal;
+    var publicacaoResolvida = false;
+    var publicacaoResultado = null;
+    var dadosPublicados = null;
+    win.publicarCanal = async function(nome, dados){
+      var retorno = await publicarOriginal.apply(this, arguments);
+      if (!retorno || !retorno.url) throw new Error('O Gerador não retornou a URL da publicação.');
+      retorno.url = urlNoGitHubPages(retorno.url);
+      publicacaoResultado = retorno;
+      dadosPublicados = dados || null;
+      publicacaoResolvida = true;
+      return retorno;
+    };
+
+    await win.iniciarPublicacao();
+
+    var fim = Date.now();
+    var sucessoUI = false;
+    var erroUI = '';
+    while (Date.now() - fim < 390000) {
+      try {
+        var sucesso = win.document.getElementById('successMessage');
+        var erro = win.document.getElementById('serverResult');
+        sucessoUI = !!(sucesso && sucesso.style.display !== 'none' &&
+          /Canal Atualizado|Seu canal já está no ar/i.test(sucesso.textContent || sucesso.innerHTML));
+        if (erro && erro.style.display !== 'none' && (erro.textContent || '').trim()) {
+          erroUI = (erro.textContent || '').trim();
+          throw new Error(erroUI);
+        }
+        if (sucessoUI && publicacaoResolvida) break;
+      } catch (e) {
+        if (e && e.message && e.message !== 'Script error.') throw e;
+      }
+      await new Promise(function(resolve){ setTimeout(resolve, 500); });
+    }
+
+    if (!publicacaoResolvida || !publicacaoResultado || !publicacaoResultado.url) {
+      throw new Error('O Gerador não confirmou o retorno da publicação.');
+    }
+    if (!sucessoUI) {
+      throw new Error(erroUI || 'O Gerador não confirmou a nova versão dentro do prazo de verificação.');
+    }
+
+    var dados = dadosPublicados || {};
+    var programas = Array.isArray(dados.programas) ? dados.programas : [];
+    var playlist = Array.isArray(dados.playlistVideos) ? dados.playlistVideos : [];
+    var modo = dados.programmingMode || 'grade';
+    var nomes = (modo === 'playlist' ? playlist : programas).map(function(item){
+      return item && item.name ? item.name : 'Sem nome';
+    });
+    var versao = String(dados.version || '');
+    if (!versao) throw new Error('O Gerador publicou, mas não informou a versão gerada.');
+
+    // Segunda confirmação independente no Painel: ID e versão exatos no HTML online.
+    var online = await verificarHtmlPublicado(publicacaoResultado.url, channelId, versao);
+    if (!online.ok) throw new Error('O Gerador concluiu, mas o HTML online não foi confirmado: ' + online.error);
+
+    return {
+      success: true,
+      url: publicacaoResultado.url,
+      version: versao,
+      programmingMode: modo,
+      releaseDate: dados.release || '',
+      programNames: JSON.parse(JSON.stringify(nomes)),
+      grade: JSON.parse(JSON.stringify(Array.isArray(dados.grade) ? dados.grade : [])),
+      onlineVerified: true
+    };
   } catch (e) {
-    return { success: false, error: e.message };
+    console.error('[Admin] Falha ao republicar pelo Gerador real:', e);
+    return { success: false, error: e && e.message ? e.message : String(e) };
   }
 }
 
@@ -1129,4 +1196,15 @@ document.querySelectorAll('.modal-overlay').forEach(m => {
   m.addEventListener('click', e => { if (e.target === m) m.classList.remove('active'); });
 });
 
-// [ADMIN-EDIT-FIX] Recarre
+// [ADMIN-EDIT-FIX] Recarrega canais + quota quando o admin volta da aba do Gerador
+document.addEventListener('visibilitychange', function(){
+  if (!document.hidden && currentUser) {
+    setTimeout(function(){
+      try { loadChannels(); } catch(e) { console.warn(e); }
+      try { refreshQuota(); } catch(e) { console.warn(e); }
+    }, 800);
+  }
+});
+</script>
+</body>
+</html>
