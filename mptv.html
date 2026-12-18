@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player TV</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#000;font-family:Arial,sans-serif;color:#fff}body{display:flex;align-items:center;justify-content:center}.player{position:relative;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);aspect-ratio:16/9;background:#000;overflow:hidden}.channel-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}.clock{position:absolute;z-index:20;left:2%;top:2%;font-size:clamp(16px,2.1vw,32px);font-weight:bold;color:#ff0;text-shadow:0 1px 4px #000;pointer-events:none}.channel-number{position:absolute;z-index:20;top:2%;left:50%;transform:translateX(-50%);font-size:clamp(19px,2.6vw,38px);font-weight:bold;color:#fff;text-shadow:0 2px 5px #000;white-space:nowrap;pointer-events:none}.nav-button,.feature-button,.manual-button{position:absolute;z-index:25;border:0;background:transparent;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}.nav-button img,.feature-button img,.manual-button img{width:100%;height:100%;object-fit:contain}.prev{left:1.5%;top:43%;width:6%;height:14%}.next{right:1.5%;top:43%;width:6%;height:14%}.manual-button{right:2%;top:62%;width:5%;height:10%}.manual-input{position:absolute;z-index:30;right:8%;top:63%;display:none;width:78px;padding:7px;background:#000;color:#fff;border:1px solid #1590fd;font-size:18px;text-align:center}.feature-button{left:9%;top:43%;width:6%;height:14%;display:none}.feature-button.start{left:16%;}.info{position:absolute;z-index:20;left:7%;max-width:86%;padding:5px 12px;font-weight:bold;pointer-events:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.online{bottom:42%;background:rgba(0,0,0,.65);color:rgb(255,255,0);font-size:clamp(13px,1.6vw,24px)}.channel-name{bottom:34%;background:rgba(21,144,253,.65);color:#fff;font-size:clamp(15px,2vw,30px)}.program{left:7%;width:86%;font-size:clamp(13px,1.7vw,25px);color:rgb(255,255,0)}.current{bottom:23%;background:rgba(253,12,3,.65)}.following{bottom:13%;background:rgba(17,160,1,.65)}.after{bottom:3%;background:rgba(21,91,253,.65)}.votes{position:absolute;z-index:26;right:2%;top:3%;display:flex;gap:7px}.vote{background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:4px;padding:6px 9px;font-size:clamp(12px,1.3vw,18px);cursor:pointer}.vote.active{background:#1590fd;border-color:#1590fd}.status{position:absolute;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 16px;background:rgba(0,0,0,.8);color:#fff;font-size:15px;text-align:center;max-width:85%}.hidden{display:none!important}@media(max-width:600px){.info{left:3%;max-width:94%;padding:4px 7px}.program{left:3%;width:94%}.prev{left:0;width:9%}.next{right:0;width:9%}.manual-button{width:8%;right:1%}.manual-input{right:10%}.votes{top:9%;right:2%}}
+</style>
+</head>
+<body>
+<div class="player" id="player">
+ <iframe id="channelFrame" class="channel-frame" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+ <div class="clock" id="clock">00:00:00</div>
+ <div class="channel-number" id="channelNumber">Canal: --</div>
+ <button class="nav-button prev" id="previousChannel" title="Descer canal"><img src="https://drive.google.com/uc?export=view&id=11gAS8JR0l37ldGkA6XFZ34XLOmiQM_b_" alt="Descer canal"></button>
+ <button class="nav-button next" id="nextChannel" title="Subir canal"><img src="https://drive.google.com/uc?export=view&id=1gEZUiscEQzBv54osWh_F1damHo_u6zMS" alt="Subir canal"></button>
+ <button class="feature-button" id="rewindButton" title="Voltar 10 segundos"><img src="https://drive.google.com/uc?export=view&id=1-q8J2gkGwQUeQfxE7bzAa5crO0uYuv5L" alt="-10 segundos"></button>
+ <button class="feature-button start" id="startButton" title="Início"><img src="https://drive.google.com/uc?export=view&id=1V0VoAzRJ6UKgVPh5jB1XDKXnacIilrrS" alt="Início"></button>
+ <button class="manual-button" id="manualButton" title="Digitar número do canal"><img src="https://drive.google.com/uc?export=view&id=1EzfxriZzY8mh--b4ttJYyQS7neqdSij3" alt="Selecionar canal"></button>
+ <input class="manual-input" id="manualInput" type="number" min="1" step="1" placeholder="Nº canal" aria-label="Número do canal">
+ <div class="votes"><button class="vote" id="likeButton" title="Curtir">👍 <span id="likeCount">0</span></button><button class="vote" id="dislikeButton" title="Descurtir">👎 <span id="dislikeCount">0</span></button></div>
+ <div class="info online" id="onlineInfo">0 usuários online</div>
+ <div class="info channel-name" id="channelName">Carregando canais...</div>
+ <div class="info program current" id="currentProgram">Você está assistindo: —</div>
+ <div class="info program following" id="nextProgram">Em seguida: —</div>
+ <div class="info program after" id="afterProgram">Depois: —</div>
+ <div class="status" id="status">Conectando ao catálogo de canais...</div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script>
+(function(){
+'use strict';
+const firebaseConfig={apiKey:'AIzaSyAfD0QOlAVb50612u6siwCxzfZfGmgEB2E',authDomain:'playtronic-tv.firebaseapp.com',projectId:'playtronic-tv',storageBucket:'playtronic-tv.firebasestorage.app',messagingSenderId:'272337341020',appId:'1:272337341020:web:a30d949985fd614b5c7499',measurementId:'G-1QRKY0NN0W',databaseURL:'https://playtronic-tv-default-rtdb.firebaseio.com'};
+if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore(),rtdb=firebase.database();
+const $=id=>document.getElementById(id);
+let channels=[],currentIndex=-1,currentChannel=null,authUser=null,statsRef=null,viewerRef=null,frameLoadToken=0;
+let voteState=null,likes=0,dislikes=0;
+function showStatus(msg){$('status').textContent=msg;$('status').classList.remove('hidden')}
+function hideStatus(){$('status').classList.add('hidden')}
+function clock(){ $('clock').textContent=new Date().toLocaleTimeString('pt-BR'); }
+clock();setInterval(clock,1000);
+function cleanText(v){return String(v==null?'':v).replace(/[<>]/g,'').trim()}
+function getProgramNames(ch){let names=Array.isArray(ch.programNames)?ch.programNames:[];if(!names.length&&Array.isArray(ch.programs))names=ch.programs.map(p=>p&&p.name).filter(Boolean);if(!names.length&&Array.isArray(ch.playlistVideos))names=ch.playlistVideos.map(p=>p&&p.name).filter(Boolean);return names;}
+function channelUrl(ch){let u=ch.url||ch.publicUrl||ch.channelUrl||'';if(!u&&ch.channelId)u='https://canaisdetv.online/canais/'+ch.channelId+'.html';return u;}
+async function loadCatalog(){
+ showStatus('Carregando canais publicados...');
+ try{
+  const snap=await db.collection('channels').get();
+  channels=[];snap.forEach(doc=>{const d=doc.data()||{};if(d.isOffline===true||d.published===false||d.deleted===true)return;const id=d.channelId||doc.id;const url=channelUrl({...d,channelId:id});if(!url)return;channels.push({...d,channelId:id,_docId:doc.id,url});});
+  channels.sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'pt-BR',{numeric:true,sensitivity:'base'}));
+  if(!channels.length){showStatus('Nenhum canal publicado e disponível foi encontrado.');return;}
+  hideStatus();let requested=new URLSearchParams(location.search).get('canal');let n=Number(requested);loadChannel(Number.isInteger(n)&&n>0?Math.min(n-1,channels.length-1):0);
+ }catch(e){console.error('[PLAYER] Falha ao consultar channels:',e);showStatus('Não foi possível carregar os canais. Verifique as regras de leitura da coleção channels.');}
+}
+function setProgramInfo(ch){const names=getProgramNames(ch);$('currentProgram').textContent='Você está assistindo: '+(names[0]||'—');$('nextProgram').textContent='Em seguida: '+(names[1]||names[0]||'—');$('afterProgram').textContent='Depois: '+(names[2]||names[1]||'—');}
+function stopStats(){if(statsRef){statsRef.child('likes').off();statsRef.child('dislikes').off();statsRef.child('userVotes').off();}if(viewerRef)viewerRef.off();statsRef=null;viewerRef=null;}
+function watchStats(ch){stopStats();const id=ch.channelId;statsRef=rtdb.ref('channelStats/'+id);statsRef.child('likes').on('value',s=>{likes=Number(s.val()||0);$('likeCount').textContent=likes});statsRef.child('dislikes').on('value',s=>{dislikes=Number(s.val()||0);$('dislikeCount').textContent=dislikes});statsRef.child('userVotes').on('value',s=>{voteState=authUser?s.child(authUser.uid).val():null;$('likeButton').classList.toggle('active',voteState==='like');$('dislikeButton').classList.toggle('active',voteState==='dislike')});viewerRef=rtdb.ref('onlineUsers/'+id);viewerRef.on('value',s=>{const data=s.val()||{},now=Date.now();let count=0;Object.values(data).forEach(v=>{if(v&&v.isActive!==false&&now-Number(v.lastHeartbeat||v.timestamp||0)<=60000)count++});$('onlineInfo').textContent=count+' usuários online';},e=>{$('onlineInfo').textContent='— usuários online';console.warn('Leitura de espectadores:',e)});}
+function injectFrameStyle(){try{const doc=$('channelFrame').contentDocument;if(!doc)return;const style=doc.createElement('style');style.textContent='.like-dislike-container,#program-info,.program-info,.online-viewers,#onlineViewers,.channel-logo,.channel-name,.subtitle,.debug-info,.social-media-links,.contact-info,.login-button-channel,#loginButtonChannel,#userInfoChannel{display:none!important}.video-wrapper{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:0!important;max-width:none!important}.container{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}.custom-controls{display:none!important}';doc.head.appendChild(style);const rw=doc.getElementById('rewind10Btn'),st=doc.getElementById('restartBtn');$('rewindButton').style.display=(currentChannel&&currentChannel.enableRewind10)?'flex':'none';$('startButton').style.display=(currentChannel&&currentChannel.enableRestart)?'flex':'none';}catch(e){console.warn('[PLAYER] O canal não permite integração visual entre frames (origem diferente).',e.message);}}
+function loadChannel(index){if(!channels.length||index<0||index>=channels.length)return;currentIndex=index;currentChannel=channels[index];$('channelNumber').textContent='Canal: '+String(index+1).padStart(2,'0');$('channelName').textContent=cleanText(currentChannel.name||'Canal sem nome');setProgramInfo(currentChannel);$('onlineInfo').textContent='— usuários online';$('likeCount').textContent='0';$('dislikeCount').textContent='0';$('likeButton').classList.remove('active');$('dislikeButton').classList.remove('active');$('rewindButton').style.display=currentChannel.enableRewind10?'flex':'none';$('startButton').style.display=currentChannel.enableRestart?'flex':'none';watchStats(currentChannel);const token=++frameLoadToken;showStatus('Abrindo '+cleanText(currentChannel.name||'canal')+'...');const frame=$('channelFrame');frame.onload=()=>{if(token!==frameLoadToken)return;hideStatus();injectFrameStyle();};frame.onerror=()=>showStatus('Não foi possível abrir este canal.');frame.src=currentChannel.url;}
+$('nextChannel').addEventListener('click',()=>{if(currentIndex<channels.length-1)loadChannel(currentIndex+1);else if(channels.length)loadChannel(0)});
+$('previousChannel').addEventListener('click',()=>{if(currentIndex>0)loadChannel(currentIndex-1);else if(channels.length)loadChannel(channels.length-1)});
+$('manualButton').addEventListener('click',()=>{const el=$('manualInput');el.style.display=el.style.display==='block'?'none':'block';if(el.style.display==='block'){el.value='';el.focus()}});
+$('manualInput').addEventListener('keydown',e=>{if(e.key==='Enter'){const n=Number(e.target.value);if(Number.isInteger(n)&&n>=1&&n<=channels.length){loadChannel(n-1);e.target.style.display='none';}else alert('Digite um número entre 1 e '+channels.length+'.')}});
+function callChannelControl(id){try{const doc=$('channelFrame').contentDocument;const btn=doc&&doc.getElementById(id);if(btn){btn.click();return true}}catch(e){}return false;}
+$('rewindButton').addEventListener('click',()=>{if(!callChannelControl('rewind10Btn'))alert('Não foi possível acionar -10s neste canal.');});
+$('startButton').addEventListener('click',()=>{if(!callChannelControl('restartBtn'))alert('Não foi possível acionar Início neste canal.');});
+async function vote(type){if(!currentChannel)return;if(!authUser){try{const doc=$('channelFrame').contentDocument;const login=doc&&doc.getElementById('loginButtonChannel');if(login){login.click();return;}}catch(e){}alert('Entre na sua conta pelo canal para poder votar.');return;}const base=rtdb.ref('channelStats/'+currentChannel.channelId),userRef=base.child('userVotes/'+authUser.uid);const btn1=$('likeButton'),btn2=$('dislikeButton');btn1.disabled=btn2.disabled=true;try{const s=await userRef.once('value'),old=s.val();if(old===type){await userRef.remove();await base.child(type==='like'?'likes':'dislikes').transaction(v=>Math.max(0,Number(v||0)-1));}else{if(old==='like'||old==='dislike')await base.child(old==='like'?'likes':'dislikes').transaction(v=>Math.max(0,Number(v||0)-1));await userRef.set(type);await base.child(type==='like'?'likes':'dislikes').transaction(v=>Number(v||0)+1);}}catch(e){console.error('[PLAYER] Erro ao votar:',e);alert('Não foi possível registrar seu voto. Verifique a autenticação e as regras do Realtime Database.');}finally{btn1.disabled=btn2.disabled=false;}}
+$('likeButton').addEventListener('click',()=>vote('like'));$('dislikeButton').addEventListener('click',()=>vote('dislike'));
+auth.onAuthStateChanged(user=>{authUser=user;if(user&&currentChannel){const s=rtdb.ref('channelStats/'+currentChannel.channelId+'/userVotes/'+user.uid);s.once('value').then(v=>{voteState=v.val();$('likeButton').classList.toggle('active',voteState==='like');$('dislikeButton').classList.toggle('active',voteState==='dislike')}).catch(()=>{});}});
+// A sessão de espectadores é registrada pela própria página do canal carregada no iframe.
+loadCatalog();
+})();
+</script>
+</body>
+</html>
