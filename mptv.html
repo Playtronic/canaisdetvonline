@@ -269,4 +269,27 @@ async function loadChannels() {
         if (channels.length) openChannel(channels[0].channelId);
       }
     }, error => console.warn('[PLAYER MULTICANAL] Listener de canais:', error));
-  } catch(error)
+  } catch(error) {
+    console.error('[PLAYER MULTICANAL] Erro ao consultar canais:', error);
+    $('spinner').style.display = 'none';
+    setStatus('Falha ao consultar os canais no Firebase: ' + (error.message || error), true);
+    $('retry').style.display = 'inline-block';
+  }
+}
+
+$('previousChannel').addEventListener('click', () => {
+  if (channels.length < 2) return;
+  const index = currentIndex();
+  openChannel(channels[(index <= 0 ? channels.length : index) - 1].channelId);
+});
+$('nextChannel').addEventListener('click', () => {
+  if (channels.length < 2) return;
+  const index = currentIndex();
+  openChannel(channels[(index + 1) % channels.length].channelId);
+});
+$('retry').addEventListener('click', loadChannels);
+
+loadChannels();
+</script>
+</body>
+</html>
