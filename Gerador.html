@@ -5992,86 +5992,154 @@ if (slotIndex === currentPlayingSlot) {
         
         // Inicializar Firebase para contagem de espectadores
         function inicializarContagemEspectadores() {
-            if (!CHANNEL_ID) { console.error('[VIEWERS] CHANNEL_ID vazio.'); return; }
-            if (window.__viewerPresenceStarted) return;
-            window.__viewerPresenceStarted = true;
+            if (!CHANNEL_ID) {
+                console.error('[VIEWERS] Channel ID não definido.');
+                return;
+            }
+            if (viewerSessionId) return;
 
-            // App Firebase separada para visitantes: não altera a sessão Google do dono do canal.
-            let viewerApp;
-            try { viewerApp = firebase.app('viewerPresence'); }
-            catch (_) { viewerApp = firebase.initializeApp(firebaseConfig, 'viewerPresence'); }
-            const authViewers = viewerApp.auth();
-            const rtdbViewers = viewerApp.database();
-            const channelRef = rtdbViewers.ref('onlineUsers/' + CHANNEL_ID);
-            const sessionId = 'viewer_' + Date.now() + '_' + Math.random().toString(36).slice(2, 12);
-            const presenceRef = channelRef.child(sessionId);
-            let heartbeat = null, writing = false, stopped = false;
-            const startedAt = Date.now();
-            const makePresence = () => ({ timestamp: Date.now(), lastHeartbeat: Date.now(), isActive: true, sessionStart: startedAt, userAgent: (navigator.userAgent || '').slice(0, 100) });
-
-            async function ensureFirebaseAuth() {
-                if (authViewers.currentUser) return authViewers.currentUser;
-                const credential = await authViewers.signInAnonymously();
-                console.log('[VIEWERS] Visitante autenticado anonimamente:', credential.user.uid);
-                return credential.user;
+            // Usa explicitamente o Realtime Database do projeto do canal.
+            try {
+                const rtdbViewers = firebase.database();
+                onlineViewersRef = rtdbViewers.ref('onlineUsers/' + CHANNEL_ID);
+            } catch (error) {
+                console.error('[VIEWERS] Não foi possível inicializar o Realtime Database:', error);
+                if (onlineViewersElement) onlineViewersElement.textContent = '—';
+                return;
             }
 
-            async function writePresence(reason) {
-                if (writing || stopped) return;
-                writing = true;
-                try {
-                    await ensureFirebaseAuth();
-                    // onDisconnect é configurado sem bloquear a gravação inicial.
-                    try {
-                        presenceRef.onDisconnect().remove().then(
-                            () => console.log('[VIEWERS] onDisconnect configurado.'),
-                            err => console.warn('[VIEWERS] onDisconnect recusado:', err.code || '', err.message || err)
-                        );
-                    } catch (disconnectError) { console.warn('[VIEWERS] onDisconnect falhou:', disconnectError); }
-                    await presenceRef.set(makePresence());
-                    console.log('[VIEWERS] PRESENÇA GRAVADA:', reason, 'channelId=', CHANNEL_ID, 'session=', sessionId);
-                    if (!heartbeat) heartbeat = setInterval(async () => {
-                        try { await ensureFirebaseAuth(); await presenceRef.update({ timestamp: Date.now(), lastHeartbeat: Date.now(), isActive: true }); }
-                        catch (err) { console.error('[VIEWERS] HEARTBEAT FALHOU:', err.code || '', err.message || err); }
-                    }, 10000);
-                } catch (err) {
-                    console.error('[VIEWERS] NÃO FOI POSSÍVEL REGISTRAR ESPECTADOR:', { channelId: CHANNEL_ID, path: 'onlineUsers/' + CHANNEL_ID + '/' + sessionId, code: err.code || '', message: err.message || String(err) });
-                    if (onlineViewersElement) onlineViewersElement.textContent = '—';
-                } finally { writing = false; }
-            }
+            viewerSessionId = 'viewer_' + Date.now() + '_' + Math.random().toString(36).slice(2, 11);
+            viewerRef = onlineViewersRef.child(viewerSessionId);
 
-            rtdbViewers.ref('.info/connected').on('value', snap => {
-                if (snap.val() === true) writePresence('reconexão');
-                else console.warn('[VIEWERS] Realtime Database desconectado.');
-            });
-            writePresence('inicial');
+            const agora = Date.now();
+            const viewerData = {
+                timestamp: agora,
+                lastHeartbeat: agora,
+                userAgent: (navigator.userAgent || '').substring(0, 100),
+                isActive: true,
+                sessionStart: agora
+            };
 
-            channelRef.on('value', snapshot => {
-                const records = snapshot.val() || {}, now = Date.now();
-                let total = 0;
-                Object.keys(records).forEach(key => {
-                    const item = records[key];
-                    if (!item || item.isActive === false) return;
-                    const last = Number(item.lastHeartbeat || item.timestamp || 0);
-                    if (last > 0 && now - last <= 90000) total++;
+            let heartbeatInterval = null;
+            let registrationInProgress = false;
+            let registered = false;
+
+            const atualizarPresenca = () => {
+                if (!viewerRef || !registered) return;
+                const timestamp = Date.now();
+                viewerRef.update({
+                    lastHeartbeat: timestamp,
+                    timestamp: timestamp,
+                    isActive: true
+                }).catch(err => {
+                    console.error('[VIEWERS] Falha no heartbeat:', err.code || '', err.message || err);
                 });
-                if (onlineViewersElement) onlineViewersElement.textContent = String(total);
-                console.log('[VIEWERS] Contagem no canal:', total, 'CHANNEL_ID=', CHANNEL_ID);
-            }, err => {
-                console.error('[VIEWERS] ERRO AO LER CONTAGEM:', err.code || '', err.message || err);
+            };
+
+            const iniciarHeartbeat = () => {
+                if (heartbeatInterval) return;
+                heartbeatInterval = setInterval(atualizarPresenca, 10000);
+            };
+
+            const registrarSessao = async () => {
+                if (registrationInProgress || registered) return;
+                registrationInProgress = true;
+                try {
+                    // Primeiro tenta configurar a limpeza automática. Se essa operação
+                    // falhar por regra/permissão, ainda tenta gravar a presença.
+                    try {
+                        // Agenda a limpeza em segundo plano. Não aguarda essa promessa:
+                        // uma negociação pendente de onDisconnect não pode impedir a presença.
+                        const disconnectPromise = viewerRef.onDisconnect().remove();
+                        if (disconnectPromise && typeof disconnectPromise.catch === 'function') {
+                            disconnectPromise.catch(disconnectError => {
+                                console.warn('[VIEWERS] onDisconnect falhou (não bloqueia o registro):',
+                                    disconnectError.code || '', disconnectError.message || disconnectError);
+                            });
+                        }
+                    } catch (disconnectError) {
+                        console.warn('[VIEWERS] onDisconnect indisponível (não bloqueia o registro):',
+                            disconnectError.code || '', disconnectError.message || disconnectError);
+                    }
+
+                    await viewerRef.set({
+                        timestamp: Date.now(),
+                        lastHeartbeat: Date.now(),
+                        userAgent: viewerData.userAgent,
+                        isActive: true,
+                        sessionStart: viewerData.sessionStart
+                    });
+
+                    registered = true;
+                    iniciarHeartbeat();
+                    console.log('[VIEWERS] PRESENÇA REGISTRADA:', {
+                        channelId: CHANNEL_ID,
+                        firestoreDocumentId: CHANNEL_ID,
+                        path: 'onlineUsers/' + CHANNEL_ID + '/' + viewerSessionId
+                    });
+                } catch (error) {
+                    console.error('[VIEWERS] ERRO AO REGISTRAR PRESENÇA:', {
+                        channelId: CHANNEL_ID,
+                        path: 'onlineUsers/' + CHANNEL_ID + '/' + viewerSessionId,
+                        code: error.code || '',
+                        message: error.message || String(error)
+                    });
+                    if (onlineViewersElement) onlineViewersElement.textContent = '—';
+                } finally {
+                    registrationInProgress = false;
+                }
+            };
+
+            // O listener é instalado antes do registro para refletir imediatamente
+            // qualquer sessão já existente no mesmo canal.
+            onlineViewersRef.on('value', snapshot => {
+                const viewers = snapshot.val() || {};
+                const now = Date.now();
+                let activeCount = 0;
+
+                Object.keys(viewers).forEach(key => {
+                    const viewer = viewers[key];
+                    if (!viewer || viewer.isActive === false) return;
+                    const lastSeen = Number(viewer.lastHeartbeat || viewer.timestamp || 0);
+                    if (lastSeen > 0 && now - lastSeen <= 60000) activeCount++;
+                });
+
+                if (onlineViewersElement) {
+                    onlineViewersElement.textContent = String(activeCount);
+                }
+                console.log('[VIEWERS] Contagem atualizada:', activeCount, 'canal:', CHANNEL_ID);
+            }, error => {
+                console.error('[VIEWERS] ERRO AO LER PRESENÇAS:', {
+                    channelId: CHANNEL_ID,
+                    path: 'onlineUsers/' + CHANNEL_ID,
+                    code: error.code || '',
+                    message: error.message || String(error)
+                });
                 if (onlineViewersElement) onlineViewersElement.textContent = '—';
             });
 
-            function stopPresence() {
-                if (stopped) return; stopped = true;
-                if (heartbeat) clearInterval(heartbeat);
-                // onDisconnect também remove caso a aba feche abruptamente.
-                presenceRef.remove().catch(err => console.warn('[VIEWERS] Remoção ao sair:', err.code || '', err.message || err));
-            }
-            window.addEventListener('pagehide', stopPresence, { once: true });
-            window.addEventListener('beforeunload', stopPresence, { once: true });
-        }
+            // Re-registra a sessão quando o Firebase informar que reconectou.
+            const connectionRef = firebase.database().ref('.info/connected');
+            connectionRef.on('value', snapshot => {
+                if (snapshot.val() === true) {
+                    console.log('[VIEWERS] RTDB conectado; registrando/renovando sessão:', CHANNEL_ID);
+                    registrarSessao();
+                } else {
+                    console.warn('[VIEWERS] RTDB desconectado:', CHANNEL_ID);
+                }
+            });
 
+            const encerrarSessao = () => {
+                if (heartbeatInterval) clearInterval(heartbeatInterval);
+                if (viewerRef && registered) {
+                    viewerRef.remove().catch(err => {
+                        console.warn('[VIEWERS] Não foi possível remover a sessão ao sair:', err.code || '', err.message || err);
+                    });
+                }
+            };
+            window.addEventListener('pagehide', encerrarSessao, { once: true });
+            window.addEventListener('beforeunload', encerrarSessao, { once: true });
+        }
         
             // ==================== FUNÇÕES PRINCIPAIS ====================
 
@@ -9781,7 +9849,7 @@ async function publicarCanal(nomeCanal, dadosGerador) {
             nomeCanal: nomeCanal,
             htmlContent: htmlCanal,
             dadosConfig: dadosGerador,
-            isNewChannel: !editingChannel,
+            isNewChannel: window.__publishingNewChannel === true || !editingChannel,
             // 🔥 NOVO: Incluir o channelId no envio
             channelId: channelIdParaVideos
         };
@@ -9818,6 +9886,7 @@ async function publicarCanal(nomeCanal, dadosGerador) {
             throw new Error(resultado.error || "Erro desconhecido do servidor");
         }
     } catch (error) {
+        window.__publishingNewChannel = false;
         console.error("Erro na publicação:", error);
         throw error;
     }
@@ -10162,17 +10231,13 @@ async function salvarCanalBancoDados(channelData, isPublication = false) {
         // 🔥 CORREÇÃO: Se for ID temporário OU não temos ID, criar documento novo
         if (isTemporaryId || !currentChannelId) {
             console.log("📝 Criando NOVO documento no Firestore");
-            const channelIdForNewDoc = dadosNormalizados.name.toLowerCase()
-                .replace(/[^a-z0-9]/g, '-')
-                .replace(/-+/g, '-');
-            if (!channelIdForNewDoc) throw new Error('Não foi possível gerar o ID do canal.');
-            const docRef = db.collection('users').doc(userId).collection('channels').doc(channelIdForNewDoc);
-            const existingSlugDoc = await docRef.get();
-            if (existingSlugDoc.exists) throw new Error('Já existe um documento com o ID '+channelIdForNewDoc+'. Edite o canal existente em vez de criar outro.');
-            await docRef.set({ ...channelToSave, createdAt: now });
-            console.log('✅ Novo canal criado no Firestore com o mesmo ID do HTML:', channelIdForNewDoc);
-            currentChannelId = channelIdForNewDoc;
-            return channelIdForNewDoc;
+            const docRef = await db.collection('users').doc(userId).collection('channels').add({
+                ...channelToSave,
+                createdAt: now
+            });
+            console.log("✅ Novo canal criado no Firestore:", docRef.id);
+            currentChannelId = docRef.id;
+            return docRef.id;
         }
         // Se temos um ID válido e estamos editando, atualizar
         else if (currentChannelId && editingChannel) {
@@ -10477,8 +10542,28 @@ async function iniciarPublicacao() {
         processingMessage.style.display = 'block';
         document.querySelector('#processingMessage .progress-bar').style.width = '60%';
         
-        console.log("Enviando para publicação...");
+        // Captura o estado antes de reservar o documento. O ID definitivo do
+        // Firestore precisa existir ANTES de gerar/publicar o HTML do canal.
+        const isNewChannel = !editingChannel;
+        if (isNewChannel) {
+            tvData.url = '';
+            tvData.published = false;
+            console.log('[VIEWERS-ID] Reservando documento Firestore antes da publicação...');
+            const reservedChannelId = await salvarCanalBancoDados(tvData, false);
+            if (!reservedChannelId || String(reservedChannelId).startsWith('temp-')) {
+                throw new Error('Não foi possível reservar um ID definitivo para o canal. A publicação foi interrompida para evitar divergência na contagem de espectadores.');
+            }
+            currentChannelId = reservedChannelId;
+            // A partir daqui, o salvamento final deve atualizar este documento,
+            // nunca criar outro ID diferente.
+            editingChannel = true;
+            console.log('[VIEWERS-ID] ID definitivo reservado:', currentChannelId);
+        }
+
+        console.log("Enviando para publicação com ID definitivo:", currentChannelId);
+        window.__publishingNewChannel = isNewChannel;
         const resultado = await publicarCanal(dadosNormalizados.name, dadosParaEnvio);
+        window.__publishingNewChannel = false;
         
         tvData.url = resultado.url;
         tvData.published = true;
@@ -10548,7 +10633,6 @@ async function iniciarPublicacao() {
                 </div>
             `;
             
-            const isNewChannel = !editingChannel;
             const stopChecking = verificarDisponibilidadeCanal(resultado.url, versaoAtual, isNewChannel, (success, foundVersion) => {
                 if (success) {
                     processingMessage.style.display = 'none';
@@ -11013,7 +11097,7 @@ if (!isOffline && isPublished) {
     // 🔥 AGORA USAR O ID DO FIRESTORE (não o nome formatado)
     const channelIdForFirebase = channel.id;  // ← MUDEI AQUI!
     
-    console.log('🔥 Monitorando: onlineUsers/' + channelIdForFirebase);
+    console.log('[VIEWERS-ID] Gerador monitorando o mesmo ID Firestore:', channelIdForFirebase);
     console.log('🔥 Nome do canal:', channel.name);
     
     const onlineViewersRef = rtdb.ref('onlineUsers/' + channelIdForFirebase);
