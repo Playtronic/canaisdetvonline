@@ -16,7 +16,7 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.1.4">
+    <meta name="version" content="1.0.1.5">
     <meta name="channel-category" content="infantil">
     <meta name="channel-id" content="F0fjc8AqKja84WtV66HT">
     <meta name="channel-name" content="Barbie TV">
@@ -1277,7 +1277,7 @@
         
  <div class="contact-info">Contato: playtronic@mail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.1.4
+            Versão 1.0.1.5
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -2463,7 +2463,7 @@ function calculateExpectedTime(duration) {
         
         const RELEASE_DATE = "2026-12-17";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.1.4";
+        const CHANNEL_VERSION = "1.0.1.5";
         const CHANNEL_ID = "F0fjc8AqKja84WtV66HT";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
@@ -2816,86 +2816,164 @@ function calculateExpectedTime(duration) {
         // Inicializar Firebase para contagem de espectadores
         function inicializarContagemEspectadores() {
             if (!CHANNEL_ID) {
-                console.error('Channel ID não definido para contagem de espectadores');
+                console.error('[VIEWERS] Channel ID não definido.');
                 return;
             }
-            
-            viewerSessionId = 'viewer_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-            
-            onlineViewersRef = database.ref('onlineUsers/' + CHANNEL_ID);
-            viewerRef = database.ref('onlineUsers/' + CHANNEL_ID + '/' + viewerSessionId);
-            
-            // 🔥 SISTEMA CORRIGIDO DE HEARTBEAT
+            if (viewerSessionId) return;
+
+            // Usa explicitamente o Realtime Database do projeto do canal.
+            try {
+                const rtdbViewers = firebase.database();
+                onlineViewersRef = rtdbViewers.ref('onlineUsers/' + CHANNEL_ID);
+            } catch (error) {
+                console.error('[VIEWERS] Não foi possível inicializar o Realtime Database:', error);
+                if (onlineViewersElement) onlineViewersElement.textContent = '—';
+                return;
+            }
+
+            viewerSessionId = 'viewer_' + Date.now() + '_' + Math.random().toString(36).slice(2, 11);
+            viewerRef = onlineViewersRef.child(viewerSessionId);
+
+            const agora = Date.now();
             const viewerData = {
-                timestamp: Date.now(),
-                lastHeartbeat: Date.now(), // 🔥 NOVO CAMPO
-                userAgent: navigator.userAgent.substring(0, 100),
+                timestamp: agora,
+                lastHeartbeat: agora,
+                userAgent: (navigator.userAgent || '').substring(0, 100),
                 isActive: true,
-                sessionStart: Date.now()
+                sessionStart: agora
             };
-            
-            // Registra o espectador
-            viewerRef.set(viewerData)
-                .then(() => {
-                    console.log('Espectador registrado:', viewerSessionId);
-                    
-                    // 🔥 HEARTBEAT A CADA 10 SEGUNDOS (não 30)
-                    const heartbeatInterval = setInterval(() => {
-                        if (viewerRef) {
-                            viewerRef.update({
-                                lastHeartbeat: Date.now(),
-                                timestamp: Date.now()
-                            }).catch(err => {
-                                console.log('Heartbeat falhou, limpando...');
-                                clearInterval(heartbeatInterval);
+
+            let heartbeatInterval = null;
+            let registrationInProgress = false;
+            let registered = false;
+
+            const atualizarPresenca = () => {
+                if (!viewerRef || !registered) return;
+                const timestamp = Date.now();
+                viewerRef.update({
+                    lastHeartbeat: timestamp,
+                    timestamp: timestamp,
+                    isActive: true
+                }).catch(err => {
+                    console.error('[VIEWERS] Falha no heartbeat:', err.code || '', err.message || err);
+                });
+            };
+
+            const iniciarHeartbeat = () => {
+                if (heartbeatInterval) return;
+                heartbeatInterval = setInterval(atualizarPresenca, 10000);
+            };
+
+            const registrarSessao = async () => {
+                const usuarioAutenticado = firebase.auth().currentUser;
+                if (!usuarioAutenticado) {
+                    console.warn('[VIEWERS] Aguardando autenticação antes de registrar o espectador.');
+                    return;
+                }
+                if (registrationInProgress || registered) return;
+                registrationInProgress = true;
+                try {
+                    // Primeiro tenta configurar a limpeza automática. Se essa operação
+                    // falhar por regra/permissão, ainda tenta gravar a presença.
+                    try {
+                        // Agenda a limpeza em segundo plano. Não aguarda essa promessa:
+                        // uma negociação pendente de onDisconnect não pode impedir a presença.
+                        const disconnectPromise = viewerRef.onDisconnect().remove();
+                        if (disconnectPromise && typeof disconnectPromise.catch === 'function') {
+                            disconnectPromise.catch(disconnectError => {
+                                console.warn('[VIEWERS] onDisconnect falhou (não bloqueia o registro):',
+                                    disconnectError.code || '', disconnectError.message || disconnectError);
                             });
                         }
-                    }, 10000); // 🔥 10 SEGUNDOS
-                    
-                    // 🔥 REMOVE AO FECHAR A ABA
-                    window.addEventListener('beforeunload', function() {
-                        if (viewerRef) {
-                            viewerRef.remove().catch(() => {});
-                        }
-                        clearInterval(heartbeatInterval);
+                    } catch (disconnectError) {
+                        console.warn('[VIEWERS] onDisconnect indisponível (não bloqueia o registro):',
+                            disconnectError.code || '', disconnectError.message || disconnectError);
+                    }
+
+                    await viewerRef.set({
+                        uid: usuarioAutenticado.uid,
+                        timestamp: Date.now(),
+                        lastHeartbeat: Date.now(),
+                        userAgent: viewerData.userAgent,
+                        isActive: true,
+                        sessionStart: viewerData.sessionStart
                     });
-                    
-                    // Remove no disconnect
-                    viewerRef.onDisconnect().remove();
-                    
-                    // 🔥 MONITORA APENAS ESPECTADORES ATIVOS
-                    onlineViewersRef.on('value', (snapshot) => {
-                        if (!snapshot.exists()) {
-                            if (onlineViewersElement) {
-                                onlineViewersElement.textContent = '0';
-                            }
-                            return;
-                        }
-                        
-                        const viewers = snapshot.val();
-                        const now = Date.now();
-                        let activeCount = 0;
-                        
-                        // Conta apenas espectadores com heartbeat recente
-                        Object.keys(viewers).forEach(key => {
-                            const viewer = viewers[key];
-                            if (viewer && viewer.lastHeartbeat) {
-                                const timeDiff = now - viewer.lastHeartbeat;
-                                if (timeDiff < 45000) { // 🔥 45 segundos (com margem)
-                                    activeCount++;
-                                }
-                            }
-                        });
-                        
-                        if (onlineViewersElement) {
-                            onlineViewersElement.textContent = activeCount;
-                        }
+
+                    registered = true;
+                    iniciarHeartbeat();
+                    console.log('[VIEWERS] PRESENÇA REGISTRADA:', {
+                        channelId: CHANNEL_ID,
+                        firestoreDocumentId: CHANNEL_ID,
+                        path: 'onlineUsers/' + CHANNEL_ID + '/' + viewerSessionId
                     });
-                    
-                })
-                .catch(error => {
-                    console.error('Erro ao registrar espectador:', error);
+                } catch (error) {
+                    console.error('[VIEWERS] ERRO AO REGISTRAR PRESENÇA:', {
+                        channelId: CHANNEL_ID,
+                        path: 'onlineUsers/' + CHANNEL_ID + '/' + viewerSessionId,
+                        code: error.code || '',
+                        message: error.message || String(error)
+                    });
+                    if (onlineViewersElement) onlineViewersElement.textContent = '—';
+                } finally {
+                    registrationInProgress = false;
+                }
+            };
+
+            // Se a conexão RTDB chegar antes da autenticação, tenta registrar
+            // novamente assim que o Firebase Auth confirmar o usuário.
+            firebase.auth().onAuthStateChanged(user => {
+                if (user) registrarSessao();
+            });
+
+            // O listener é instalado antes do registro para refletir imediatamente
+            // qualquer sessão já existente no mesmo canal.
+            onlineViewersRef.on('value', snapshot => {
+                const viewers = snapshot.val() || {};
+                const now = Date.now();
+                let activeCount = 0;
+
+                Object.keys(viewers).forEach(key => {
+                    const viewer = viewers[key];
+                    if (!viewer || viewer.isActive === false) return;
+                    const lastSeen = Number(viewer.lastHeartbeat || viewer.timestamp || 0);
+                    if (lastSeen > 0 && now - lastSeen <= 60000) activeCount++;
                 });
+
+                if (onlineViewersElement) {
+                    onlineViewersElement.textContent = String(activeCount);
+                }
+                console.log('[VIEWERS] Contagem atualizada:', activeCount, 'canal:', CHANNEL_ID);
+            }, error => {
+                console.error('[VIEWERS] ERRO AO LER PRESENÇAS:', {
+                    channelId: CHANNEL_ID,
+                    path: 'onlineUsers/' + CHANNEL_ID,
+                    code: error.code || '',
+                    message: error.message || String(error)
+                });
+                if (onlineViewersElement) onlineViewersElement.textContent = '—';
+            });
+
+            // Re-registra a sessão quando o Firebase informar que reconectou.
+            const connectionRef = firebase.database().ref('.info/connected');
+            connectionRef.on('value', snapshot => {
+                if (snapshot.val() === true) {
+                    console.log('[VIEWERS] RTDB conectado; registrando/renovando sessão:', CHANNEL_ID);
+                    registrarSessao();
+                } else {
+                    console.warn('[VIEWERS] RTDB desconectado:', CHANNEL_ID);
+                }
+            });
+
+            const encerrarSessao = () => {
+                if (heartbeatInterval) clearInterval(heartbeatInterval);
+                if (viewerRef && registered) {
+                    viewerRef.remove().catch(err => {
+                        console.warn('[VIEWERS] Não foi possível remover a sessão ao sair:', err.code || '', err.message || err);
+                    });
+                }
+            };
+            window.addEventListener('pagehide', encerrarSessao, { once: true });
+            window.addEventListener('beforeunload', encerrarSessao, { once: true });
         }
         
             // ==================== FUNÇÕES PRINCIPAIS ====================
@@ -4952,7 +5030,8 @@ function verificarFimDoVideo() {
                 setInterval(atualizarHora, 1000);
             }
             
-            if (ENABLE_DEBUG && CHANNEL_ID) {
+            // Contagem de espectadores é funcionalidade principal, independente do modo DEBUG.
+            if (CHANNEL_ID) {
                 inicializarContagemEspectadores();
             }
                 if (PROGRAMMING_MODE === 'grade') {
