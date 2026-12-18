@@ -10,6 +10,7 @@
     *{box-sizing:border-box}
     html,body{width:100%;height:100%;margin:0;background:#000;color:#fff;font-family:Arial,Helvetica,sans-serif;overflow:hidden}
     #playerFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;display:block}
+    #channelLabel{position:fixed;z-index:2147483001;top:14px;left:50%;transform:translateX(-50%);color:#ddc976;font-size:18px;font-weight:800;letter-spacing:.7px;text-align:center;white-space:nowrap;text-shadow:0 2px 6px rgba(0,0,0,.9);pointer-events:none}
     #channelControls{position:fixed;z-index:2147483000;right:18px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px}
     #channelControls button{width:46px;height:46px;border:1px solid rgba(255,255,255,.48);border-radius:50%;background:rgba(12,12,18,.58);backdrop-filter:blur(5px);color:#fff;font-size:30px;font-weight:400;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.35);transition:background .18s,transform .18s,opacity .18s}
     #channelControls button:hover{background:rgba(244,199,94,.92);color:#171717;transform:scale(1.08)}
@@ -20,7 +21,7 @@
     .spinner{width:34px;height:34px;border:4px solid #ffffff2b;border-top-color:#f4c75e;border-radius:50%;animation:spin .8s linear infinite;margin:18px auto}
     @keyframes spin{to{transform:rotate(360deg)}}
     #retry{display:none;margin-top:15px;padding:10px 18px;border:0;border-radius:8px;background:#f4c75e;color:#171717;font-weight:700;cursor:pointer}
-    @media(max-width:560px){#channelControls{right:9px;gap:8px}#channelControls button{width:40px;height:40px;font-size:27px}}
+    @media(max-width:560px){#channelLabel{top:10px;font-size:15px}#channelControls{right:9px;gap:8px}#channelControls button{width:40px;height:40px;font-size:27px}}
   </style>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
@@ -28,6 +29,7 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 </head>
 <body>
+  <div id="channelLabel" aria-live="polite">CANAL: --</div>
   <iframe id="playerFrame" title="Player Playtronic TV" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>
   <nav id="channelControls" aria-label="Trocar de canal">
     <button id="nextChannel" type="button" title="Próximo canal" aria-label="Próximo canal">+</button>
@@ -89,6 +91,18 @@ function updateNavigation() {
   const index = currentIndex();
   $('previousChannel').disabled = channels.length < 2;
   $('nextChannel').disabled = channels.length < 2;
+  $('channelLabel').textContent = 'CANAL: ' + (index < 0 ? '--' : String(index).padStart(2, '0'));
+}
+function isManchetePlayTv(channel) {
+  return String(channel.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase() === 'manchete play tv';
+}
+function sortChannels(list) {
+  list.sort((a, b) => {
+    const aFirst = isManchetePlayTv(a), bFirst = isManchetePlayTv(b);
+    if (aFirst !== bFirst) return aFirst ? -1 : 1;
+    return String(a.name).localeCompare(String(b.name), 'pt-BR', {sensitivity:'base'});
+  });
+  return list;
 }
 
 function injectPlayerOnlyStyle() {
@@ -225,7 +239,7 @@ async function loadChannels() {
         isAdultContent: data.isAdultContent === true
       });
     });
-    found.sort((a,b) => String(a.name).localeCompare(String(b.name), 'pt-BR', {sensitivity:'base'}));
+    sortChannels(found);
     channels = found;
     renderChannelList();
     $('spinner').style.display = 'none';
@@ -248,34 +262,11 @@ async function loadChannels() {
         if (!id || data.suspended === true || data.accountSuspended === true) return;
         updated.push({channelId:id,name:data.name || 'Canal sem nome',logo:data.logo || '',url:data.url || '',isOffline:data.isOffline === true,isAdultContent:data.isAdultContent === true});
       });
-      updated.sort((a,b) => String(a.name).localeCompare(String(b.name), 'pt-BR', {sensitivity:'base'}));
+      sortChannels(updated);
       channels = updated;
       renderChannelList();
       if (currentChannelId && !channels.some(c => c.channelId === currentChannelId)) {
         if (channels.length) openChannel(channels[0].channelId);
       }
     }, error => console.warn('[PLAYER MULTICANAL] Listener de canais:', error));
-  } catch(error) {
-    console.error('[PLAYER MULTICANAL] Erro ao consultar canais:', error);
-    $('spinner').style.display = 'none';
-    setStatus('Falha ao consultar os canais no Firebase: ' + (error.message || error), true);
-    $('retry').style.display = 'inline-block';
-  }
-}
-
-$('previousChannel').addEventListener('click', () => {
-  if (channels.length < 2) return;
-  const index = currentIndex();
-  openChannel(channels[(index <= 0 ? channels.length : index) - 1].channelId);
-});
-$('nextChannel').addEventListener('click', () => {
-  if (channels.length < 2) return;
-  const index = currentIndex();
-  openChannel(channels[(index + 1) % channels.length].channelId);
-});
-$('retry').addEventListener('click', loadChannels);
-
-loadChannels();
-</script>
-</body>
-</html>
+  } catch(error)
