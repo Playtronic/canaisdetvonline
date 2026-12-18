@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sbt</title>
+    <title>SBT</title>
     <link rel="icon" href="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/favicon.png" type="image/png">
     <!-- SDKs Firebase -->
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -16,12 +16,12 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.0.4">
-    <meta name="channel-category" content="noticias">
-    <meta name="channel-id" content="qKC0ixOF7U4dIyX8Fotu">
-    <meta name="channel-name" content="Sbt">
-    <meta name="channel-slogan" content="SBT: A TV que bate no seu coração.">
-    <meta name="channel-logo" content="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRFy8EDjs_KA7hQ7EMJSAjRngq-3jrzbLC9iyBaxVGyCQ&s=10">
+    <meta name="version" content="1.0.3.3">
+    <meta name="channel-category" content="variedades">
+    <meta name="channel-id" content="kEoWiheYkXP0E8BhuS1t">
+    <meta name="channel-name" content="SBT">
+    <meta name="channel-slogan" content="SBT CENTRAL - AO VIVO - 24 HORAS">
+    <meta name="channel-logo" content="https://upload.wikimedia.org/wikipedia/pt/4/41/Logotipo_do_SBT.svg?utm_source=pt.wikipedia.org&utm_campaign=index&utm_content=original">
     <meta name="channel-adult" content="false">
     <meta name="generator" content="Gerador de TV Online">
     <meta name="adult-content" content="false">
@@ -1106,16 +1106,45 @@
 
       <!-- 🔥 LIGHTBOX DE SMARTLINK -->
     
+    <div id="smartlinkOverlay" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 9999; display: none; justify-content: center; align-items: center;">
+
+        <div style="background: rgba(30,30,30,0.95); padding: 35px 40px; border-radius: 15px; text-align: center; border: 3px solid #fdbb2d; max-width: 500px; width: 90%; box-shadow: 0 10px 30px rgba(0,0,0,0.5); backdrop-filter: blur(5px);">
+            <h2 style="color: #fdbb2d; margin-bottom: 20px; font-size: 2rem; text-shadow: 2px 2px 4px rgba(0,0,0,0.5);">🔓 Liberar Canal</h2>
+            <p style="color: white; margin-bottom: 25px; font-size: 1.1rem; line-height: 1.5;">
+                Libere este canal visualizando um único anúncio.<br>
+                <strong>O conteúdo será liberado imediatamente após o clique no botão abaixo.</strong>
+            </p>
+            
+                       <div style="background: rgba(253, 187, 45, 0.1); padding: 15px; border-radius: 8px; margin-bottom: 25px; border-left: 4px solid #fdbb2d; display: flex; align-items: center; gap: 15px;">                <img src="https://upload.wikimedia.org/wikipedia/pt/4/41/Logotipo_do_SBT.svg?utm_source=pt.wikipedia.org&utm_campaign=index&utm_content=original" style="width: 50px; height: 50px; border-radius: 8px; border: 2px solid #fdbb2d; object-fit: cover;">
+                <div>
+                    <p style="color: rgba(255,255,255,0.9); margin: 0; font-size: 0.95rem;">
+                        <strong>Você está acessando:</strong><br>
+                        <span style="color: #fdbb2d; font-size: 1.1rem; font-weight: bold;">SBT</span><br>
+                        <span style="font-size: 0.9rem; opacity: 0.8;">SBT CENTRAL - AO VIVO - 24 HORAS</span>
+                    </p>
+                </div>
+            </div>
+            
+            <button id="unlockChannelBtn" style="background: linear-gradient(135deg, #2ecc71, #27ae60); color: white; border: none; padding: 15px 40px; border-radius: 8px; font-size: 1.2rem; font-weight: bold; cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 10px rgba(46, 204, 113, 0.3); width: 100%;">
+                Liberar Agora
+            </button>
+            
+            <p style="color: rgba(255,255,255,0.6); margin-top: 15px; font-size: 0.85rem;">
+                Após clicar, uma nova aba será aberta com o anúncio
+            </p>
+        </div>
+    </div>
+    
 
         <div id="mainContent">
         <div class="container" style="position: relative; z-index: 1;">
 
 <div class="channel-header" style="display: flex; flex-direction: column; align-items: center; margin-bottom: 20px;">
-    <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRFy8EDjs_KA7hQ7EMJSAjRngq-3jrzbLC9iyBaxVGyCQ&s=10" class="channel-logo-main" style="cursor:pointer;" title="Clique para atualizar o canal" onclick="location.reload()" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/logotv.png';">
-    <h1 style="font-size: 2rem; text-align: center; margin: 0;">Sbt</h1>
+    <img src="https://upload.wikimedia.org/wikipedia/pt/4/41/Logotipo_do_SBT.svg?utm_source=pt.wikipedia.org&utm_campaign=index&utm_content=original" class="channel-logo-main" style="cursor:pointer;" title="Clique para atualizar o canal" onclick="location.reload()" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/logotv.png';">
+    
 </div>
 
-        <p class="subtitle">SBT: A TV que bate no seu coração.</p>
+        <p class="subtitle">SBT CENTRAL - AO VIVO - 24 HORAS</p>
         
         <div class="video-wrapper" oncontextmenu="return false;" style="position: relative;">
 
@@ -1147,7 +1176,7 @@
             <div class="custom-controls" id="custom-controls">
                 <div class="playback-controls" id="playbackControls">
                     <button class="control-btn" id="rewind10Btn" title="Retroceder 10 segundos">-10s</button>
-                    <button class="control-btn" id="restartBtn" title="Voltar ao início">⏮ Início</button>
+                    
                     <button class="control-btn" id="liveBtn" title="Ir para Ao Vivo"><span class="live-dot" id="liveDot"></span> AO VIVO</button>
                 </div>
                 <div class="volume-controls">
@@ -1161,9 +1190,23 @@
 
 <div class="action-buttons-wrapper" style="text-align: center; margin: 20px 0; padding: 10px;">
     
+    <button id="paidCommercialBtn" type="button" style="display: inline-block; background: linear-gradient(135deg, #9b59b6, #8e44ad); color: white; padding: 12px 24px; border-radius: 8px; font-weight: bold; font-size: 1.1rem; margin: 5px; border: 2px solid #8e44ad; min-height: 46px; line-height: 22px; vertical-align: middle; box-sizing: border-box; cursor: pointer; font-family: inherit;">
+        Inserir comercial
+    </button>
     
     
     
+    <button id="supportButton" 
+       style="display: inline-block; background: linear-gradient(135deg, #2ecc71, #27ae60); color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; font-size: 1.1rem; cursor: pointer; margin: 5px; border: 2px solid #27ae60; min-height: 46px; line-height: 22px; vertical-align: middle; box-sizing: border-box;">
+        ❤️ Apoiar
+    </button>
+    
+    
+    
+    <a href="https://www.playtronicgames.com.br/" target="_blank" 
+       style="display: inline-block; background: linear-gradient(135deg, #3498db, #2980b9); color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 1.1rem; margin: 5px; border: 2px solid #2980b9; min-height: 46px; line-height: 22px; vertical-align: middle; box-sizing: border-box;">
+        Nave-mãe
+    </a>
     
 </div>
         
@@ -1236,32 +1279,25 @@
         </div>
         
         
+        <div class="social-media-links" style="text-align: center; margin: 20px 0;">
+            <h3 style="margin-bottom: 15px; text-shadow: 1px 1px 2px rgba(0,0,0,0.5);">Siga-nos nas redes sociais</h3>
+            <div style="display: flex; justify-content: center; gap: 20px; flex-wrap: wrap;">
+                <a href="https://www.facebook.com/playtronicgames1" target="_blank" style="text-decoration: none;"><img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiLklXnMmWgvL5np0f-H1QFAuGbRu6nCqR1ieoPg5biBAHX9a_pNrzu-qlWCMm4M0GcnAtt-BUrqCTvr7_rWW6gRuAbOxcQlMFQNJ8sXNR0bdYlr2lETRgdm3323a27PmTScYjOxuga1lBwF59sLZ1gwe9FjqSlNMm5EIbq3KfRJEEp91iMXFMwtagI5g/w92-h92/off-v_9.png" style="width: 50px; height: 50px; border-radius: 8px;" alt="Facebook"></a>
+                <a href="https://www.instagram.com/playtronic/" target="_blank" style="text-decoration: none;"><img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEizqp69OCUzdNqzumt68hod8fsjWW6RG0g6fR9N5hd_yxFyS1E97M9IHOjXCf465ZC1RvSp_y0-Cc4maWY7Xg5cdUtTkaMObnQjyIEhpsOnPu7dXGzSDBDCP9Hc6iJ05oDWK8z2ZlfWDNCXiCjuqJf07HQHOYUEOLJxgpK28sUApdfyb6cFuuARA1434Q/w92-h92/Animation%201(1).png" style="width: 50px; height: 50px; border-radius: 8px;" alt="Instagram"></a>
+                <a href="https://bsky.app/profile/playtronicgames.com.br" target="_blank" style="text-decoration: none;"><img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEh1uwMM2dSDjU1uMpL2HxAmqq9fjlgRadIgcNfupSfHBmuibin5SC7LhTcbYJF0INS6VRh7DInSpxMs7QWp9ulVJBYGqRrqWOqEUqZOY-I7X15Bw49MA1vGjLbOX27wgWHvp4-Z3QkzZe0QC-SSWJwiE_RJGSfW78B7FCeLWdlZ2VlUVSyDt-zPaGdrRVcD/w200-h200/Screenshot%202024-09-15%20at%2014-33-49%20Novo%20projeto.png" style="width: 50px; height: 50px; border-radius: 8px;" alt="BlueSky"></a>
+                
+                
+            </div>
+        </div>
         
- <div class="contact-info">Contato: Sbt@gmail.com</div>
+ <div class="contact-info">Contato: playtronic@mail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.0.4
+            Versão 1.0.3.3
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
 
     
-    <script>
-        function checkCountry() {
-            const userLang = navigator.language || navigator.userLanguage;
-            const isPortuguese = userLang.startsWith('pt');
-            
-            if (!isPortuguese) {
-                document.querySelector('.video-wrapper').innerHTML = '<img src="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/TesteDeCores.png" class="offline-image" alt="Canal fora do ar"><div class="offline-message"><h3>Canal Temporariamente Fora do Ar</h3><p style="font-size: 0.9rem;">Este canal está passando por manutenção.</p><p style="font-size: 0.9rem;">Tente novamente mais tarde.</p></div>';
-                document.querySelector('.program-info').style.display = 'none';
-                return false;
-            }
-            return true;
-        }
-        
-        document.addEventListener('DOMContentLoaded', function() {
-            checkCountry();
-        });
-    </script>
     
     <!-- SISTEMA DE CURTIDAS/DESCURTIDAS -->
     
@@ -1277,7 +1313,7 @@
                 let userVotesRef = null;
                 
                 function initializeVoteSystem() {
-                    const channelId = "qKC0ixOF7U4dIyX8Fotu";
+                    const channelId = "kEoWiheYkXP0E8BhuS1t";
                     
                     if (!channelId) {
                         console.error("Channel ID não encontrado");
@@ -2422,9 +2458,9 @@ function calculateExpectedTime(duration) {
         // CONFIGURAÇÕES DO CANAL
 
         const TV_PROGRAMS = [];
-        const TV_PLAYLIST = [];
+        const TV_PLAYLIST = [{"id":0,"name":"SBT","url":"PTVX::FgxtwnN5Cxl+QcxojhtY54D2f6nj/TqFpZlLtcDwMhSz+XV8nvTUmsX+2m3DVhP1rkCbsmrSC6tn3176P4EZFRBUM+Rf3/4="}];
         const PROGRAMMING_MODE = "youtube_live";const TOTAL_PROGRAMS = 0;
-        const TOTAL_PLAYLIST_VIDEOS = 0;
+        const TOTAL_PLAYLIST_VIDEOS = 1;
         const PROGRAM_VIDEO_COUNTS = [];
         const TV_COMMERCIALS = [];
         const ENABLE_COMMERCIALS = false;
@@ -2442,19 +2478,19 @@ function calculateExpectedTime(duration) {
         
         const RELEASE_DATE = "2026-12-17";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.0.4";
-        const CHANNEL_ID = "qKC0ixOF7U4dIyX8Fotu";
+        const CHANNEL_VERSION = "1.0.3.3";
+        const CHANNEL_ID = "kEoWiheYkXP0E8BhuS1t";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
         try {
             console.log('[gerarHTML] SUBSCRIPTION_ENABLED =', SUBSCRIPTION_ENABLED,
                 '| dados.monetization =', JSON.stringify(dados.monetization || null));
         } catch(_e) {}
-        const SUBSCRIPTION_PRICE = 0;
+        const SUBSCRIPTION_PRICE = 3.99;
         const SUBSCRIPTION_TRIAL_DAYS = 0;
         const SUBSCRIPTION_PLAN_ID = "";
-        const CHANNEL_NAME_STR = "Sbt";
-        const OWNER_UID = "gS6pS9ZTxxah7HTSCLWwDNPPtG12";
+        const CHANNEL_NAME_STR = "SBT";
+        const OWNER_UID = "OdYeXmE29qPcW97MH5NzNGO6dut2";
         
         // ==================== CONFIGURAÇÃO DO FIREBASE ====================
         const firebaseConfig = {
@@ -2663,7 +2699,7 @@ function calculateExpectedTime(duration) {
             btn.addEventListener('click', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
-                var url = new URL('../comercial.html?channelId=qKC0ixOF7U4dIyX8Fotu', window.location.href).href;
+                var url = new URL('../comercial.html?channelId=kEoWiheYkXP0E8BhuS1t', window.location.href).href;
                 if (currentUserChannel && currentUserChannel.uid) {
                     window.open(url, '_blank');
                     return;
@@ -2795,86 +2831,164 @@ function calculateExpectedTime(duration) {
         // Inicializar Firebase para contagem de espectadores
         function inicializarContagemEspectadores() {
             if (!CHANNEL_ID) {
-                console.error('Channel ID não definido para contagem de espectadores');
+                console.error('[VIEWERS] Channel ID não definido.');
                 return;
             }
-            
-            viewerSessionId = 'viewer_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-            
-            onlineViewersRef = database.ref('onlineUsers/' + CHANNEL_ID);
-            viewerRef = database.ref('onlineUsers/' + CHANNEL_ID + '/' + viewerSessionId);
-            
-            // 🔥 SISTEMA CORRIGIDO DE HEARTBEAT
+            if (viewerSessionId) return;
+
+            // Usa explicitamente o Realtime Database do projeto do canal.
+            try {
+                const rtdbViewers = firebase.database();
+                onlineViewersRef = rtdbViewers.ref('onlineUsers/' + CHANNEL_ID);
+            } catch (error) {
+                console.error('[VIEWERS] Não foi possível inicializar o Realtime Database:', error);
+                if (onlineViewersElement) onlineViewersElement.textContent = '—';
+                return;
+            }
+
+            viewerSessionId = 'viewer_' + Date.now() + '_' + Math.random().toString(36).slice(2, 11);
+            viewerRef = onlineViewersRef.child(viewerSessionId);
+
+            const agora = Date.now();
             const viewerData = {
-                timestamp: Date.now(),
-                lastHeartbeat: Date.now(), // 🔥 NOVO CAMPO
-                userAgent: navigator.userAgent.substring(0, 100),
+                timestamp: agora,
+                lastHeartbeat: agora,
+                userAgent: (navigator.userAgent || '').substring(0, 100),
                 isActive: true,
-                sessionStart: Date.now()
+                sessionStart: agora
             };
-            
-            // Registra o espectador
-            viewerRef.set(viewerData)
-                .then(() => {
-                    console.log('Espectador registrado:', viewerSessionId);
-                    
-                    // 🔥 HEARTBEAT A CADA 10 SEGUNDOS (não 30)
-                    const heartbeatInterval = setInterval(() => {
-                        if (viewerRef) {
-                            viewerRef.update({
-                                lastHeartbeat: Date.now(),
-                                timestamp: Date.now()
-                            }).catch(err => {
-                                console.log('Heartbeat falhou, limpando...');
-                                clearInterval(heartbeatInterval);
+
+            let heartbeatInterval = null;
+            let registrationInProgress = false;
+            let registered = false;
+
+            const atualizarPresenca = () => {
+                if (!viewerRef || !registered) return;
+                const timestamp = Date.now();
+                viewerRef.update({
+                    lastHeartbeat: timestamp,
+                    timestamp: timestamp,
+                    isActive: true
+                }).catch(err => {
+                    console.error('[VIEWERS] Falha no heartbeat:', err.code || '', err.message || err);
+                });
+            };
+
+            const iniciarHeartbeat = () => {
+                if (heartbeatInterval) return;
+                heartbeatInterval = setInterval(atualizarPresenca, 10000);
+            };
+
+            const registrarSessao = async () => {
+                const usuarioAutenticado = firebase.auth().currentUser;
+                if (!usuarioAutenticado) {
+                    console.warn('[VIEWERS] Aguardando autenticação antes de registrar o espectador.');
+                    return;
+                }
+                if (registrationInProgress || registered) return;
+                registrationInProgress = true;
+                try {
+                    // Primeiro tenta configurar a limpeza automática. Se essa operação
+                    // falhar por regra/permissão, ainda tenta gravar a presença.
+                    try {
+                        // Agenda a limpeza em segundo plano. Não aguarda essa promessa:
+                        // uma negociação pendente de onDisconnect não pode impedir a presença.
+                        const disconnectPromise = viewerRef.onDisconnect().remove();
+                        if (disconnectPromise && typeof disconnectPromise.catch === 'function') {
+                            disconnectPromise.catch(disconnectError => {
+                                console.warn('[VIEWERS] onDisconnect falhou (não bloqueia o registro):',
+                                    disconnectError.code || '', disconnectError.message || disconnectError);
                             });
                         }
-                    }, 10000); // 🔥 10 SEGUNDOS
-                    
-                    // 🔥 REMOVE AO FECHAR A ABA
-                    window.addEventListener('beforeunload', function() {
-                        if (viewerRef) {
-                            viewerRef.remove().catch(() => {});
-                        }
-                        clearInterval(heartbeatInterval);
+                    } catch (disconnectError) {
+                        console.warn('[VIEWERS] onDisconnect indisponível (não bloqueia o registro):',
+                            disconnectError.code || '', disconnectError.message || disconnectError);
+                    }
+
+                    await viewerRef.set({
+                        uid: usuarioAutenticado.uid,
+                        timestamp: Date.now(),
+                        lastHeartbeat: Date.now(),
+                        userAgent: viewerData.userAgent,
+                        isActive: true,
+                        sessionStart: viewerData.sessionStart
                     });
-                    
-                    // Remove no disconnect
-                    viewerRef.onDisconnect().remove();
-                    
-                    // 🔥 MONITORA APENAS ESPECTADORES ATIVOS
-                    onlineViewersRef.on('value', (snapshot) => {
-                        if (!snapshot.exists()) {
-                            if (onlineViewersElement) {
-                                onlineViewersElement.textContent = '0';
-                            }
-                            return;
-                        }
-                        
-                        const viewers = snapshot.val();
-                        const now = Date.now();
-                        let activeCount = 0;
-                        
-                        // Conta apenas espectadores com heartbeat recente
-                        Object.keys(viewers).forEach(key => {
-                            const viewer = viewers[key];
-                            if (viewer && viewer.lastHeartbeat) {
-                                const timeDiff = now - viewer.lastHeartbeat;
-                                if (timeDiff < 45000) { // 🔥 45 segundos (com margem)
-                                    activeCount++;
-                                }
-                            }
-                        });
-                        
-                        if (onlineViewersElement) {
-                            onlineViewersElement.textContent = activeCount;
-                        }
+
+                    registered = true;
+                    iniciarHeartbeat();
+                    console.log('[VIEWERS] PRESENÇA REGISTRADA:', {
+                        channelId: CHANNEL_ID,
+                        firestoreDocumentId: CHANNEL_ID,
+                        path: 'onlineUsers/' + CHANNEL_ID + '/' + viewerSessionId
                     });
-                    
-                })
-                .catch(error => {
-                    console.error('Erro ao registrar espectador:', error);
+                } catch (error) {
+                    console.error('[VIEWERS] ERRO AO REGISTRAR PRESENÇA:', {
+                        channelId: CHANNEL_ID,
+                        path: 'onlineUsers/' + CHANNEL_ID + '/' + viewerSessionId,
+                        code: error.code || '',
+                        message: error.message || String(error)
+                    });
+                    if (onlineViewersElement) onlineViewersElement.textContent = '—';
+                } finally {
+                    registrationInProgress = false;
+                }
+            };
+
+            // Se a conexão RTDB chegar antes da autenticação, tenta registrar
+            // novamente assim que o Firebase Auth confirmar o usuário.
+            firebase.auth().onAuthStateChanged(user => {
+                if (user) registrarSessao();
+            });
+
+            // O listener é instalado antes do registro para refletir imediatamente
+            // qualquer sessão já existente no mesmo canal.
+            onlineViewersRef.on('value', snapshot => {
+                const viewers = snapshot.val() || {};
+                const now = Date.now();
+                let activeCount = 0;
+
+                Object.keys(viewers).forEach(key => {
+                    const viewer = viewers[key];
+                    if (!viewer || viewer.isActive === false) return;
+                    const lastSeen = Number(viewer.lastHeartbeat || viewer.timestamp || 0);
+                    if (lastSeen > 0 && now - lastSeen <= 60000) activeCount++;
                 });
+
+                if (onlineViewersElement) {
+                    onlineViewersElement.textContent = String(activeCount);
+                }
+                console.log('[VIEWERS] Contagem atualizada:', activeCount, 'canal:', CHANNEL_ID);
+            }, error => {
+                console.error('[VIEWERS] ERRO AO LER PRESENÇAS:', {
+                    channelId: CHANNEL_ID,
+                    path: 'onlineUsers/' + CHANNEL_ID,
+                    code: error.code || '',
+                    message: error.message || String(error)
+                });
+                if (onlineViewersElement) onlineViewersElement.textContent = '—';
+            });
+
+            // Re-registra a sessão quando o Firebase informar que reconectou.
+            const connectionRef = firebase.database().ref('.info/connected');
+            connectionRef.on('value', snapshot => {
+                if (snapshot.val() === true) {
+                    console.log('[VIEWERS] RTDB conectado; registrando/renovando sessão:', CHANNEL_ID);
+                    registrarSessao();
+                } else {
+                    console.warn('[VIEWERS] RTDB desconectado:', CHANNEL_ID);
+                }
+            });
+
+            const encerrarSessao = () => {
+                if (heartbeatInterval) clearInterval(heartbeatInterval);
+                if (viewerRef && registered) {
+                    viewerRef.remove().catch(err => {
+                        console.warn('[VIEWERS] Não foi possível remover a sessão ao sair:', err.code || '', err.message || err);
+                    });
+                }
+            };
+            window.addEventListener('pagehide', encerrarSessao, { once: true });
+            window.addEventListener('beforeunload', encerrarSessao, { once: true });
         }
         
             // ==================== FUNÇÕES PRINCIPAIS ====================
@@ -4931,7 +5045,8 @@ function verificarFimDoVideo() {
                 setInterval(atualizarHora, 1000);
             }
             
-            if (ENABLE_DEBUG && CHANNEL_ID) {
+            // Contagem de espectadores é funcionalidade principal, independente do modo DEBUG.
+            if (CHANNEL_ID) {
                 inicializarContagemEspectadores();
             }
                 if (PROGRAMMING_MODE === 'grade') {
@@ -6026,6 +6141,38 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
     
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const smartlinkOverlay = document.getElementById('smartlinkOverlay');
+            const unlockBtn = document.getElementById('unlockChannelBtn');
+            const mainContent = document.getElementById('mainContent');
+            
+            if (smartlinkOverlay && unlockBtn && mainContent) {
+                // 1. MOSTRA a lightbox ao carregar
+                smartlinkOverlay.style.display = 'flex';
+                
+                // 2. ESCONDE o conteúdo principal
+                mainContent.style.display = 'none';
+                
+                unlockBtn.addEventListener('click', function() {
+                    // Abre o smartlink em nova aba
+                    window.open('https://resentmentsadflew.com/g6bkm17ms8?key=3e9dbb1b94fede13a46521291a94b454', '_blank');
+                    
+                    // 3. ESCONDE a lightbox
+                    smartlinkOverlay.style.display = 'none';
+                    
+                    // 4. MOSTRA o conteúdo principal
+                    mainContent.style.display = 'block';
+                    
+                    // Inicia o player
+                    if (typeof iniciarPlayer === 'function') {
+                        setTimeout(() => iniciarPlayer(), 300);
+                    }
+                });
+            }
+        });
+    </script>
     
 
 
