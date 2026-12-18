@@ -51,7 +51,7 @@
       /* Reserva a faixa inferior para -10s, Início e Ao Vivo do player. */
       bottom:max(88px,calc(env(safe-area-inset-bottom) + 80px));
       display:flex;flex-direction:column;align-items:flex-start;gap:5px;
-      font-size:clamp(8px,1.35vw,26px);font-weight:800;line-height:1.12;
+      font-size:clamp(12px,2.025vw,39px);font-weight:800;line-height:1.12;
       opacity:0;pointer-events:none;transition:opacity .25s;text-align:left;
       text-shadow:0 1px 3px rgba(0,0,0,.72);
     }
@@ -76,18 +76,18 @@
     #broadcastNext{background:rgba(0,128,0,.65)}
     #broadcastAfter{background:rgba(0,65,190,.65);margin-bottom:0}
     @media(max-width:760px){
-      #broadcastInfo{left:3.5%;right:13%;bottom:max(82px,calc(env(safe-area-inset-bottom) + 74px));gap:4px;font-size:clamp(6.5px,1.625vw,12.5px)}
+      #broadcastInfo{left:3.5%;right:13%;bottom:max(82px,calc(env(safe-area-inset-bottom) + 74px));gap:4px;font-size:clamp(9.75px,2.4375vw,18.75px)}
       #broadcastSchedule{gap:3px}
       .broadcast-line{padding:.14em .2em;white-space:normal;overflow-wrap:anywhere}
       #broadcastChannelName{font-size:.9em}
     }
     @media(max-width:420px){
-      #broadcastInfo{left:2.5%;right:12%;font-size:clamp(5.5px,1.575vw,7.5px)}
+      #broadcastInfo{left:2.5%;right:12%;font-size:clamp(8.25px,2.3625vw,11.25px)}
       #broadcastOnline{font-size:.62em}
       #broadcastSchedule{gap:2px}
     }
     @media(max-height:420px) and (orientation:landscape){
-      #broadcastInfo{font-size:clamp(6px,1vw,12px);gap:3px;bottom:max(64px,calc(env(safe-area-inset-bottom) + 58px))}
+      #broadcastInfo{font-size:clamp(9px,1.5vw,18px);gap:3px;bottom:max(64px,calc(env(safe-area-inset-bottom) + 58px))}
       #broadcastSchedule{gap:2px}
     }
   </style>
@@ -160,6 +160,9 @@ let broadcastOnlineRef = null;
 let broadcastOnlineHandler = null;
 let broadcastAuthUnsubscribe = null;
 let broadcastOnlineChannelId = null;
+let broadcastAnonymousSignInAttempted = false;
+let broadcastAnonymousSignInFailed = false;
+let broadcastOnlineListenerChannelId = null;
 
 function setStatus(message, isError=false) {
   $('status').textContent = message;
@@ -280,33 +283,83 @@ function detachBroadcastOnlineListener() {
   }
   broadcastOnlineRef = null;
   broadcastOnlineHandler = null;
+  broadcastOnlineListenerChannelId = null;
 }
 
 function attachBroadcastOnlineListener(channelId) {
-  detachBroadcastOnlineListener();
   if (!channelId) return;
+  if (broadcastOnlineRef && broadcastOnlineHandler && broadcastOnlineListenerChannelId === channelId) return;
+  detachBroadcastOnlineListener();
+
   try {
-    broadcastOnlineRef = firebase.database().ref('onlineUsers/' + channelId);
+    // O Gerador grava as sessões exatamente em onlineUsers/{CHANNEL_ID}.
+    const database = firebase.database();
+    broadcastOnlineRef = database.ref('onlineUsers/' + channelId);
+    broadcastOnlineListenerChannelId = channelId;
     broadcastOnlineHandler = snapshot => {
       const viewers = snapshot.val() || {};
       const now = Date.now();
       let activeCount = 0;
+
       Object.keys(viewers).forEach(key => {
         const viewer = viewers[key];
         if (!viewer || viewer.isActive === false) return;
         const lastSeen = Number(viewer.lastHeartbeat || viewer.timestamp || 0);
-        // Mesmo critério de presença usado pelo Gerador: heartbeat recente.
-        if (lastSeen > 0 && now - lastSeen <= 60000) activeCount++;
+        // Mesmo limite de 45 segundos usado pelo painel do Gerador.
+        if (lastSeen > 0 && now - lastSeen <= 45000) activeCount++;
       });
+
       $('broadcastOnlineCount').textContent = String(activeCount);
     };
+
     broadcastOnlineRef.on('value', broadcastOnlineHandler, error => {
-      console.warn('[PLAYER MULTICANAL] Não foi possível ler onlineUsers/' + channelId + ':', error);
+      console.error('[PLAYER MULTICANAL] Falha ao ler onlineUsers/' + channelId + ':', error);
       $('broadcastOnlineCount').textContent = '—';
     });
   } catch (error) {
-    console.warn('[PLAYER MULTICANAL] Realtime Database indisponível para onlineUsers/' + channelId + ':', error);
+    console.error('[PLAYER MULTICANAL] Realtime Database indisponível para onlineUsers/' + channelId + ':', error);
     $('broadcastOnlineCount').textContent = '—';
+  }
+}
+
+function initializeBroadcastAuthentication() {
+  if (broadcastAuthUnsubscribe) return;
+
+  try {
+    const auth = firebase.auth();
+    broadcastAuthUnsubscribe = auth.onAuthStateChanged(user => {
+      if (user) {
+        // Se já existe uma conta Google/sessão salva, ela é preservada.
+        if (broadcastOnlineChannelId) attachBroadcastOnlineListener(broadcastOnlineChannelId);
+        return;
+      }
+
+      // O canal do Gerador só registra espectadores autenticados. Para visitantes
+      // sem conta, usa sessão anônima persistente, sem substituir contas existentes.
+      if (!broadcastAnonymousSignInAttempted) {
+        broadcastAnonymousSignInAttempted = true;
+        auth.signInAnonymously().then(credential => {
+          console.info('[PLAYER MULTICANAL] Sessão anônima Firebase inicializada para presença online.');
+          if (broadcastOnlineChannelId) attachBroadcastOnlineListener(broadcastOnlineChannelId);
+        }).catch(error => {
+          broadcastAnonymousSignInFailed = true;
+          console.error('[PLAYER MULTICANAL] Não foi possível iniciar sessão anônima. Verifique se o provedor Anônimo está habilitado no Firebase Authentication:', error);
+          // Ainda tenta leitura pública, caso as regras do RTDB permitam.
+          if (broadcastOnlineChannelId) attachBroadcastOnlineListener(broadcastOnlineChannelId);
+        });
+      } else if (broadcastAnonymousSignInFailed && broadcastOnlineChannelId) {
+        // Fallback para instalações que permitem leitura pública do RTDB.
+        attachBroadcastOnlineListener(broadcastOnlineChannelId);
+      }
+    }, error => {
+      console.error('[PLAYER MULTICANAL] Erro ao observar autenticação Firebase:', error);
+      broadcastAnonymousSignInFailed = true;
+      if (broadcastOnlineChannelId) attachBroadcastOnlineListener(broadcastOnlineChannelId);
+    });
+  } catch (error) {
+    console.error('[PLAYER MULTICANAL] Não foi possível inicializar Firebase Auth:', error);
+    broadcastAnonymousSignInFailed = true;
+    if (broadcastOnlineChannelId) attachBroadcastOnlineListener(broadcastOnlineChannelId);
   }
 }
 
@@ -317,24 +370,15 @@ function setupBroadcastInfo(channel) {
   $('broadcastNext').textContent = 'Em seguida: —';
   $('broadcastAfter').textContent = 'Depois: —';
 
-  // A presença é indexada pelo ID do documento raiz channels/{id},
-  // o mesmo ID usado pelo Gerador ao gravar onlineUsers/{channelId}.
+  // Prioriza o ID do documento raiz channels/{id}, usado pelo Gerador
+  // para gravar onlineUsers/{id}; o channelId é mantido como fallback.
   broadcastOnlineChannelId = channel && (channel.firestoreId || channel.channelId) || null;
   detachBroadcastOnlineListener();
+  initializeBroadcastAuthentication();
 
-  if (broadcastAuthUnsubscribe) broadcastAuthUnsubscribe();
-  try {
-    // Aguarda a restauração do estado de autenticação antes de abrir o listener
-    // para não disparar a leitura RTDB prematuramente durante a inicialização.
-    broadcastAuthUnsubscribe = firebase.auth().onAuthStateChanged(() => {
-      if (broadcastOnlineChannelId) attachBroadcastOnlineListener(broadcastOnlineChannelId);
-    }, error => {
-      console.warn('[PLAYER MULTICANAL] Estado de autenticação Firebase indisponível:', error);
-      if (broadcastOnlineChannelId) attachBroadcastOnlineListener(broadcastOnlineChannelId);
-    });
-  } catch (error) {
-    console.warn('[PLAYER MULTICANAL] Não foi possível aguardar a autenticação:', error);
-    if (broadcastOnlineChannelId) attachBroadcastOnlineListener(broadcastOnlineChannelId);
+  // A autenticação pode já estar restaurada quando outro canal é sintonizado.
+  if (firebase.auth().currentUser || broadcastAnonymousSignInFailed) {
+    attachBroadcastOnlineListener(broadcastOnlineChannelId);
   }
 }
 
