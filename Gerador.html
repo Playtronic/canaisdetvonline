@@ -5992,144 +5992,43 @@ if (slotIndex === currentPlayingSlot) {
         
         // Inicializar Firebase para contagem de espectadores
         function inicializarContagemEspectadores() {
-            if (!CHANNEL_ID) {
-                console.error('[VIEWERS] Channel ID não definido.');
-                return;
-            }
-            if (viewerSessionId) return;
-
-            // Usa explicitamente o Realtime Database do projeto do canal.
+            if (!CHANNEL_ID) { console.error('[VIEWERS] CHANNEL_ID vazio.'); return; }
+            if (window.__viewerPresenceStarted) return;
+            window.__viewerPresenceStarted = true;
+            const dbViewers = firebase.database();
+            const channelPresenceRef = dbViewers.ref('onlineUsers/' + CHANNEL_ID);
+            const sessionId = 'viewer_' + Date.now() + '_' + Math.random().toString(36).slice(2, 12);
+            const presenceRef = channelPresenceRef.child(sessionId);
+            let heartbeatTimer = null, writing = false, ended = false;
+            const started = Date.now();
+            const payload = () => ({timestamp:Date.now(),lastHeartbeat:Date.now(),isActive:true,sessionStart:started,userAgent:(navigator.userAgent||'').slice(0,100)});
+            // Não aguarda onDisconnect: a gravação da presença não pode depender desse ACK.
             try {
-                const rtdbViewers = firebase.database();
-                onlineViewersRef = rtdbViewers.ref('onlineUsers/' + CHANNEL_ID);
-            } catch (error) {
-                console.error('[VIEWERS] Não foi possível inicializar o Realtime Database:', error);
-                if (onlineViewersElement) onlineViewersElement.textContent = '—';
-                return;
-            }
-
-            viewerSessionId = 'viewer_' + Date.now() + '_' + Math.random().toString(36).slice(2, 11);
-            viewerRef = onlineViewersRef.child(viewerSessionId);
-
-            const agora = Date.now();
-            const viewerData = {
-                timestamp: agora,
-                lastHeartbeat: agora,
-                userAgent: (navigator.userAgent || '').substring(0, 100),
-                isActive: true,
-                sessionStart: agora
-            };
-
-            let heartbeatInterval = null;
-            let registrationInProgress = false;
-            let registered = false;
-
-            const atualizarPresenca = () => {
-                if (!viewerRef || !registered) return;
-                const timestamp = Date.now();
-                viewerRef.update({
-                    lastHeartbeat: timestamp,
-                    timestamp: timestamp,
-                    isActive: true
-                }).catch(err => {
-                    console.error('[VIEWERS] Falha no heartbeat:', err.code || '', err.message || err);
-                });
-            };
-
-            const iniciarHeartbeat = () => {
-                if (heartbeatInterval) return;
-                heartbeatInterval = setInterval(atualizarPresenca, 10000);
-            };
-
-            const registrarSessao = async () => {
-                if (registrationInProgress || registered) return;
-                registrationInProgress = true;
+                presenceRef.onDisconnect().remove().then(
+                    () => console.log('[VIEWERS] onDisconnect configurado:', CHANNEL_ID),
+                    err => console.warn('[VIEWERS] onDisconnect indisponível:', err.code||'',err.message||err)
+                );
+            } catch(err) { console.warn('[VIEWERS] onDisconnect falhou:',err); }
+            async function gravarPresenca(motivo) {
+                if(writing||ended)return; writing=true;
                 try {
-                    // Primeiro tenta configurar a limpeza automática. Se essa operação
-                    // falhar por regra/permissão, ainda tenta gravar a presença.
-                    try {
-                        await viewerRef.onDisconnect().remove();
-                    } catch (disconnectError) {
-                        console.warn('[VIEWERS] onDisconnect não autorizado; tentando registrar presença mesmo assim:',
-                            disconnectError.code || '', disconnectError.message || disconnectError);
-                    }
-
-                    await viewerRef.set({
-                        timestamp: Date.now(),
-                        lastHeartbeat: Date.now(),
-                        userAgent: viewerData.userAgent,
-                        isActive: true,
-                        sessionStart: viewerData.sessionStart
-                    });
-
-                    registered = true;
-                    iniciarHeartbeat();
-                    console.log('[VIEWERS] PRESENÇA REGISTRADA:', {
-                        channelId: CHANNEL_ID,
-                        path: 'onlineUsers/' + CHANNEL_ID + '/' + viewerSessionId
-                    });
-                } catch (error) {
-                    console.error('[VIEWERS] ERRO AO REGISTRAR PRESENÇA:', {
-                        channelId: CHANNEL_ID,
-                        path: 'onlineUsers/' + CHANNEL_ID + '/' + viewerSessionId,
-                        code: error.code || '',
-                        message: error.message || String(error)
-                    });
-                    if (onlineViewersElement) onlineViewersElement.textContent = '—';
-                } finally {
-                    registrationInProgress = false;
-                }
-            };
-
-            // O listener é instalado antes do registro para refletir imediatamente
-            // qualquer sessão já existente no mesmo canal.
-            onlineViewersRef.on('value', snapshot => {
-                const viewers = snapshot.val() || {};
-                const now = Date.now();
-                let activeCount = 0;
-
-                Object.keys(viewers).forEach(key => {
-                    const viewer = viewers[key];
-                    if (!viewer || viewer.isActive === false) return;
-                    const lastSeen = Number(viewer.lastHeartbeat || viewer.timestamp || 0);
-                    if (lastSeen > 0 && now - lastSeen <= 60000) activeCount++;
-                });
-
-                if (onlineViewersElement) {
-                    onlineViewersElement.textContent = String(activeCount);
-                }
-                console.log('[VIEWERS] Contagem atualizada:', activeCount, 'canal:', CHANNEL_ID);
-            }, error => {
-                console.error('[VIEWERS] ERRO AO LER PRESENÇAS:', {
-                    channelId: CHANNEL_ID,
-                    path: 'onlineUsers/' + CHANNEL_ID,
-                    code: error.code || '',
-                    message: error.message || String(error)
-                });
-                if (onlineViewersElement) onlineViewersElement.textContent = '—';
-            });
-
-            // Re-registra a sessão quando o Firebase informar que reconectou.
-            const connectionRef = firebase.database().ref('.info/connected');
-            connectionRef.on('value', snapshot => {
-                if (snapshot.val() === true) {
-                    console.log('[VIEWERS] RTDB conectado; registrando/renovando sessão:', CHANNEL_ID);
-                    registrarSessao();
-                } else {
-                    console.warn('[VIEWERS] RTDB desconectado:', CHANNEL_ID);
-                }
-            });
-
-            const encerrarSessao = () => {
-                if (heartbeatInterval) clearInterval(heartbeatInterval);
-                if (viewerRef && registered) {
-                    viewerRef.remove().catch(err => {
-                        console.warn('[VIEWERS] Não foi possível remover a sessão ao sair:', err.code || '', err.message || err);
-                    });
-                }
-            };
-            window.addEventListener('pagehide', encerrarSessao, { once: true });
-            window.addEventListener('beforeunload', encerrarSessao, { once: true });
+                    await presenceRef.set(payload());
+                    console.log('[VIEWERS] PRESENÇA GRAVADA ('+motivo+'):',CHANNEL_ID,sessionId);
+                    if(!heartbeatTimer) heartbeatTimer=setInterval(()=>presenceRef.update({timestamp:Date.now(),lastHeartbeat:Date.now(),isActive:true}).catch(err=>console.error('[VIEWERS] HEARTBEAT FALHOU:',err.code||'',err.message||err)),10000);
+                } catch(err) {
+                    console.error('[VIEWERS] ERRO AO GRAVAR PRESENÇA:',{channelId:CHANNEL_ID,path:'onlineUsers/'+CHANNEL_ID+'/'+sessionId,code:err.code||'',message:err.message||String(err)});
+                } finally { writing=false; }
+            }
+            dbViewers.ref('.info/connected').on('value',snap=>{if(snap.val()===true)gravarPresenca('conectado');else console.warn('[VIEWERS] RTDB desconectado:',CHANNEL_ID);});
+            gravarPresenca('inicial');
+            channelPresenceRef.on('value',snapshot=>{
+                const entries=snapshot.val()||{},now=Date.now();let count=0;
+                Object.keys(entries).forEach(key=>{const item=entries[key];if(!item||item.isActive===false)return;const last=Number(item.lastHeartbeat||item.timestamp||0);if(last>0&&now-last<=90000)count++;});
+                if(onlineViewersElement)onlineViewersElement.textContent=String(count);
+                console.log('[VIEWERS] Total ativo:',count,'canal:',CHANNEL_ID);
+            },err=>{console.error('[VIEWERS] ERRO AO LER PRESENÇAS:',{channelId:CHANNEL_ID,code:err.code||'',message:err.message||String(err)});if(onlineViewersElement)onlineViewersElement.textContent='—';});
+            function encerrar(){if(ended)return;ended=true;if(heartbeatTimer)clearInterval(heartbeatTimer);presenceRef.remove().catch(err=>console.warn('[VIEWERS] Remoção ao sair falhou; limpeza automática/expiração:',err.code||'',err.message||err));}
+            window.addEventListener('pagehide',encerrar,{once:true});window.addEventListener('beforeunload',encerrar,{once:true});
         }
         
             // ==================== FUNÇÕES PRINCIPAIS ====================
