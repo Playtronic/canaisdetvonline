@@ -16,7 +16,7 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.2.8">
+    <meta name="version" content="1.0.2.9">
     <meta name="channel-category" content="variedades">
     <meta name="channel-id" content="kEoWiheYkXP0E8BhuS1t">
     <meta name="channel-name" content="SBT">
@@ -1292,7 +1292,7 @@
         
  <div class="contact-info">Contato: playtronic@mail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.2.8
+            Versão 1.0.2.9
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -2458,7 +2458,7 @@ function calculateExpectedTime(duration) {
         // CONFIGURAÇÕES DO CANAL
 
         const TV_PROGRAMS = [];
-        const TV_PLAYLIST = [{"id":0,"name":"SBT","url":"PTVX::Z2+4DiS5tP+DKPfeaQieuN+x/lqb7ETPSlC0mDmZy+SlaMItAloMIiMTtBr+k6MosEOlJZD3m/ZGRnLlrkAsUTR+sUvQFvo="}];
+        const TV_PLAYLIST = [{"id":0,"name":"SBT","url":"PTVX::Xh94H1ZDUUYvi0sXB8/PuPozbXWLXpEx41S/9G4jFIqVkBseImdw7V0FsEt/UB5ni0/ee8vOpxyFfwj5iiR0EdWMjp6EHRA="}];
         const PROGRAMMING_MODE = "youtube_live";const TOTAL_PROGRAMS = 0;
         const TOTAL_PLAYLIST_VIDEOS = 1;
         const PROGRAM_VIDEO_COUNTS = [];
@@ -2478,7 +2478,7 @@ function calculateExpectedTime(duration) {
         
         const RELEASE_DATE = "2026-12-17";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.2.8";
+        const CHANNEL_VERSION = "1.0.2.9";
         const CHANNEL_ID = "kEoWiheYkXP0E8BhuS1t";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
@@ -6865,24 +6865,46 @@ init();
   }
   function setText(id, t){ var el = document.getElementById(id); if (el) el.textContent = (t == null ? "-" : t); }
   function atualizarIndicadorReprise(){
+    var wrapper = document.querySelector(".video-wrapper");
+    if (!wrapper) return;
+
     var clock = document.getElementById("timeDisplay");
-    if (!clock) return;
     var badge = document.getElementById("repriseIndicator");
+
     if (!badge){
       badge = document.createElement("div");
       badge.id = "repriseIndicator";
       badge.textContent = "REPRISE";
-      badge.style.cssText = "display:none;margin-top:3px;text-align:center;font-family:Arial,sans-serif;font-size:12px;font-weight:800;letter-spacing:2px;color:#ffd54a;text-shadow:0 1px 3px #000;line-height:1.2;pointer-events:none;";
-      clock.insertAdjacentElement("afterend", badge);
+      wrapper.appendChild(badge);
+    } else if (badge.parentElement !== wrapper) {
+      wrapper.appendChild(badge);
     }
-    badge.style.display = (!isLive && videos.length > 0) ? "block" : "none";
+
+    badge.style.cssText = "position:absolute;display:none;z-index:2147483001;text-align:center;font-family:Arial,sans-serif;font-size:12px;font-weight:800;letter-spacing:2px;color:#ffd54a;text-shadow:0 1px 3px #000;line-height:1.2;pointer-events:none;white-space:nowrap;padding:2px 5px;background:rgba(0,0,0,.45);border-radius:3px;";
+
+    var top = 10;
+    var left = 10;
+    if (clock && clock.offsetHeight > 0 && clock.closest(".video-wrapper") === wrapper){
+      var wr = wrapper.getBoundingClientRect();
+      var cr = clock.getBoundingClientRect();
+      top = Math.max(0, cr.bottom - wr.top + 3);
+      left = Math.max(0, cr.left - wr.left);
+    }
+
+    badge.style.top = top + "px";
+    badge.style.left = left + "px";
+
+    // O vídeo carregado é a referência: não depende do array videos estar preenchido.
+    var idAtual = (typeof loadedVideoId !== "undefined" && loadedVideoId) ? String(loadedVideoId) : "";
+    var ehVideoGravado = !isLive && !!idAtual && idAtual.indexOf("live_stream?channel=") !== 0;
+    badge.style.setProperty("display", ehVideoGravado ? "block" : "none", "important");
   }
   function setLiveBadge(on){
     var d = document.getElementById("liveDot");
     if (d) { if (on) d.classList.add("active"); else d.classList.remove("active"); }
     atualizarIndicadorReprise();
   }
-  function fixModePanel(){ var m = document.getElementById("programmingModeDisplay"); if (m && m.textContent !== "Live do YouTube") m.textContent = "Live do YouTube"; }
+  var _repriseIndicatorTimer = setInterval(atualizarIndicadorReprise, 1000);\n\n  function fixModePanel(){ var m = document.getElementById("programmingModeDisplay"); if (m && m.textContent !== "Live do YouTube") m.textContent = "Live do YouTube"; }
   function ensureVisible(){ var pi = document.querySelector(".program-info"); if (pi) pi.style.display = ""; var di = document.querySelector(".debug-info"); if (di) di.style.display = ""; }
   function computeCurrentSlot(){   /* [v65-patcher:p2] */
     var agora = new Date();
