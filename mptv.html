@@ -602,8 +602,22 @@ function injectPlayerOnlyStyle() {
       });
     }
 
-    // Os canais antigos aguardam um clique em "Ligar TV". O player multicanal
-    // aciona esse início automaticamente uma vez por canal.
+    // O botão "Ligar TV" é uma autorização única por sessão da aplicação.
+    // Na primeira abertura ele permanece visível e aguarda um clique REAL.
+    // Depois desse clique, as próximas trocas de canal iniciam o conteúdo sem
+    // reapresentar o botão e sem forçar o player para o mudo.
+    const tvStartedKey = 'playtronic_tv_started_v1';
+    if (!doc.documentElement.dataset.playtronicTvGesture) {
+      doc.documentElement.dataset.playtronicTvGesture = '1';
+      doc.addEventListener('click', (event) => {
+        const target = event.target && event.target.closest
+          ? event.target.closest('#autoplayButton') : null;
+        if (target && event.isTrusted) {
+          try { sessionStorage.setItem(tvStartedKey, '1'); } catch (_) {}
+        }
+      }, true);
+    }
+
     if (!frame.dataset.autoStartPending) {
       frame.dataset.autoStartPending = '1';
       let attempts = 0;
@@ -615,30 +629,19 @@ function injectPlayerOnlyStyle() {
           const content = d && d.getElementById('mainContent');
           if (gate) gate.style.setProperty('display', 'none', 'important');
           if (content) content.style.setProperty('display', 'block', 'important');
+
           const button = d && d.getElementById('autoplayButton');
-          if (button && !button.dataset.multichannelStarted) {
+          let tvAlreadyStarted = false;
+          try { tvAlreadyStarted = sessionStorage.getItem(tvStartedKey) === '1'; } catch (_) {}
+
+          if (button && tvAlreadyStarted && !button.dataset.multichannelStarted) {
             button.dataset.multichannelStarted = '1';
-            // Se o navegador bloquear áudio automático, o fallback inicia mudo.
-            const video = d.getElementById('myVideo');
-            if (video) video.muted = true;
-            try {
-              const yt = d.defaultView.youtubePlayer;
-              if (yt && typeof yt.mute === 'function') yt.mute();
-            } catch (_) {}
+            // Não mutar: o próprio handler do botão inicia o player com áudio.
             button.click();
-            setTimeout(() => {
-              try {
-                const v = d.getElementById('myVideo');
-                if (v && v.paused && v.src) {
-                  v.muted = true;
-                  const play = v.play();
-                  if (play && play.catch) play.catch(() => {});
-                }
-                const yt = d.defaultView.youtubePlayer;
-                if (yt && typeof yt.mute === 'function') yt.mute();
-                if (yt && typeof yt.playVideo === 'function') yt.playVideo();
-              } catch (_) {}
-            }, 700);
+            clearInterval(startTimer);
+            frame.dataset.autoStartPending = '';
+          } else if (button && !tvAlreadyStarted) {
+            // Primeira entrada: não clicar programaticamente nem esconder o overlay.
             clearInterval(startTimer);
             frame.dataset.autoStartPending = '';
           } else if (attempts >= 40) {
