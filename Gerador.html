@@ -6144,6 +6144,11 @@ function onYouTubeIframeAPIReady() {
 
 // Função para criar player do YouTube
 function criarPlayerYouTube(videoId, startSeconds = 0, autoplay = true) {
+    // Barreira final: não criar o player (nem permitir pre-roll) sem clique explícito.
+    if (typeof userStartedPlayback === 'undefined' || userStartedPlayback !== true) {
+        console.warn('[PLAYLIST-GUARD] criação do player bloqueada antes de Ligar TV.');
+        return;
+    }
     // Destruir player anterior se existir
     if (youtubePlayer) {
         youtubePlayer.destroy();
@@ -7046,6 +7051,11 @@ videoElement.setAttribute('playsinline', '');
 }
 
 function _carregarVideoYouTube_raw(url, iniciarNoPercentual = 0, autoplay = true) {
+    // Bloqueio absoluto: nenhum iframe/preroll do YouTube antes do clique em Ligar TV.
+    if (typeof userStartedPlayback === 'undefined' || userStartedPlayback !== true) {
+        console.warn('[PLAYLIST-GUARD] YouTube bloqueado antes do clique em Ligar TV.');
+        return;
+    }
     // Evitar múltiplos carregamentos
     if (isLoadingVideo) {
         console.log('Já está carregando vídeo (YouTube), ignorando chamada duplicada');
@@ -14917,20 +14927,4 @@ window.fetch = function(input, init){
       var ids = ["custom-controls","likeDislikeContainer","commercialIndicator"]; // [PATCH-REPRISE] mantém relógio visível
       for (var i = 0; i < ids.length; i++){
         var el = document.getElementById(ids[i]);
-        if (el) el.style.setProperty("display","none","important");
-      }
-      var ov = document.getElementById("autoplayOverlay");
-      if (ov) ov.style.setProperty("z-index","2147483600","important");
-      var yt = document.getElementById("youtubeContainer");
-      if (yt) yt.style.setProperty("z-index","4","important");
-      var ifr = document.getElementById("__liveStreamIframe");
-      if (ifr) ifr.style.setProperty("z-index","6","important");
-    }
-    hide();
-    setTimeout(hide, 500);
-    setTimeout(hide, 1500);
-    setTimeout(hide, 3000);
-    setInterval(hide, 2000);
-  } catch(e){}
-})();
-    
+        if (el) el.style.setProperty("displa
