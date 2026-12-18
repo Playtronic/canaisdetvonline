@@ -16,7 +16,7 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.1.2">
+    <meta name="version" content="1.0.1.3">
     <meta name="channel-category" content="esportes">
     <meta name="channel-id" content="0f4Kvcg8B9iI4oLtbyHs">
     <meta name="channel-name" content="UOL Esportes">
@@ -1277,7 +1277,7 @@
         
  <div class="contact-info">Contato: acmebrasil@mail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.1.2
+            Versão 1.0.1.3
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -2463,7 +2463,7 @@ function calculateExpectedTime(duration) {
         
         const RELEASE_DATE = "2026-12-17";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.1.2";
+        const CHANNEL_VERSION = "1.0.1.3";
         const CHANNEL_ID = "0f4Kvcg8B9iI4oLtbyHs";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
@@ -4878,20 +4878,17 @@ function verificarFimDoVideo() {
                 
                 const videoUrl = videoInfo.videoUrl || (videoInfo.programa ? videoInfo.programa.videos[currentVideoIndex] : '');
                 
+                // Prepara o primeiro conteúdo sem iniciar a reprodução.
                 if (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) {
-                    carregarVideoYouTube(videoUrl, 0);
+                    carregarVideoYouTube(videoUrl, 0, false);
                 } else {
-                    carregarVideoHTML5(videoUrl, 0);
-                }
-                
-                if (videoElement) {
-                    videoElement.pause();
+                    carregarVideoHTML5(videoUrl, 0, false);
                 }
             }
             
             const aoVivoRecarregado = sessionStorage.getItem('aoVivoRecarregado');
             
-            if (aoVivoRecarregado === 'true') {
+            if (false && aoVivoRecarregado === 'true') { // [PATCH-LIGAR-TV] exige clique explícito em Ligar TV
                 // Caso de recarregamento pelo botão "AO VIVO"
                 userStartedPlayback = true;
                 if (autoplayOverlay) {
@@ -6852,7 +6849,48 @@ init();
     lvc.onclick = function(e){ if(e){e.preventDefault();e.stopPropagation();} goToLiveEdge(); return false; };
   }
   function setText(id, t){ var el = document.getElementById(id); if (el) el.textContent = (t == null ? "-" : t); }
-  function setLiveBadge(on){ var d = document.getElementById("liveDot"); if (d) { if (on) d.classList.add("active"); else d.classList.remove("active"); } }
+  function atualizarIndicadorReprise(){
+    var wrapper = document.querySelector(".video-wrapper");
+    if (!wrapper) return;
+
+    var clock = document.getElementById("timeDisplay");
+    var badge = document.getElementById("repriseIndicator");
+
+    if (!badge){
+      badge = document.createElement("div");
+      badge.id = "repriseIndicator";
+      badge.textContent = "REPRISE";
+      wrapper.appendChild(badge);
+    } else if (badge.parentElement !== wrapper) {
+      wrapper.appendChild(badge);
+    }
+
+    badge.style.cssText = "position:absolute;display:none;z-index:2147483001;text-align:center;font-family:Arial,sans-serif;font-size:12px;font-weight:800;letter-spacing:2px;color:#ffd54a;text-shadow:0 1px 3px #000;line-height:1.2;pointer-events:none;white-space:nowrap;padding:2px 5px;background:rgba(0,0,0,.45);border-radius:3px;";
+
+    var top = 10;
+    var left = 10;
+    if (clock && clock.offsetHeight > 0 && clock.closest(".video-wrapper") === wrapper){
+      var wr = wrapper.getBoundingClientRect();
+      var cr = clock.getBoundingClientRect();
+      top = Math.max(0, cr.bottom - wr.top + 3);
+      left = Math.max(0, cr.left - wr.left);
+    }
+
+    badge.style.top = top + "px";
+    badge.style.left = left + "px";
+
+    // O vídeo carregado é a referência: não depende do array videos estar preenchido.
+    var idAtual = (typeof loadedVideoId !== "undefined" && loadedVideoId) ? String(loadedVideoId) : "";
+    var ehVideoGravado = !isLive && !!idAtual && idAtual.indexOf("live_stream?channel=") !== 0;
+    badge.style.setProperty("display", ehVideoGravado ? "block" : "none", "important");
+  }
+  function setLiveBadge(on){
+    var d = document.getElementById("liveDot");
+    if (d) { if (on) d.classList.add("active"); else d.classList.remove("active"); }
+    atualizarIndicadorReprise();
+  }
+  var _repriseIndicatorTimer = setInterval(atualizarIndicadorReprise, 1000);
+
   function fixModePanel(){ var m = document.getElementById("programmingModeDisplay"); if (m && m.textContent !== "Live do YouTube") m.textContent = "Live do YouTube"; }
   function ensureVisible(){ var pi = document.querySelector(".program-info"); if (pi) pi.style.display = ""; var di = document.querySelector(".debug-info"); if (di) di.style.display = ""; }
   function computeCurrentSlot(){   /* [v65-patcher:p2] */
@@ -7036,6 +7074,8 @@ init();
       isLive = novoIsLive;
       isUpcoming = novoIsUpcoming;
       if (s.videos && s.videos.length && (!videos.length || novoIsLive)) videos = _sortVideosDeterministic(s.videos);
+      setLiveBadge(novoIsLive);
+      atualizarIndicadorReprise();
       return;
     }
     // Live ativa — servidor já decide qual é a correta (a mais antiga).
