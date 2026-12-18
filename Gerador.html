@@ -2099,6 +2099,14 @@ async function bulkRepublishAllChannels() {
 
         const auth = firebase.auth();
         const db = firebase.firestore();
+        // Compatibilidade: evita o transporte WebChannel que está retornando 404
+        // neste ambiente. Deve ser configurado antes da primeira operação Firestore.
+        try {
+            db.settings({ experimentalForceLongPolling: true });
+            console.log('[FIRESTORE] Long polling ativado para compatibilidade de conexão.');
+        } catch (firestoreSettingsError) {
+            console.warn('[FIRESTORE] Não foi possível aplicar long polling (configuração já utilizada?):', firestoreSettingsError);
+        }
         const rtdb = firebase.database();
 
         // ==================== VARIÁVEIS GLOBAIS ====================
@@ -10175,35 +10183,41 @@ async function salvarCanalBancoDados(channelData, isPublication = false) {
                 console.log("Usuário não autenticado, não é possível carregar canais");
                 return [];
             }
-            
-            try {
-                console.log("Carregando canais do banco de dados para usuário:", currentUser.uid);
-                
-                const querySnapshot = await db.collection('users').doc(currentUser.uid)
-                    .collection('channels')
-                    .orderBy('updatedAt', 'desc')
-                    .get();
-                
-                const channels = [];
-                querySnapshot.forEach(doc => {
-                    const data = doc.data();
-                    const canalNormalizado = normalizarDadosCanal(data);
-                    
-                    // 🔍 DEBUG
-                    console.log(`📊 ${canalNormalizado.name}: monetização=`, canalNormalizado.monetization ? 'sim' : 'não');
-                    
-                    channels.push({
-                        id: doc.id,
-                        ...canalNormalizado
+
+            const userId = currentUser.uid;
+            const maxTentativas = 3;
+            let ultimoErro = null;
+
+            for (let tentativa = 1; tentativa <= maxTentativas; tentativa++) {
+                try {
+                    console.log(`Carregando canais do banco de dados para usuário: ${userId} (tentativa ${tentativa}/${maxTentativas})`);
+                    const querySnapshot = await db.collection('users').doc(userId)
+                        .collection('channels')
+                        .orderBy('updatedAt', 'desc')
+                        .get();
+
+                    const canais = [];
+                    querySnapshot.forEach(doc => {
+                        const data = doc.data();
+                        const canalNormalizado = normalizarDadosCanal(data);
+                        console.log(`📊 ${canalNormalizado.name}: monetização=`, canalNormalizado.monetization ? 'sim' : 'não');
+                        canais.push({ id: doc.id, ...canalNormalizado });
                     });
-                });
-                
-                console.log(`${channels.length} canais carregados do banco de dados (normalizados)`);
-                return channels;
-            } catch (error) {
-                console.error("Erro ao carregar canais do banco de dados:", error);
-                return [];
+
+                    console.log(`${canais.length} canais carregados do banco de dados (normalizados)`);
+                    return canais;
+                } catch (error) {
+                    ultimoErro = error;
+                    console.error(`[FIRESTORE] Falha ao carregar canais (tentativa ${tentativa}/${maxTentativas}):`, error);
+                    if (tentativa < maxTentativas) {
+                        await new Promise(resolve => setTimeout(resolve, 700 * tentativa));
+                    }
+                }
             }
+
+            // null significa falha de conexão; [] significa consulta bem-sucedida sem canais.
+            console.error('[FIRESTORE] Não foi possível consultar os canais após 3 tentativas. A lista existente será preservada.', ultimoErro);
+            return null;
         }
 
         // Função para verificar limite de canais
@@ -10637,17 +10651,7 @@ async function iniciarPublicacao() {
                 const channelsList = document.getElementById('channelsList');
                 const emptyState = document.getElementById('emptyState');
                 
-                channels = [];
-                if (channelsList) channelsList.innerHTML = '';
-                
-                // 🔥🔥🔥 PASSO 3: REMOVER TODOS OS ÍCONES DE MONETIZAÇÃO EXISTENTES
-                // Isso garante que não fiquem ícones cacheados/velhos
-                const allMonetizationIcons = document.querySelectorAll('.monetization-icon');
-                console.log(`🗑️ Removendo ${allMonetizationIcons.length} ícones de monetização antigos`);
-                allMonetizationIcons.forEach(icon => {
-                    icon.remove();
-                });
-                
+                // Não apague a lista atual antes de confirmar que o Firestore respondeu.
                 for (let channelId in channelViewerListeners) {
                     if (channelViewerListeners[channelId]) {
                         channelViewerListeners[channelId].ref.off('value', channelViewerListeners[channelId].listener);
@@ -10656,10 +10660,29 @@ async function iniciarPublicacao() {
                 channelViewerListeners = {};
                 
                 const canaisBancoDados = await carregarCanaisBancoDados();
+                if (canaisBancoDados === null) {
+                    // Erro de rede não é uma lista vazia: mantenha os cards que já estavam na tela.
+                    let aviso = document.getElementById('__firestoreChannelsWarning');
+                    if (!aviso) {
+                        aviso = document.createElement('div');
+                        aviso.id = '__firestoreChannelsWarning';
+                        aviso.style.cssText = 'margin:12px 0;padding:12px 16px;border:1px solid #d99b28;border-radius:8px;background:#fff7e6;color:#754c00;font-size:14px;';
+                        if (channelsList && channelsList.parentNode) channelsList.parentNode.insertBefore(aviso, channelsList);
+                    }
+                    aviso.textContent = 'Não foi possível conectar ao banco de dados. Seus canais não foram apagados; atualize a página ou tente novamente em instantes.';
+                    return;
+                }
+                const avisoAnterior = document.getElementById('__firestoreChannelsWarning');
+                if (avisoAnterior) avisoAnterior.remove();
                 console.log(`${canaisBancoDados.length} canais carregados do banco de dados`);
-                
+
+                // A consulta foi concluída: agora é seguro atualizar a lista exibida.
                 channels = canaisBancoDados;
-                
+                if (channelsList) channelsList.innerHTML = '';
+                const allMonetizationIcons = document.querySelectorAll('.monetization-icon');
+                console.log(`🗑️ Removendo ${allMonetizationIcons.length} ícones de monetização antigos`);
+                allMonetizationIcons.forEach(icon => icon.remove());
+
                 if (channels.length === 0) {
                     if (emptyState) emptyState.style.display = 'block';
                     if (channelsList) channelsList.style.display = 'none';
@@ -11075,10 +11098,15 @@ if (watchBtn) {
                 console.log(`Total de ${channels.length} canais exibidos`);
             } catch (error) {
                 console.error("Erro ao carregar canais:", error);
-                const emptyState = document.getElementById('emptyState');
-                const channelsList = document.getElementById('channelsList');
-                if (emptyState) emptyState.style.display = 'block';
-                if (channelsList) channelsList.style.display = 'none';
+                let aviso = document.getElementById('__firestoreChannelsWarning');
+                if (!aviso) {
+                    aviso = document.createElement('div');
+                    aviso.id = '__firestoreChannelsWarning';
+                    aviso.style.cssText = 'margin:12px 0;padding:12px 16px;border:1px solid #d99b28;border-radius:8px;background:#fff7e6;color:#754c00;font-size:14px;';
+                    const channelsList = document.getElementById('channelsList');
+                    if (channelsList && channelsList.parentNode) channelsList.parentNode.insertBefore(aviso, channelsList);
+                }
+                aviso.textContent = 'Falha ao atualizar os canais. A lista anterior foi mantida para evitar ocultar seus canais.';
             }
         }
 
@@ -14862,72 +14890,4 @@ window.fetch = function(input, init){
       e.preventDefault();
       e.stopImmediatePropagation();
       log("Ligar TV clicado CH=" + CH + " FS=" + FS_CHANNEL_ID);
-      userStarted = true;
-      try { userStartedPlayback = true; } catch(err){}
-      mostrarCarregando("Verificando transmissão...");   /* [v72-patcher:p1] */
-      iniciarWatcherPlayback();
-      refreshManual(false).then(function(){   /* [v65-patcher:p4] */
-        iniciarEndWatcher();
-        setTimeout(function(){
-          if (!loadedVideoId && videos.length && !isLive) {
-            var s = computeCurrentSlot();
-            playSlot(s.idx, s.seek);
-          }
-        }, 3000);
-      });
-      if (liveCheckTimer) clearInterval(liveCheckTimer);
-      liveCheckTimer = setInterval(function(){
-        if (!userStarted) return;
-        refreshManual();
-      }, LIVE_RECHECK_MS);
-    }, true);
-    log("hook instalado");
-  }
-  function boot(){
-    if (booted) return;
-    if (!CH) { warn("boot abortado: CH vazio"); return; }
-    if (typeof criarPlayerYouTube !== "function") return setTimeout(boot, 300);
-    booted = true;
-    log("boot CH=" + CH + " FS=" + FS_CHANNEL_ID);
-    ensureVisible();
-    fixModePanel();
-    setInterval(fixModePanel, 5000);
-    iniciarListenerFirestore();
-    hookStartButton();
-    bindBotoes();
-    var _tries = 0;
-    var _iv = setInterval(function(){
-      _tries++;
-      bindBotoes();
-      if (_tries > 40) clearInterval(_iv);
-    }, 250);
-  }
-  setTimeout(boot, 100);   /* [v65-patcher:p5] era 1500ms */
-})();
-</script></template>
-<script>
-(function(){
-  try {
-    var m = document.querySelector(String.fromCharCode(109,101,116,97) + String.fromCharCode(91,110,97,109,101,61,34,112,114,111,103,114,97,109,109,105,110,103,45,109,111,100,101,34,93));
-    if (!m || m.getAttribute(String.fromCharCode(99,111,110,116,101,110,116)) !== "youtube_live") return;
-    function hide(){
-      var ids = ["custom-controls","likeDislikeContainer","commercialIndicator"]; // [PATCH-REPRISE] mantém relógio visível
-      for (var i = 0; i < ids.length; i++){
-        var el = document.getElementById(ids[i]);
-        if (el) el.style.setProperty("display","none","important");
-      }
-      var ov = document.getElementById("autoplayOverlay");
-      if (ov) ov.style.setProperty("z-index","2147483600","important");
-      var yt = document.getElementById("youtubeContainer");
-      if (yt) yt.style.setProperty("z-index","4","important");
-      var ifr = document.getElementById("__liveStreamIframe");
-      if (ifr) ifr.style.setProperty("z-index","6","important");
-    }
-    hide();
-    setTimeout(hide, 500);
-    setTimeout(hide, 1500);
-    setTimeout(hide, 3000);
-    setInterval(hide, 2000);
-  } catch(e){}
-})();
-    
+      user
