@@ -10,18 +10,24 @@
     *{box-sizing:border-box}
     html,body{width:100%;height:100%;margin:0;background:#000;color:#fff;font-family:Arial,Helvetica,sans-serif;overflow:hidden}
     #playerFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;display:block}
-    #channelLabel{position:fixed;z-index:2147483001;top:14px;left:50%;transform:translateX(-50%);color:#ddc976;font-size:18px;font-weight:800;letter-spacing:.7px;text-align:center;white-space:nowrap;text-shadow:0 2px 6px rgba(0,0,0,.9);pointer-events:none}
-    #channelControls{position:fixed;z-index:2147483000;right:18px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px}
-    #channelControls button{width:46px;height:46px;border:1px solid rgba(255,255,255,.48);border-radius:50%;background:rgba(12,12,18,.58);backdrop-filter:blur(5px);color:#fff;font-size:30px;font-weight:400;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.35);transition:background .18s,transform .18s,opacity .18s}
+    #channelHud{position:fixed;z-index:2147483001;top:12px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:9px;padding:7px 12px;border-radius:12px;background:rgba(0,0,0,.30);backdrop-filter:blur(5px);opacity:0;pointer-events:none;transition:opacity .25s}
+    #channelLabel{color:#ddc976;font-size:18px;font-weight:800;letter-spacing:.7px;text-align:center;white-space:nowrap;text-shadow:0 2px 6px rgba(0,0,0,.9)}
+    #channelControls{display:flex;align-items:center;gap:8px;pointer-events:auto}
+    #channelControls button{width:42px;height:42px;border:1px solid rgba(255,255,255,.48);border-radius:50%;background:rgba(12,12,18,.72);backdrop-filter:blur(5px);color:#fff;font-size:27px;font-weight:400;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.35);transition:background .18s,transform .18s,opacity .18s}
     #channelControls button:hover{background:rgba(244,199,94,.92);color:#171717;transform:scale(1.08)}
     #channelControls button:disabled{opacity:.22;cursor:not-allowed;transform:none}
+    #channelNumberInput{width:76px;height:38px;border:1px solid rgba(221,201,118,.75);border-radius:8px;background:rgba(12,12,18,.85);color:#fff;text-align:center;font-size:17px;font-weight:700;outline:none}
+    #channelNumberInput::placeholder{color:#aaa;font-size:11px;font-weight:400}
+    #channelGo{height:38px;padding:0 12px;border:1px solid rgba(221,201,118,.75);border-radius:8px;background:rgba(221,201,118,.92);color:#171717;font-size:13px;font-weight:800;cursor:pointer}
+    body.hud-visible #channelHud,#channelHud:focus-within{opacity:1;pointer-events:auto}
+    #channelHud:focus-within{opacity:1}
     #loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:#ddd;background:#101018;z-index:5}
     #loading p{max-width:560px;line-height:1.5;color:#aaa}
     #status{margin-top:12px;color:#f4c75e;font-size:14px}
     .spinner{width:34px;height:34px;border:4px solid #ffffff2b;border-top-color:#f4c75e;border-radius:50%;animation:spin .8s linear infinite;margin:18px auto}
     @keyframes spin{to{transform:rotate(360deg)}}
     #retry{display:none;margin-top:15px;padding:10px 18px;border:0;border-radius:8px;background:#f4c75e;color:#171717;font-weight:700;cursor:pointer}
-    @media(max-width:560px){#channelLabel{top:10px;font-size:15px}#channelControls{right:9px;gap:8px}#channelControls button{width:40px;height:40px;font-size:27px}}
+    @media(max-width:560px){#channelHud{top:8px;padding:6px 9px;gap:7px}#channelLabel{font-size:15px}#channelControls{gap:6px}#channelControls button{width:38px;height:38px;font-size:25px}#channelNumberInput{width:62px;height:35px}#channelGo{height:35px;padding:0 9px}}
   </style>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
@@ -29,12 +35,16 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 </head>
 <body>
-  <div id="channelLabel" aria-live="polite">CANAL: --</div>
-  <iframe id="playerFrame" title="Player Playtronic TV" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>
-  <nav id="channelControls" aria-label="Trocar de canal">
-    <button id="nextChannel" type="button" title="Próximo canal" aria-label="Próximo canal">+</button>
-    <button id="previousChannel" type="button" title="Canal anterior" aria-label="Canal anterior">−</button>
-  </nav>
+  <div id="channelHud">
+    <div id="channelLabel" aria-live="polite">CANAL: --</div>
+    <nav id="channelControls" aria-label="Trocar de canal">
+      <button id="previousChannel" type="button" title="Canal anterior" aria-label="Canal anterior">−</button>
+      <input id="channelNumberInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="Nº canal" aria-label="Digite o número do canal">
+      <button id="channelGo" type="button">IR</button>
+      <button id="nextChannel" type="button" title="Próximo canal" aria-label="Próximo canal">+</button>
+    </nav>
+  </div>
+  <iframe id="playerFrame" title="Player Playtronic TV" allow="autoplay; picture-in-picture; encrypted-media"></iframe>
 
   <section id="loading">
     <p>Carregando canais...</p>
@@ -83,26 +93,124 @@ function isSameOrigin(url) {
   try { return new URL(url, location.href).origin === location.origin; }
   catch(e) { return false; }
 }
-function renderChannelList() {
-  updateNavigation();
+const FIXED_CHANNELS = [
+  'manchete play tv', 'metal hero tv', 'showa tv', 'tele-henshin',
+  'sentai tv1', 'sentai tv2', 'jaspion', 'jiraya', 'black'
+];
+const CATEGORY_ORDER = ['animes','series','filmes','desenhos','infantil','documentarios','noticias','esportes','variedades','musica','humor','games'];
+const EXTRA_CATEGORIES = ['novelas','religioso','retransmissoes','outros',''];
+let channelNumberMap = new Map();
+let channelByNumber = new Map();
+let zapChannels = [];
+let hudTimer = null;
+function normalizeText(value) {
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g,' ');
 }
-function currentIndex() { return channels.findIndex(c => c.channelId === currentChannelId); }
-function updateNavigation() {
-  const index = currentIndex();
-  $('previousChannel').disabled = channels.length < 2;
-  $('nextChannel').disabled = channels.length < 2;
-  $('channelLabel').textContent = 'CANAL: ' + (index < 0 ? '--' : String(index).padStart(2, '0'));
+function timestampValue(value) {
+  if (!value) return Number.MAX_SAFE_INTEGER;
+  if (typeof value.toMillis === 'function') return value.toMillis();
+  if (typeof value.toDate === 'function') return value.toDate().getTime();
+  if (typeof value.seconds === 'number') return value.seconds * 1000;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
 }
-function isManchetePlayTv(channel) {
-  return String(channel.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase() === 'manchete play tv';
+function categoryOf(channel) {
+  const raw = normalizeText(channel.category);
+  if (channel.isAdultContent || raw === 'adulto' || raw === 'adult' || raw === 'hentai' || normalizeText(channel.name) === 'hentai tv') return 'adulto';
+  const aliases = {
+    'anime':'animes', 'animes e tokusatsus':'animes', 'tokusatsu':'animes',
+    'serie':'series', 'série':'series', 'documentario':'documentarios',
+    'desenhos animados':'desenhos', 'musicas':'musica', 'notícia':'noticias',
+    'variedade':'variedades'
+  };
+  return aliases[raw] || raw;
+}
+function isAdultChannel(channel) { return categoryOf(channel) === 'adulto'; }
+function isHentai(channel) { return normalizeText(channel.name) === 'hentai tv'; }
+function categoryRank(channel) {
+  const category = categoryOf(channel);
+  let rank = CATEGORY_ORDER.indexOf(category);
+  if (rank >= 0) return rank;
+  rank = EXTRA_CATEGORIES.indexOf(category);
+  return rank >= 0 ? CATEGORY_ORDER.length + rank : CATEGORY_ORDER.length + EXTRA_CATEGORIES.length;
 }
 function sortChannels(list) {
-  list.sort((a, b) => {
-    const aFirst = isManchetePlayTv(a), bFirst = isManchetePlayTv(b);
-    if (aFirst !== bFirst) return aFirst ? -1 : 1;
-    return String(a.name).localeCompare(String(b.name), 'pt-BR', {sensitivity:'base'});
+  const byName = new Map(list.map(c => [normalizeText(c.name), c]));
+  const fixedSlots = FIXED_CHANNELS.map(name => byName.get(name) || null);
+  const fixed = fixedSlots.filter(Boolean);
+  const fixedIds = new Set(fixed.map(c => c.channelId));
+  const hentai = list.find(isHentai);
+  const adultOthers = list.filter(c => isAdultChannel(c) && !isHentai(c));
+  const ordinary = list.filter(c => !isAdultChannel(c) && !fixedIds.has(c.channelId));
+  ordinary.sort((a,b) => {
+    const diff = categoryRank(a) - categoryRank(b);
+    if (diff) return diff;
+    // Dentro da categoria, preservar a ordem de criação (mais antigo primeiro).
+    const createdDiff = timestampValue(a.createdAt) - timestampValue(b.createdAt);
+    return createdDiff || String(a.name).localeCompare(String(b.name), 'pt-BR', {sensitivity:'base'});
   });
-  return list;
+  adultOthers.sort((a,b) => timestampValue(a.createdAt) - timestampValue(b.createdAt));
+  const numbered = [...fixed, ...ordinary];
+  channelNumberMap = new Map();
+  channelByNumber = new Map();
+  fixedSlots.forEach((c, i) => { if (c) { channelNumberMap.set(c.channelId, i); channelByNumber.set(i, c); } });
+  let next = 9;
+  ordinary.forEach(c => {
+    while (next === 169) next++;
+    channelNumberMap.set(c.channelId, next);
+    channelByNumber.set(next, c);
+    next++;
+  });
+  // O número 169 é reservado permanentemente para Hentai TV.
+  if (hentai) {
+    channelNumberMap.set(hentai.channelId, 169);
+    channelByNumber.set(169, hentai);
+  }
+  let adultNumber = Math.max(170, next);
+  adultOthers.forEach(c => {
+    channelNumberMap.set(c.channelId, adultNumber);
+    channelByNumber.set(adultNumber, c);
+    adultNumber++;
+  });
+  zapChannels = numbered;
+  // O canal atual adulto permanece aberto, mas não entra no zapping.
+  channels = [...numbered, ...(hentai ? [hentai] : []), ...adultOthers];
+  channels.sort((a,b) => (channelNumberMap.get(a.channelId) ?? 999999) - (channelNumberMap.get(b.channelId) ?? 999999));
+  return channels;
+}
+function renderChannelList() { updateNavigation(); }
+function currentIndex() { return zapChannels.findIndex(c => c.channelId === currentChannelId); }
+function updateNavigation() {
+  const channel = channels.find(c => c.channelId === currentChannelId);
+  const number = channel ? channelNumberMap.get(channel.channelId) : null;
+  $('previousChannel').disabled = zapChannels.length < 2;
+  $('nextChannel').disabled = zapChannels.length < 2;
+  $('channelLabel').textContent = 'CANAL: ' + (number == null ? '--' : String(number).padStart(2, '0'));
+}
+function showHud() {
+  document.body.classList.add('hud-visible');
+  clearTimeout(hudTimer);
+  hudTimer = setTimeout(() => {
+    if (!$('channelNumberInput').matches(':focus') && !$('channelGo').matches(':focus')) document.body.classList.remove('hud-visible');
+  }, 3200);
+}
+function findChannelByNumber(value) {
+  const number = Number.parseInt(String(value).trim(), 10);
+  return Number.isInteger(number) ? channelByNumber.get(number) || null : null;
+}
+function tuneToNumber() {
+  const field = $('channelNumberInput');
+  const requested = findChannelByNumber(field.value);
+  if (!requested) {
+    field.setCustomValidity('Número de canal não encontrado.');
+    field.reportValidity();
+    field.setCustomValidity('');
+    return;
+  }
+  openChannel(requested.channelId);
+  field.value = '';
+  field.blur();
+  showHud();
 }
 
 function injectPlayerOnlyStyle() {
@@ -127,6 +235,7 @@ function injectPlayerOnlyStyle() {
         #mainContent .video-wrapper video,#mainContent .video-wrapper iframe,#mainContent .video-wrapper .youtube-container{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important}
         #mainContent .video-wrapper .custom-controls{z-index:30!important}
         #mainContent .video-wrapper .like-dislike-container{z-index:40!important}
+        #mainContent .video-wrapper .volume-control,#mainContent .video-wrapper .volume-controls,#mainContent .video-wrapper .volume-btn,#mainContent .video-wrapper .volume-slider,#mainContent .video-wrapper .fullscreen-button,#mainContent .video-wrapper .fullscreen-btn,#mainContent .video-wrapper [title*=Volume],#mainContent .video-wrapper [aria-label*=Volume],#mainContent .video-wrapper [title*=Tela cheia],#mainContent .video-wrapper [aria-label*=Tela cheia]{display:none!important}
         #smartlinkOverlay{display:none!important;visibility:hidden!important;pointer-events:none!important}
         @media(max-width:560px){#mainContent .video-wrapper{width:min(100vw,calc(100vh*16/9))!important;height:min(100vh,calc(100vw*9/16))!important}}
       `;
@@ -236,7 +345,9 @@ async function loadChannels() {
         logo: data.logo || '',
         url: data.url || '',
         isOffline: data.isOffline === true,
-        isAdultContent: data.isAdultContent === true
+        isAdultContent: data.isAdultContent === true,
+        category: data.category || '',
+        createdAt: data.createdAt || null
       });
     });
     sortChannels(found);
@@ -248,9 +359,13 @@ async function loadChannels() {
       $('retry').style.display = 'inline-block';
       return;
     }
-    const requested = new URLSearchParams(location.search).get('channel');
-    const first = channels.find(c => c.channelId === requested) || channels[0];
-    openChannel(first.channelId);
+    const params = new URLSearchParams(location.search);
+    const requested = params.get('channel');
+    const requestedNumber = params.get('number');
+    const directNumberChannel = requestedNumber != null ? findChannelByNumber(requestedNumber) : null;
+    const requestedChannel = channels.find(c => c.channelId === requested && !isAdultChannel(c));
+    const first = requestedChannel || directNumberChannel || zapChannels[0] || channels[0];
+    if (first) openChannel(first.channelId);
 
     // Mantém a lista sincronizada caso novos canais sejam publicados ou suspensos.
     if (channelSnapshotUnsubscribe) channelSnapshotUnsubscribe();
@@ -260,13 +375,13 @@ async function loadChannels() {
         const data = doc.data() || {};
         const id = data.channelId || doc.id;
         if (!id || data.suspended === true || data.accountSuspended === true) return;
-        updated.push({channelId:id,name:data.name || 'Canal sem nome',logo:data.logo || '',url:data.url || '',isOffline:data.isOffline === true,isAdultContent:data.isAdultContent === true});
+        updated.push({channelId:id,name:data.name || 'Canal sem nome',logo:data.logo || '',url:data.url || '',isOffline:data.isOffline === true,isAdultContent:data.isAdultContent === true,category:data.category || '',createdAt:data.createdAt || null});
       });
       sortChannels(updated);
       channels = updated;
       renderChannelList();
       if (currentChannelId && !channels.some(c => c.channelId === currentChannelId)) {
-        if (channels.length) openChannel(channels[0].channelId);
+        if (zapChannels.length) openChannel(zapChannels[0].channelId);
       }
     }, error => console.warn('[PLAYER MULTICANAL] Listener de canais:', error));
   } catch(error) {
@@ -278,16 +393,26 @@ async function loadChannels() {
 }
 
 $('previousChannel').addEventListener('click', () => {
-  if (channels.length < 2) return;
+  if (zapChannels.length < 2) return;
   const index = currentIndex();
-  openChannel(channels[(index <= 0 ? channels.length : index) - 1].channelId);
+  openChannel(zapChannels[(index <= 0 ? zapChannels.length : index) - 1].channelId);
+  showHud();
 });
 $('nextChannel').addEventListener('click', () => {
-  if (channels.length < 2) return;
+  if (zapChannels.length < 2) return;
   const index = currentIndex();
-  openChannel(channels[(index + 1) % channels.length].channelId);
+  openChannel(zapChannels[(index + 1) % zapChannels.length].channelId);
+  showHud();
 });
+$('channelGo').addEventListener('click', tuneToNumber);
+$('channelNumberInput').addEventListener('keydown', event => {
+  if (event.key === 'Enter') tuneToNumber();
+  if (event.key === 'Escape') { event.target.value = ''; event.target.blur(); document.body.classList.remove('hud-visible'); }
+});
+$('channelNumberInput').addEventListener('input', event => { event.target.value = event.target.value.replace(/\D/g,'').slice(0,3); });
 $('retry').addEventListener('click', loadChannels);
+['mousemove','pointerdown','touchstart','keydown'].forEach(type => document.addEventListener(type, showHud, {passive:true}));
+$('channelHud').addEventListener('mouseenter', showHud);
 
 loadChannels();
 </script>
