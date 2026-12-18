@@ -16,7 +16,7 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.1.4">
+    <meta name="version" content="1.0.1.5">
     <meta name="channel-category" content="variedades">
     <meta name="channel-id" content="69VqdJIicYftCZLBtYL0">
     <meta name="channel-name" content="TLC">
@@ -1277,7 +1277,7 @@
         
  <div class="contact-info">Contato: acmebrasil@mail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.1.4
+            Versão 1.0.1.5
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -2463,7 +2463,7 @@ function calculateExpectedTime(duration) {
         
         const RELEASE_DATE = "2026-12-17";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.1.4";
+        const CHANNEL_VERSION = "1.0.1.5";
         const CHANNEL_ID = "69VqdJIicYftCZLBtYL0";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
@@ -2975,6 +2975,11 @@ function onYouTubeIframeAPIReady() {
 
 // Função para criar player do YouTube
 function criarPlayerYouTube(videoId, startSeconds = 0, autoplay = true) {
+    // Barreira final: não criar o player (nem permitir pre-roll) sem clique explícito.
+    if (typeof userStartedPlayback === 'undefined' || userStartedPlayback !== true) {
+        console.warn('[PLAYLIST-GUARD] criação do player bloqueada antes de Ligar TV.');
+        return;
+    }
     // Destruir player anterior se existir
     if (youtubePlayer) {
         youtubePlayer.destroy();
@@ -3134,6 +3139,13 @@ function _iniciarMonitorQualidade() {
 }
 
 function onYouTubePlayerStateChange(event) {
+    /* [PTV-PLAYLIST-AUTOPLAY-GUARD-v1] */
+    // Nunca permitir que o YouTube toque antes do clique explícito em Ligar TV.
+    if (event && event.data === 1 && userStartedPlayback !== true) {
+        try { if (event.target && typeof event.target.pauseVideo === 'function') event.target.pauseVideo(); } catch (e) {}
+        console.warn('[PLAYLIST-GUARD] Reprodução bloqueada antes do clique em Ligar TV.');
+        return;
+    }
     console.log('Estado do YouTube:', event.data, '| currentState:', currentState);
     
     if (event.data === 1 && !_qualidadeMonitor) {
@@ -3870,6 +3882,11 @@ videoElement.setAttribute('playsinline', '');
 }
 
 function _carregarVideoYouTube_raw(url, iniciarNoPercentual = 0, autoplay = true) {
+    // Bloqueio absoluto: nenhum iframe/preroll do YouTube antes do clique em Ligar TV.
+    if (typeof userStartedPlayback === 'undefined' || userStartedPlayback !== true) {
+        console.warn('[PLAYLIST-GUARD] YouTube bloqueado antes do clique em Ligar TV.');
+        return;
+    }
     // Evitar múltiplos carregamentos
     if (isLoadingVideo) {
         console.log('Já está carregando vídeo (YouTube), ignorando chamada duplicada');
@@ -4878,9 +4895,11 @@ function verificarFimDoVideo() {
                 
                 const videoUrl = videoInfo.videoUrl || (videoInfo.programa ? videoInfo.programa.videos[currentVideoIndex] : '');
                 
-                // Prepara o primeiro conteúdo sem iniciar a reprodução.
+                // YouTube: não criar o iframe antes do clique.
+                // Mesmo com autoplay=0, o carregamento do player pode iniciar um anúncio pre-roll.
+                // O botão Ligar TV carregará o vídeo sob gesto explícito do usuário.
                 if (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) {
-                    carregarVideoYouTube(videoUrl, 0, false);
+                    console.log('[TV] YouTube aguardando clique em Ligar TV; iframe ainda não foi criado.');
                 } else {
                     carregarVideoHTML5(videoUrl, 0, false);
                 }
@@ -4911,9 +4930,10 @@ function verificarFimDoVideo() {
                 if (videoInfo) {
                     const videoUrl = videoInfo.videoUrl || (videoInfo.programa ? videoInfo.programa.videos[currentVideoIndex] : '');
                     
-                    // Para o primeiro vídeo, autoplay deve ser false
+                    // YouTube: adiar a criação do iframe até o clique em Ligar TV.
+                    // Assim nenhum anúncio ou vídeo pode começar durante a tela inicial.
                     if (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) {
-                        carregarVideoYouTube(videoUrl, percentualSlot, false);
+                        console.log('[TV] Player YouTube será criado somente após Ligar TV.');
                     } else {
                         carregarVideoHTML5(videoUrl, percentualSlot, false);
                     }
@@ -6910,6 +6930,11 @@ init();
     return { idx: idx, seek: seekSec };
   }
   function playWhenReady(){
+    // A rotina de espera também respeita a autorização explícita do usuário.
+    if (userStartedPlayback !== true) {
+      console.log('[PLAYLIST-GUARD] playWhenReady bloqueado: aguardando Ligar TV.');
+      return;
+    }
     var tries = 0;
     var iv = setInterval(function(){
       tries++;
@@ -6947,7 +6972,7 @@ init();
   // ═══════════════════════════════════════════════════════════════
   // v9 — iframe para live_stream com origin + referrerpolicy (CORRIGIDO)
   // ═══════════════════════════════════════════════════════════════
-  function carregarLiveStream(videoId) {
+  function carregarLiveStream(videoId, autoPlay) {
     var channelId = String(videoId).replace('live_stream?channel=', '').trim();
     if (!channelId) return false;
 
@@ -6963,7 +6988,7 @@ init();
     var origin = window.location.origin;
     var url = 'https://www.youtube.com/embed/live_stream' +
               '?channel=' + encodeURIComponent(channelId) +
-              '&autoplay=1' +
+              '&autoplay=' + ((autoPlay === true && userStartedPlayback === true) ? '1' : '0') +
               '&controls=0' +   /* [v74-patcher:p3] sem controles nativos */
               '&playsinline=1' +
               '&modestbranding=1' +
@@ -6993,7 +7018,7 @@ init();
   function loadIntoPlayer(videoId, seekSec, autoPlay){
     _cancelarSeekPendente();   /* [v76-patcher:p3] */
     if (typeof videoId === 'string' && videoId.indexOf('live_stream?channel=') === 0) {
-      return carregarLiveStream(videoId);
+      return carregarLiveStream(videoId, autoPlay);
     }
 
     if (typeof criarPlayerYouTube !== "function") return false;
