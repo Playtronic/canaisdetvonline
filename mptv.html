@@ -438,15 +438,25 @@ function setupMptvInlineAuth(doc) {
       if (!control) {
         control = doc.createElement('div');
         control.id = 'mptvInlineAuthControl';
-        control.style.cssText = 'position:fixed;left:0;top:0;display:flex;align-items:center;justify-content:center;width:max-content;z-index:2147483004;opacity:0;pointer-events:none;transition:opacity .22s ease;';
-        // O controle fica na camada principal do documento e é ancorado
-        // pela posição real do grupo Curtir/Descurtir. Assim, o botão largo
-        // FAZER LOGIN não é comprimido nem invade os contadores.
-        doc.body.appendChild(control);
+        control.style.cssText = 'position:relative;inset:auto;display:flex;flex:0 0 auto;align-items:center;justify-content:center;width:max-content;z-index:2147483004;opacity:0;pointer-events:none;transition:opacity .22s ease;';
+        // Login/avatar passa a ocupar uma coluna REAL ao lado dos botões,
+        // no mesmo fluxo flex. Não há cálculo de coordenadas nem sobreposição.
+        const row = doc.createElement('div');
+        row.id = 'mptvLikeAuthRow';
+        row.style.cssText = 'position:relative;display:flex;flex-flow:row nowrap;align-items:center;justify-content:flex-start;gap:9px;width:max-content;max-width:100%;';
+        const parent = likeBar.parentElement;
+        parent.insertBefore(row, likeBar);
+        row.appendChild(likeBar);
+        row.appendChild(control);
+        likeBar.style.setProperty('transform', 'none', 'important');
+        likeBar.style.setProperty('width', 'max-content', 'important');
+        likeBar.style.setProperty('max-width', 'calc(100vw - 16px)', 'important');
+        likeBar.style.setProperty('flex', '0 1 auto', 'important');
       } else {
-        // Reaproveitar o controle existente, sem recriar seus elementos.
-        if (control.parentElement !== doc.body) doc.body.appendChild(control);
-        return true;
+        // Reaproveita o controle existente sem recriar botões ou listeners.
+        const existingRow = doc.getElementById('mptvLikeAuthRow');
+        if (existingRow && control.parentElement !== existingRow) existingRow.appendChild(control);
+        if (existingRow) return true;
       }
       control.innerHTML = `
         <button id="mptvInlineLogin" type="button" style="display:none;border:0;border-radius:7px;background:#55a3fc;color:#fff;font-size:13px;font-weight:800;padding:9px 12px;min-height:36px;white-space:nowrap;cursor:pointer;">FAZER LOGIN</button>
@@ -463,62 +473,20 @@ function setupMptvInlineAuth(doc) {
       const positionAuthControl = () => {
         const currentLikeBar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
         const currentControl = doc.getElementById('mptvInlineAuthControl');
-        if (!currentLikeBar || !currentControl) return;
-
-        // O container de curtidas pode ocupar a largura inteira do player.
-        // Por isso, usar seu rect.right posicionava o login sobre os próprios
-        // botões. Medimos os botões visíveis reais dentro dele.
-        const visibleButtons = Array.from(currentLikeBar.querySelectorAll('button,[role="button"],a'))
-          .filter(el => {
-            if (el.closest('#mptvInlineAuthControl')) return false;
-            const style = frameWindow.getComputedStyle(el);
-            const rect = el.getBoundingClientRect();
-            return style.display !== 'none' && style.visibility !== 'hidden' &&
-              rect.width > 0 && rect.height > 0;
-          });
-
-        const targetRects = visibleButtons.length
-          ? visibleButtons.map(el => el.getBoundingClientRect())
-          : [currentLikeBar.getBoundingClientRect()];
-
-        const actionsRight = Math.max(...targetRects.map(rect => rect.right));
-        const actionsTop = Math.min(...targetRects.map(rect => rect.top));
-        const actionsBottom = Math.max(...targetRects.map(rect => rect.bottom));
-
-        const previousShift = Number(currentLikeBar.dataset.mptvAuthShift || 0);
-        const baseRight = actionsRight + previousShift;
-        const baseTop = actionsTop;
-        const controlRect = currentControl.getBoundingClientRect();
-        const controlWidth = Math.max(controlRect.width, 38);
-        const controlHeight = Math.max(controlRect.height, 38);
-        const gap = 9;
-        const rightEdge = frameWindow.innerWidth - 10;
-
-        // Se o conjunto não couber, desloca somente a barra de ações para a
-        // esquerda. O login fica sempre depois do último botão visível.
-        const shiftLeft = Math.max(0, baseRight + gap + controlWidth - rightEdge);
-        if (!currentLikeBar.dataset.mptvAuthBaseTransform) {
-          currentLikeBar.dataset.mptvAuthBaseTransform = currentLikeBar.style.transform || '';
-        }
-        const baseTransform = currentLikeBar.dataset.mptvAuthBaseTransform;
-        currentLikeBar.style.transform = `${baseTransform} translateX(${-shiftLeft}px)`.trim();
-        currentLikeBar.dataset.mptvAuthShift = String(shiftLeft);
-
-        currentControl.style.left = `${Math.round(baseRight - shiftLeft + gap)}px`;
-        currentControl.style.top = `${Math.round(baseTop + ((actionsBottom - actionsTop) - controlHeight) / 2)}px`;
+        const row = doc.getElementById('mptvLikeAuthRow');
+        if (!currentLikeBar || !currentControl || !row) return;
+        currentLikeBar.style.setProperty('transform', 'none', 'important');
+        currentControl.style.position = 'relative';
+        currentControl.style.left = 'auto';
+        currentControl.style.top = 'auto';
+        row.style.display = 'flex';
+        row.style.flexDirection = 'row';
+        row.style.flexWrap = 'nowrap';
+        row.style.alignItems = 'center';
+        row.style.gap = '9px';
       };
       positionAuthControl();
-      if (!doc.documentElement.dataset.mptvAuthPositionListener) {
-        doc.documentElement.dataset.mptvAuthPositionListener = '1';
-        frameWindow.addEventListener('resize', positionAuthControl, {passive:true});
-        frameWindow.addEventListener('scroll', positionAuthControl, {passive:true});
-      }
       frameWindow.requestAnimationFrame(positionAuthControl);
-      // Recalcula depois que o navegador aplicar display:inline-flex e dimensões
-      // reais do botão FAZER LOGIN/avatar.
-      frameWindow.setTimeout(positionAuthControl, 80);
-      frameWindow.setTimeout(positionAuthControl, 300);
-
 
       const loginButton = doc.getElementById('mptvInlineLogin');
       const avatarButton = doc.getElementById('mptvInlineAvatarButton');
