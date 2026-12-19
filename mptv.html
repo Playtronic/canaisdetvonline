@@ -128,7 +128,7 @@
   <!-- Bloqueio visual Premium: o iframe continua reproduzindo por trás da cobertura. -->
   <section id="subscriptionGate" aria-live="polite" aria-label="Acesso Premium">
     <div id="subscriptionGateCard">
-      <p id="subscriptionGateMessage">Libere os canais Premium por 30 dias por R$ 6,90 sem renovação automática</p>
+      <p id="subscriptionGateMessage">Assine para liberar os canais sem renovação automática</p>
       <button id="subscriptionGateButton" type="button">ASSINAR</button>
       <p id="subscriptionGateHint">Escolha o período de acesso na próxima tela.</p>
     </div>
@@ -259,7 +259,7 @@ function applySubscriptionGate() {
   const message = $('subscriptionGateMessage');
   if (message) {
     const count = premiumChannelCount();
-    message.textContent = 'Libere ' + count + ' canais por 30 dias por R$ 6,90 sem renovação automática';
+    message.textContent = 'Assine para liberar ' + count + ' canais sem renovação automática';
   }
   gate.classList.toggle('visible', shouldBlock);
 }
@@ -286,8 +286,6 @@ function requestSubscriptionPurchase() {
   if (!sent && button) {
     button.disabled = false;
     button.textContent = 'ASSINAR';
-    const hint = $('subscriptionGateHint');
-    if (hint) hint.textContent = 'Abra este player pelo aplicativo para realizar a assinatura.';
   }
 }
 
