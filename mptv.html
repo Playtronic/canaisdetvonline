@@ -465,21 +465,37 @@ function setupMptvInlineAuth(doc) {
         const currentControl = doc.getElementById('mptvInlineAuthControl');
         if (!currentLikeBar || !currentControl) return;
 
-        // Nunca "encaixar" o login por cima da barra quando faltar espaço.
-        // Primeiro mede a barra sem o deslocamento aplicado na execução anterior.
+        // O container de curtidas pode ocupar a largura inteira do player.
+        // Por isso, usar seu rect.right posicionava o login sobre os próprios
+        // botões. Medimos os botões visíveis reais dentro dele.
+        const visibleButtons = Array.from(currentLikeBar.querySelectorAll('button,[role="button"],a'))
+          .filter(el => {
+            if (el.closest('#mptvInlineAuthControl')) return false;
+            const style = frameWindow.getComputedStyle(el);
+            const rect = el.getBoundingClientRect();
+            return style.display !== 'none' && style.visibility !== 'hidden' &&
+              rect.width > 0 && rect.height > 0;
+          });
+
+        const targetRects = visibleButtons.length
+          ? visibleButtons.map(el => el.getBoundingClientRect())
+          : [currentLikeBar.getBoundingClientRect()];
+
+        const actionsRight = Math.max(...targetRects.map(rect => rect.right));
+        const actionsTop = Math.min(...targetRects.map(rect => rect.top));
+        const actionsBottom = Math.max(...targetRects.map(rect => rect.bottom));
+
         const previousShift = Number(currentLikeBar.dataset.mptvAuthShift || 0);
-        const visibleRect = currentLikeBar.getBoundingClientRect();
-        const baseRight = visibleRect.right + previousShift;
-        const baseTop = visibleRect.top;
+        const baseRight = actionsRight + previousShift;
+        const baseTop = actionsTop;
         const controlRect = currentControl.getBoundingClientRect();
         const controlWidth = Math.max(controlRect.width, 38);
         const controlHeight = Math.max(controlRect.height, 38);
         const gap = 9;
         const rightEdge = frameWindow.innerWidth - 10;
 
-        // Se não houver espaço à direita, desloca a barra inteira para a esquerda
-        // e mantém o login/avatar depois dela. Não existe mais clamp que o jogue
-        // para cima dos botões.
+        // Se o conjunto não couber, desloca somente a barra de ações para a
+        // esquerda. O login fica sempre depois do último botão visível.
         const shiftLeft = Math.max(0, baseRight + gap + controlWidth - rightEdge);
         if (!currentLikeBar.dataset.mptvAuthBaseTransform) {
           currentLikeBar.dataset.mptvAuthBaseTransform = currentLikeBar.style.transform || '';
@@ -488,9 +504,8 @@ function setupMptvInlineAuth(doc) {
         currentLikeBar.style.transform = `${baseTransform} translateX(${-shiftLeft}px)`.trim();
         currentLikeBar.dataset.mptvAuthShift = String(shiftLeft);
 
-        const left = baseRight - shiftLeft + gap;
-        currentControl.style.left = `${Math.round(left)}px`;
-        currentControl.style.top = `${Math.round(baseTop + (visibleRect.height - controlHeight) / 2)}px`;
+        currentControl.style.left = `${Math.round(baseRight - shiftLeft + gap)}px`;
+        currentControl.style.top = `${Math.round(baseTop + ((actionsBottom - actionsTop) - controlHeight) / 2)}px`;
       };
       positionAuthControl();
       if (!doc.documentElement.dataset.mptvAuthPositionListener) {
@@ -499,6 +514,11 @@ function setupMptvInlineAuth(doc) {
         frameWindow.addEventListener('scroll', positionAuthControl, {passive:true});
       }
       frameWindow.requestAnimationFrame(positionAuthControl);
+      // Recalcula depois que o navegador aplicar display:inline-flex e dimensões
+      // reais do botão FAZER LOGIN/avatar.
+      frameWindow.setTimeout(positionAuthControl, 80);
+      frameWindow.setTimeout(positionAuthControl, 300);
+
 
       const loginButton = doc.getElementById('mptvInlineLogin');
       const avatarButton = doc.getElementById('mptvInlineAvatarButton');
