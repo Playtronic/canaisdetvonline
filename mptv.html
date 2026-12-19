@@ -341,6 +341,7 @@ function openExistingChannelLogin() {
     const frame = $('playerFrame');
     const doc = frame && frame.contentDocument;
     if (!doc) return false;
+    suppressLegacyChannelLogin(doc);
 
     // Aciona o botão ORIGINAL do HTML do canal. É ele que abre o modal
     // de autenticação já existente e executa o fluxo original de login.
@@ -796,7 +797,10 @@ function attachMptvPlayerAuthenticationObserver() {
     const frame = $('playerFrame');
     const frameWindow = frame && frame.contentWindow;
     const doc = frame && frame.contentDocument;
-    if (doc) observeMptvAccountPosition(doc);
+    if (doc) {
+      suppressLegacyChannelLogin(doc);
+      observeMptvAccountPosition(doc);
+    }
 
     // O cancelamento é tratado em captura para funcionar mesmo se algum
     // script do HTML do canal tiver substituído ou interrompido o clique.
@@ -1248,11 +1252,77 @@ function tuneToNumber() {
   closeTuneModal();
 }
 
+// Mantém somente o controle de conta da moldura principal (canto direito).
+// Alguns canais recriam o botão nativo de login depois de "Ligar TV"; por isso,
+// além do CSS inicial, observamos novas inserções e mudanças de atributos no iframe.
+const mptvLegacyLoginObservers = new WeakMap();
+function suppressLegacyChannelLogin(doc) {
+  if (!doc || !doc.body || !doc.defaultView) return;
+
+  const hideLegacyLoginElements = () => {
+    const modal = doc.getElementById('loginOverlayChannel');
+    const selector = [
+      '#loginButtonChannel', '.loginButtonChannel',
+      '[id*="loginButton" i]', '[class*="loginButton" i]',
+      '[id*="login-btn" i]', '[class*="login-btn" i]',
+      'button', 'a', '[role="button"]',
+      'input[type="button"]', 'input[type="submit"]',
+      '[onclick]'
+    ].join(',');
+
+    doc.querySelectorAll(selector).forEach(el => {
+      // Os controles dentro do modal original precisam continuar funcionais.
+      if (modal && (el === modal || modal.contains(el))) return;
+      if (el.id === 'mptvAccountControl' || el.id === 'mptvLoginButton' ||
+          el.id === 'mptvAvatarButton') return;
+
+      const idClass = `${el.id || ''} ${typeof el.className === 'string' ? el.className : ''}`;
+      const labelParts = [
+        el.getAttribute('aria-label'), el.getAttribute('title'),
+        el.getAttribute('data-title'), el.getAttribute('data-tooltip'),
+        el.value, el.innerText, el.textContent
+      ].filter(Boolean).map(value => String(value).replace(/\s+/g, ' ').trim());
+
+      const identifiedByName = /login|log[-_ ]?in|sign[-_ ]?in|auth(?:entication)?[-_ ]?(?:button|control)|entrar|fazer[-_ ]?login/i.test(idClass);
+      const identifiedByLabel = labelParts.some(label => /^(?:fazer\s+login|login|entrar|sign\s*in|log\s*in|conectar|acessar(?:\s+conta)?)(?:\b|$)/i.test(label));
+      if (!identifiedByName && !identifiedByLabel) return;
+
+      // Aplica apenas quando necessário para não criar ciclos no MutationObserver.
+      if (el.style.getPropertyValue('display') !== 'none' || el.style.getPropertyPriority('display') !== 'important') {
+        el.style.setProperty('display', 'none', 'important');
+      }
+      if (el.style.getPropertyValue('visibility') !== 'hidden' || el.style.getPropertyPriority('visibility') !== 'important') {
+        el.style.setProperty('visibility', 'hidden', 'important');
+      }
+      if (el.style.getPropertyValue('pointer-events') !== 'none' || el.style.getPropertyPriority('pointer-events') !== 'important') {
+        el.style.setProperty('pointer-events', 'none', 'important');
+      }
+    });
+  };
+
+  hideLegacyLoginElements();
+  if (!mptvLegacyLoginObservers.has(doc)) {
+    const Observer = doc.defaultView.MutationObserver;
+    if (Observer) {
+      const observer = new Observer(() => hideLegacyLoginElements());
+      observer.observe(doc.documentElement || doc.body, {
+        childList: true, subtree: true, attributes: true,
+        attributeFilter: ['id', 'class', 'style', 'hidden', 'aria-label', 'title']
+      });
+      mptvLegacyLoginObservers.set(doc, observer);
+    }
+  }
+}
+
 function injectPlayerOnlyStyle() {
   const frame = $('playerFrame');
   try {
     const doc = frame.contentDocument;
     if (!doc || !doc.head || !doc.body) return;
+
+    // Oculta o login nativo logo que o canal termina de carregar, antes de
+    // retirar a camada de carregamento da moldura principal.
+    suppressLegacyChannelLogin(doc);
 
     let style = doc.getElementById('playtronic-player-only-style');
     if (!style) {
@@ -1264,7 +1334,7 @@ function injectPlayerOnlyStyle() {
         body>*:not(#mainContent):not(#ageGateOverlay):not(#ageBlockOverlay):not(#loginOverlayChannel):not(script):not(style){display:none!important}
         /* O login nativo do canal fica oculto em todos os estados; a moldura
            MPTV mantém um único botão de conta no lado direito da tela. */
-        #loginButtonChannel,.loginButtonChannel,[id="loginButtonChannel"]{display:none!important;visibility:hidden!important;pointer-events:none!important}
+        #loginButtonChannel,.loginButtonChannel,[id="loginButtonChannel"],#mptvInlineAuthControl,#mptvInlineLogin,#mptvInlineAvatarButton{display:none!important;visibility:hidden!important;pointer-events:none!important}
         #mainContent{display:block!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important;background:#000!important}
         #mainContent>.container{display:block!important;width:100%!important;height:100%!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#000!important}
         #mainContent .container>:not(.video-wrapper){display:none!important}
