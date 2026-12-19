@@ -461,25 +461,59 @@ function positionMptvAccountControl() {
   const scaleX = frameRect.width / frameWidth || 1;
   const scaleY = frameRect.height / frameHeight || 1;
 
-  // Usa os limites dos elementos clicáveis reais, não o retângulo da barra,
-  // que em alguns canais ocupa a largura inteira do player.
+  // Mede o bloco visual real das reações. Não usa seletores genéricos como
+  // [class*="like"], pois eles também capturam wrappers largos e contam
+  // spans/ícones internos como se fossem botões independentes.
   const isVisible = el => {
     const style = doc.defaultView.getComputedStyle(el);
     const rect = el.getBoundingClientRect();
     return style.display !== 'none' && style.visibility !== 'hidden' &&
       Number(style.opacity) !== 0 && rect.width > 0 && rect.height > 0;
   };
-  let actions = Array.from(likeBar.querySelectorAll(
-    'button,[role="button"],a,input[type="button"],input[type="submit"],[onclick],.like-button,.dislike-button,.like-btn,.dislike-btn,[class*="like" i],[class*="dislike" i]'
-  )).filter(el => !el.closest('#mptvInlineAuthControl') && isVisible(el));
+  const maxActionWidth = Math.min(frameWidth * 0.35, 260);
+  const maxActionHeight = Math.min(frameHeight * 0.18, 110);
+  const visualCandidates = Array.from(likeBar.querySelectorAll('*')).filter(el => {
+    if (el.closest('#mptvInlineAuthControl')) return false;
+    if (!isVisible(el)) return false;
+    const rect = el.getBoundingClientRect();
+    // Descarta a barra/painel que ocupa grande parte do player, mantendo
+    // botões, contadores e o conjunto compacto de Curtir/Descurtir.
+    if (rect.width < 18 || rect.height < 18 ||
+        rect.width > maxActionWidth || rect.height > maxActionHeight) return false;
+    const signature = [el.id, typeof el.className === 'string' ? el.className : '',
+      el.getAttribute('aria-label'), el.getAttribute('title'),
+      el.getAttribute('data-tooltip'), el.textContent].filter(Boolean).join(' ');
+    const style = doc.defaultView.getComputedStyle(el);
+    const interactive = /^(BUTTON|A|INPUT)$/.test(el.tagName) ||
+      el.getAttribute('role') === 'button' || el.hasAttribute('onclick') ||
+      el.hasAttribute('tabindex') || style.cursor === 'pointer';
+    const reactionNamed = /(like|dislike|curtir|descurtir|gostei|n[aã]o\s+gostei|thumb|reaction|rea[cç][aã]o)/i.test(signature);
+    return interactive || reactionNamed;
+  });
+
+  // Em estruturas com botão + ícone + contador, conserva o elemento externo
+  // que representa a área clicável, evitando medir só o texto interno.
+  let actions = visualCandidates.filter(el => !visualCandidates.some(other => {
+    if (other === el || !other.contains(el)) return false;
+    const outer = other.getBoundingClientRect();
+    const inner = el.getBoundingClientRect();
+    return outer.width >= inner.width && outer.height >= inner.height;
+  }));
+
+  // Alguns canais usam divs sem role/onclick. Nesse caso, procura os filhos
+  // visíveis com dimensões de botão e escolhe o bloco de reações mais à direita.
   if (!actions.length) {
-    actions = Array.from(likeBar.children).filter(isVisible);
+    actions = Array.from(likeBar.querySelectorAll('*')).filter(el => {
+      if (el.closest('#mptvInlineAuthControl') || !isVisible(el)) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width >= 24 && rect.height >= 20 &&
+        rect.width <= maxActionWidth && rect.height <= maxActionHeight;
+    });
   }
   if (!actions.length) {
     const barRect = likeBar.getBoundingClientRect();
-    // Não usar a borda direita de uma barra que se estende por todo o player:
-    // isso colocaria a conta fora da tela, em vez de ao lado dos botões.
-    if (barRect.width < frameWidth * 0.6) actions = [likeBar];
+    if (barRect.width >= 18 && barRect.width <= maxActionWidth &&
+        barRect.height >= 18 && barRect.height <= maxActionHeight) actions = [likeBar];
   }
   if (!actions.length) {
     fallback();
@@ -674,66 +708,11 @@ function setupMptvInlineAuth(doc) {
           <button id="mptvInlineLogout" type="button" style="width:100%;border:0;border-radius:6px;background:#c0392b;color:#fff;padding:9px 10px;font-size:13px;font-weight:800;cursor:pointer;">DESCONECTAR</button>
         </div>`;
 
-      const positionAuthControl = () => {
-        const currentLikeBar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
-        const currentControl = doc.getElementById('mptvInlineAuthControl');
-        if (!currentLikeBar || !currentControl) return;
-
-        // O container de curtidas pode ocupar a largura inteira do player.
-        // Por isso, usar seu rect.right posicionava o login sobre os próprios
-        // botões. Medimos os botões visíveis reais dentro dele.
-        const visibleButtons = Array.from(currentLikeBar.querySelectorAll('button,[role="button"],a'))
-          .filter(el => {
-            if (el.closest('#mptvInlineAuthControl')) return false;
-            const style = frameWindow.getComputedStyle(el);
-            const rect = el.getBoundingClientRect();
-            return style.display !== 'none' && style.visibility !== 'hidden' &&
-              rect.width > 0 && rect.height > 0;
-          });
-
-        const targetRects = visibleButtons.length
-          ? visibleButtons.map(el => el.getBoundingClientRect())
-          : [currentLikeBar.getBoundingClientRect()];
-
-        const actionsRight = Math.max(...targetRects.map(rect => rect.right));
-        const actionsTop = Math.min(...targetRects.map(rect => rect.top));
-        const actionsBottom = Math.max(...targetRects.map(rect => rect.bottom));
-
-        const previousShift = Number(currentLikeBar.dataset.mptvAuthShift || 0);
-        const baseRight = actionsRight + previousShift;
-        const baseTop = actionsTop;
-        const controlRect = currentControl.getBoundingClientRect();
-        const controlWidth = Math.max(controlRect.width, 44);
-        const controlHeight = Math.max(controlRect.height, 44);
-        // Reserva espaço suficiente entre o último botão de curtida e o avatar.
-        const gap = 18;
-        const rightEdge = frameWindow.innerWidth - 16;
-
-        // Se o conjunto não couber, desloca somente a barra de ações para a
-        // esquerda. O login fica sempre depois do último botão visível.
-        const shiftLeft = Math.max(0, baseRight + gap + controlWidth - rightEdge);
-        if (!currentLikeBar.dataset.mptvAuthBaseTransform) {
-          currentLikeBar.dataset.mptvAuthBaseTransform = currentLikeBar.style.transform || '';
-        }
-        const baseTransform = currentLikeBar.dataset.mptvAuthBaseTransform;
-        currentLikeBar.style.transform = `${baseTransform} translateX(${-shiftLeft}px)`.trim();
-        currentLikeBar.dataset.mptvAuthShift = String(shiftLeft);
-
-        currentControl.style.left = `${Math.round(baseRight - shiftLeft + gap)}px`;
-        currentControl.style.top = `${Math.round(baseTop + ((actionsBottom - actionsTop) - controlHeight) / 2)}px`;
-      };
-      positionAuthControl();
-      if (!doc.documentElement.dataset.mptvAuthPositionListener) {
-        doc.documentElement.dataset.mptvAuthPositionListener = '1';
-        frameWindow.addEventListener('resize', positionAuthControl, {passive:true});
-        frameWindow.addEventListener('scroll', positionAuthControl, {passive:true});
-      }
-      frameWindow.requestAnimationFrame(positionAuthControl);
-      // Recalcula depois que o navegador aplicar display:inline-flex e dimensões
-      // reais do botão FAZER LOGIN/avatar.
-      frameWindow.setTimeout(positionAuthControl, 80);
-      frameWindow.setTimeout(positionAuthControl, 300);
-
+      // A autenticação visível pertence à moldura principal. O controle
+      // interno deste iframe fica oculto pelo estilo do player e não deve
+      // reposicionar nem transformar a barra Curtir/Descurtir. Havia uma
+      // segunda rotina fazendo isso e sobrescrevendo a posição da moldura.
+      const positionAuthControl = () => {};
 
       const loginButton = doc.getElementById('mptvInlineLogin');
       const avatarButton = doc.getElementById('mptvInlineAvatarButton');
