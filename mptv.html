@@ -17,7 +17,6 @@
     #subscriptionGateButton{min-width:190px;min-height:58px;padding:14px 34px;border:0;border-radius:10px;background:#55a3fc;color:#fff;font-size:21px;font-weight:900;letter-spacing:.5px;cursor:pointer;box-shadow:0 5px 22px rgba(0,0,0,.35)}
     #subscriptionGateButton:active{transform:scale(.98)}
     #subscriptionGateButton:disabled{opacity:.65;cursor:wait}
-    #subscriptionGateHint{margin:0;color:#c9c9c9;font-size:13px;line-height:1.4}
     @media(max-width:560px){#subscriptionGate{padding:18px}#subscriptionGateMessage{font-size:clamp(20px,6vw,30px)}#subscriptionGateButton{min-width:170px;min-height:54px;font-size:19px}}
     #channelLabel{position:fixed;z-index:2147483001;top:14px;left:50%;transform:translateX(-50%);color:#ddc976;font-size:27px;font-weight:800;letter-spacing:.8px;text-align:center;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.95);opacity:0;pointer-events:none;transition:opacity .25s}
     #channelControls{position:fixed;z-index:2147483002;right:max(16px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;opacity:0;pointer-events:none;transition:opacity .25s}
@@ -130,7 +129,6 @@
     <div id="subscriptionGateCard">
       <p id="subscriptionGateMessage">Assine para liberar os canais sem renovação automática</p>
       <button id="subscriptionGateButton" type="button">ASSINAR</button>
-      <p id="subscriptionGateHint">Escolha o período de acesso na próxima tela.</p>
     </div>
   </section>
 
@@ -299,15 +297,10 @@ window.addEventListener('message', event => {
     mptvPremiumActive = data.active === true && mptvPremiumExpiresAt > Date.now();
     const button = $('subscriptionGateButton');
     if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
-    const hint = $('subscriptionGateHint');
-    if (hint) hint.textContent = mptvPremiumActive
-      ? 'Assinatura Premium ativa.'
-      : 'Escolha o período de acesso na próxima tela.';
     applySubscriptionGate();
   } else if (data.type === 'MPTV_PURCHASE_FLOW_CLOSED' || data.type === 'MPTV_PURCHASE_FAILED') {
     const button = $('subscriptionGateButton');
     if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
-    if (data.message) { const hint = $('subscriptionGateHint'); if (hint) hint.textContent = String(data.message); }
   }
 });
 
