@@ -19,7 +19,7 @@
     #subscriptionGateButton:disabled{opacity:.65;cursor:wait}
 
     /* Conta MPTV: pertence à moldura principal, não ao iframe do canal. */
-    #mptvAccountControl{display:flex!important;position:fixed;z-index:2147483004;top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));align-items:center;justify-content:flex-end;gap:8px;pointer-events:auto}
+    #mptvAccountControl{display:flex!important;position:fixed;z-index:2147483004;top:max(14px,env(safe-area-inset-top));left:auto;right:max(16px,env(safe-area-inset-right));align-items:center;justify-content:flex-end;gap:10px;pointer-events:auto;transform:none!important}
     #mptvLoginButton{border:1px solid rgba(255,255,255,.35);border-radius:9px;background:#176fc1;color:#fff;padding:10px 14px;min-height:42px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.45)}
     #mptvAvatarButton{display:none;width:44px;height:44px;padding:0;border:2px solid #55a3fc;border-radius:50%;overflow:hidden;background:#252d3a;color:#fff;font-size:17px;font-weight:800;cursor:pointer;align-items:center;justify-content:center;box-shadow:0 3px 14px rgba(0,0,0,.55)}
     #mptvAvatarButton img{display:none;width:100%;height:100%;object-fit:cover}
@@ -382,6 +382,7 @@ function renderMptvAccount(user) {
     login.style.display = 'inline-flex';
     avatar.style.display = 'none';
     if (menu) menu.style.display = 'none';
+    requestAnimationFrame(positionMptvAccountControl);
     return;
   }
   login.style.display = 'none';
@@ -397,7 +398,91 @@ function renderMptvAccount(user) {
   }
   $('mptvAccountName').textContent = user.displayName || 'Conta Google';
   $('mptvAccountEmail').textContent = user.email || '';
+  requestAnimationFrame(positionMptvAccountControl);
 }
+
+// Posiciona o controle da conta usando os retângulos REAIS dos botões de
+// curtir/descurtir dentro do iframe. Converte as coordenadas para a janela
+// principal e, se faltar espaço à direita, desloca a barra de reações para
+// a esquerda antes de colocar o avatar/login no espaço liberado.
+let mptvAccountPositionObserver = null;
+let mptvAccountPositionResizeObserver = null;
+let mptvAccountPositionFrame = 0;
+let mptvAccountPositionDoc = null;
+function positionMptvAccountControl() {
+  const frame = $('playerFrame');
+  const account = $('mptvAccountControl');
+  if (!frame || !account) return;
+  let doc, childWindow;
+  try { doc = frame.contentDocument; childWindow = frame.contentWindow; } catch (_) { return; }
+  if (!doc || !childWindow || !doc.body) return;
+  const likeBar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
+  if (!likeBar) return;
+
+  const baseTransformKey = 'mptvAccountBaseTransform';
+  if (!likeBar.hasAttribute('data-mptv-account-base-transform')) likeBar.dataset[baseTransformKey] = likeBar.style.transform || '';
+  const baseTransform = likeBar.dataset[baseTransformKey];
+  // Sempre mede a posição original, evitando acumular deslocamentos a cada resize.
+  likeBar.style.transform = baseTransform;
+
+  const visibleActions = Array.from(likeBar.querySelectorAll('button,[role="button"],a,[onclick]'))
+    .filter(el => {
+      const style = childWindow.getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      return style.display !== 'none' && style.visibility !== 'hidden' &&
+        Number(style.opacity || 1) > 0 && rect.width > 0 && rect.height > 0;
+    });
+  const measuredRects = visibleActions.length
+    ? visibleActions.map(el => el.getBoundingClientRect())
+    : [likeBar.getBoundingClientRect()];
+  const actionsRight = Math.max(...measuredRects.map(r => r.right));
+  const actionsTop = Math.min(...measuredRects.map(r => r.top));
+  const actionsBottom = Math.max(...measuredRects.map(r => r.bottom));
+  const accountRect = account.getBoundingClientRect();
+  const accountWidth = Math.max(accountRect.width, 44);
+  const accountHeight = Math.max(accountRect.height, 44);
+  const gap = 12;
+  const viewportWidth = doc.documentElement.clientWidth || childWindow.innerWidth;
+  const safeRight = Math.max(0, viewportWidth - 10);
+  const shiftLeft = Math.max(0, actionsRight + gap + accountWidth - safeRight);
+  if (shiftLeft > 0) likeBar.style.transform = `${baseTransform} translateX(${-shiftLeft}px)`.trim();
+
+  const frameRect = frame.getBoundingClientRect();
+  const left = frameRect.left + actionsRight - shiftLeft + gap;
+  const top = frameRect.top + actionsTop + ((actionsBottom - actionsTop) - accountHeight) / 2;
+  account.style.position = 'fixed';
+  account.style.left = `${Math.round(left)}px`;
+  account.style.top = `${Math.round(top)}px`;
+  account.style.right = 'auto';
+  account.style.bottom = 'auto';
+  account.style.transform = 'none';
+  account.style.gap = '10px';
+}
+function scheduleMptvAccountPosition() {
+  if (mptvAccountPositionFrame) cancelAnimationFrame(mptvAccountPositionFrame);
+  mptvAccountPositionFrame = requestAnimationFrame(() => {
+    mptvAccountPositionFrame = 0;
+    positionMptvAccountControl();
+  });
+}
+function observeMptvAccountPosition(doc) {
+  if (!doc || !doc.defaultView || !doc.body) return;
+  if (mptvAccountPositionObserver) mptvAccountPositionObserver.disconnect();
+  if (mptvAccountPositionResizeObserver) mptvAccountPositionResizeObserver.disconnect();
+  mptvAccountPositionDoc = doc;
+  const childWindow = doc.defaultView;
+  const schedule = () => scheduleMptvAccountPosition();
+  mptvAccountPositionObserver = new childWindow.MutationObserver(schedule);
+  mptvAccountPositionObserver.observe(doc.body, { childList:true, subtree:true, attributes:true, attributeFilter:['class','hidden'] });
+  const likeBar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
+  if (likeBar && childWindow.ResizeObserver) {
+    mptvAccountPositionResizeObserver = new childWindow.ResizeObserver(schedule);
+    mptvAccountPositionResizeObserver.observe(likeBar);
+  }
+  childWindow.addEventListener('resize', schedule, { passive:true });
+  schedule();
+}
+window.addEventListener('resize', scheduleMptvAccountPosition, { passive:true });
 
 function launchSubscriptionModal() {
   const button = $('subscriptionGateButton');
@@ -659,6 +744,7 @@ function attachMptvPlayerAuthenticationObserver() {
     const frame = $('playerFrame');
     const frameWindow = frame && frame.contentWindow;
     const doc = frame && frame.contentDocument;
+    if (doc) observeMptvAccountPosition(doc);
 
     // O cancelamento é tratado em captura para funcionar mesmo se algum
     // script do HTML do canal tiver substituído ou interrompido o clique.
@@ -1254,6 +1340,7 @@ function openChannel(channelId) {
   $('playerFrame').onload = function() {
     injectPlayerOnlyStyle();
     attachMptvPlayerAuthenticationObserver();
+    scheduleMptvAccountPosition();
     // Só agora a programação do iframe pertence ao canal recém-selecionado.
     broadcastProgramSyncEnabled = true;
     $('loading').style.display = 'none';
