@@ -365,6 +365,10 @@ function setupMptvInlineAuth(doc) {
         control.id = 'mptvInlineAuthControl';
         control.style.cssText = 'position:relative;display:flex;align-items:center;flex:0 0 auto;margin-left:2px;z-index:10002;';
         likeBar.appendChild(control);
+      } else {
+        // O controle já existe: não recriar seus elementos a cada mutação.
+        // Isso evita um ciclo infinito com o MutationObserver do player.
+        return true;
       }
       control.innerHTML = `
         <button id="mptvInlineLogin" type="button" style="display:none;border:0;border-radius:7px;background:#55a3fc;color:#fff;font-size:13px;font-weight:800;padding:9px 12px;min-height:36px;white-space:nowrap;cursor:pointer;">FAZER LOGIN</button>
