@@ -19,7 +19,7 @@
     #subscriptionGateButton:disabled{opacity:.65;cursor:wait}
 
     /* Conta MPTV: pertence à moldura principal, não ao iframe do canal. */
-    #mptvAccountControl{display:flex!important;position:fixed!important;z-index:2147483004!important;top:max(14px,env(safe-area-inset-top))!important;left:auto!important;right:max(16px,env(safe-area-inset-right))!important;bottom:auto!important;align-items:center;justify-content:flex-end;gap:10px;pointer-events:auto;transform:none!important}
+    #mptvAccountControl{display:flex!important;position:fixed!important;z-index:2147483004!important;top:14px!important;left:auto!important;right:16px!important;bottom:auto!important;margin:0!important;align-items:center;justify-content:flex-end;gap:10px;pointer-events:auto;transform:none!important;translate:none!important;width:max-content!important;max-width:calc(100vw - 32px)!important}
     #mptvLoginButton{border:1px solid rgba(255,255,255,.35);border-radius:9px;background:#176fc1;color:#fff;padding:10px 14px;min-height:42px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.45)}
     #mptvAvatarButton{display:none;width:44px;height:44px;padding:0;border:2px solid #55a3fc;border-radius:50%;overflow:hidden;background:#252d3a;color:#fff;font-size:17px;font-weight:800;cursor:pointer;align-items:center;justify-content:center;box-shadow:0 3px 14px rgba(0,0,0,.55)}
     #mptvAvatarButton img{display:none;width:100%;height:100%;object-fit:cover}
@@ -408,37 +408,62 @@ let mptvAccountPositionObserver = null;
 let mptvAccountPositionResizeObserver = null;
 let mptvAccountPositionFrame = 0;
 let mptvAccountPositionDoc = null;
+let mptvAccountLockObserver = null;
+let mptvAccountBodyObserver = null;
+
 function positionMptvAccountControl() {
   const account = $('mptvAccountControl');
   if (!account) return;
 
-  // Posição única e definitiva desde o primeiro frame: canto superior direito
-  // da moldura. Não mede o iframe, a barra de curtidas nem espera "Ligar TV".
-  // Assim, o controle não pode saltar para o centro/esquerda durante o arranque.
-  account.style.setProperty('display', 'flex', 'important');
-  account.style.setProperty('position', 'fixed', 'important');
-  account.style.setProperty('top', 'max(14px, env(safe-area-inset-top))', 'important');
-  account.style.setProperty('right', 'max(16px, env(safe-area-inset-right))', 'important');
-  account.style.setProperty('left', 'auto', 'important');
-  account.style.setProperty('bottom', 'auto', 'important');
-  account.style.setProperty('transform', 'none', 'important');
-  account.style.setProperty('z-index', '2147483004', 'important');
+  // O controle da conta pertence somente a esta moldura e fica preso no topo direito.
+  if (account.parentElement !== document.body) document.body.appendChild(account);
+
+  const fixedPosition = {
+    display: 'flex', position: 'fixed', top: '14px', right: '16px',
+    left: 'auto', bottom: 'auto', margin: '0', transform: 'none',
+    translate: 'none', zIndex: '2147483004', width: 'max-content',
+    maxWidth: 'calc(100vw - 32px)', pointerEvents: 'auto'
+  };
+  for (const [property, value] of Object.entries(fixedPosition)) {
+    if (account.style.getPropertyValue(property) !== value ||
+        account.style.getPropertyPriority(property) !== 'important') {
+      account.style.setProperty(property, value, 'important');
+    }
+  }
+}
+
+function lockMptvAccountPosition() {
+  const account = $('mptvAccountControl');
+  if (!account) return;
+  positionMptvAccountControl();
+
+  // Corrige imediatamente qualquer script que tente centralizar o controle.
+  if (!mptvAccountLockObserver) {
+    mptvAccountLockObserver = new MutationObserver(() => positionMptvAccountControl());
+    mptvAccountLockObserver.observe(account, { attributes: true, attributeFilter: ['style', 'class'] });
+  }
+  if (!mptvAccountBodyObserver && document.body) {
+    mptvAccountBodyObserver = new MutationObserver(() => {
+      if (account.parentElement !== document.body) positionMptvAccountControl();
+    });
+    mptvAccountBodyObserver.observe(document.body, { childList: true });
+  }
 }
 
 function scheduleMptvAccountPosition() {
   if (mptvAccountPositionFrame) cancelAnimationFrame(mptvAccountPositionFrame);
   mptvAccountPositionFrame = requestAnimationFrame(() => {
     mptvAccountPositionFrame = 0;
-    positionMptvAccountControl();
+    lockMptvAccountPosition();
   });
 }
 function observeMptvAccountPosition(doc) {
-  // Mantido para compatibilidade com os chamadores antigos. A posição da
-  // conta é fixa na moldura principal e não acompanha elementos do iframe.
   if (doc && doc.defaultView) doc.defaultView.addEventListener('resize', scheduleMptvAccountPosition, { passive:true });
   scheduleMptvAccountPosition();
 }
 window.addEventListener('resize', scheduleMptvAccountPosition, { passive:true });
+document.addEventListener('DOMContentLoaded', lockMptvAccountPosition, { once:true });
+lockMptvAccountPosition();
 
 function launchSubscriptionModal() {
   const button = $('subscriptionGateButton');
@@ -1166,31 +1191,37 @@ function suppressLegacyChannelLogin(doc) {
     const modal = doc.getElementById('loginOverlayChannel');
     const selector = [
       '#loginButtonChannel', '.loginButtonChannel',
-      '[id*="loginButton" i]', '[class*="loginButton" i]',
-      '[id*="login-btn" i]', '[class*="login-btn" i]',
-      'button', 'a', '[role="button"]',
-      'input[type="button"]', 'input[type="submit"]',
-      '[onclick]'
+      '[id*="login" i]', '[class*="login" i]',
+      '[id*="sign-in" i]', '[class*="sign-in" i]',
+      '[id*="auth" i]', '[class*="auth" i]',
+      '[id*="account" i]', '[class*="account" i]',
+      '[id*="profile" i]', '[class*="profile" i]',
+      '[id*="avatar" i]', '[class*="avatar" i]',
+      '[id*="user" i]', '[class*="user" i]',
+      '[id*="google" i]', '[class*="google" i]',
+      '[id*="user-menu" i]', '[class*="user-menu" i]',
+      '[aria-label*="login" i]', '[aria-label*="entrar" i]',
+      '[aria-label*="conta" i]', '[aria-label*="account" i]',
+      '[title*="login" i]', '[title*="conta" i]', '[title*="account" i]',
+      '[data-auth]', '[data-account]', '[data-user-menu]',
+      'button', 'a', '[role="button"]', '[tabindex]',
+      'input[type="button"]', 'input[type="submit"]', '[onclick]'
     ].join(',');
 
     doc.querySelectorAll(selector).forEach(el => {
-      // Os controles dentro do modal original precisam continuar funcionais.
+      // O modal original de autenticação continua funcionando.
       if (modal && (el === modal || modal.contains(el))) return;
-      if (el.id === 'mptvAccountControl' || el.id === 'mptvLoginButton' ||
-          el.id === 'mptvAvatarButton') return;
-
-      const idClass = `${el.id || ''} ${typeof el.className === 'string' ? el.className : ''}`;
+      const idClass = `${el.id || ''} ${typeof el.className === 'string' ? el.className : ''} ${el.getAttribute('data-auth') || ''} ${el.getAttribute('data-account') || ''}`;
       const labelParts = [
         el.getAttribute('aria-label'), el.getAttribute('title'),
         el.getAttribute('data-title'), el.getAttribute('data-tooltip'),
-        el.value, el.innerText, el.textContent
+        el.getAttribute('alt'), el.value, el.innerText, el.textContent
       ].filter(Boolean).map(value => String(value).replace(/\s+/g, ' ').trim());
 
-      const identifiedByName = /login|log[-_ ]?in|sign[-_ ]?in|auth(?:entication)?[-_ ]?(?:button|control)|entrar|fazer[-_ ]?login/i.test(idClass);
-      const identifiedByLabel = labelParts.some(label => /^(?:fazer\s+login|login|entrar|sign\s*in|log\s*in|conectar|acessar(?:\s+conta)?)(?:\b|$)/i.test(label));
+      const identifiedByName = /login|log[-_ ]?in|sign[-_ ]?in|auth|account|profile|avatar|user|google|entrar|fazer[-_ ]?login|conta|perfil/i.test(idClass);
+      const identifiedByLabel = labelParts.some(label => /(?:fazer\s+login|login|entrar|sign\s*in|log\s*in|conectar|acessar(?:\s+conta)?|minha\s+conta|conta|account|profile|perfil|usu[aá]rio|user\s+account)/i.test(label));
       if (!identifiedByName && !identifiedByLabel) return;
 
-      // Aplica apenas quando necessário para não criar ciclos no MutationObserver.
       if (el.style.getPropertyValue('display') !== 'none' || el.style.getPropertyPriority('display') !== 'important') {
         el.style.setProperty('display', 'none', 'important');
       }
@@ -1209,14 +1240,13 @@ function suppressLegacyChannelLogin(doc) {
     if (Observer) {
       const observer = new Observer(() => hideLegacyLoginElements());
       observer.observe(doc.documentElement || doc.body, {
-        childList: true, subtree: true, attributes: true,
-        attributeFilter: ['id', 'class', 'style', 'hidden', 'aria-label', 'title']
+        childList: true, subtree: true, attributes: true, characterData: true,
+        attributeFilter: ['id', 'class', 'style', 'hidden', 'aria-label', 'title', 'alt', 'role', 'data-auth', 'data-account', 'data-user-menu']
       });
       mptvLegacyLoginObservers.set(doc, observer);
     }
   }
 }
-
 function injectPlayerOnlyStyle() {
   const frame = $('playerFrame');
   try {
@@ -1237,7 +1267,7 @@ function injectPlayerOnlyStyle() {
         body>*:not(#mainContent):not(#ageGateOverlay):not(#ageBlockOverlay):not(#loginOverlayChannel):not(script):not(style){display:none!important}
         /* O login nativo do canal fica oculto em todos os estados; a moldura
            MPTV mantém um único botão de conta no lado direito da tela. */
-        #loginButtonChannel,.loginButtonChannel,[id="loginButtonChannel"],#mptvInlineAuthControl,#mptvInlineLogin,#mptvInlineAvatarButton{display:none!important;visibility:hidden!important;pointer-events:none!important}
+        #loginButtonChannel,.loginButtonChannel,[id="loginButtonChannel"],#mptvAccountControl,#mptvLoginButton,#mptvAvatarButton,#mptvAccountMenu,#mptvInlineAuthControl,#mptvInlineLogin,#mptvInlineAvatarButton{display:none!important;visibility:hidden!important;pointer-events:none!important}
         #mainContent{display:block!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important;background:#000!important}
         #mainContent>.container{display:block!important;width:100%!important;height:100%!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#000!important}
         #mainContent .container>:not(.video-wrapper){display:none!important}
