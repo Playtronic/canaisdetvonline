@@ -417,6 +417,13 @@ function setupMptvInlineAuth(doc) {
     };
 
     const renderUser = user => {
+      // O modal de login pertence ao HTML do canal. Fechá-lo somente depois
+      // que o Firebase confirmar a autenticação neste mesmo iframe.
+      if (user) {
+        const loginOverlay = doc.getElementById('loginOverlayChannel');
+        if (loginOverlay) loginOverlay.style.setProperty('display', 'none', 'important');
+        checkPendingMptvPurchaseAfterLogin(user);
+      }
       if (!installControl()) return;
       const login = doc.getElementById('mptvInlineLogin');
       const avatar = doc.getElementById('mptvInlineAvatarButton');
@@ -447,11 +454,23 @@ function setupMptvInlineAuth(doc) {
 
     renderUser(auth.currentUser);
     mptvInlineAuthUnsubscribe = auth.onAuthStateChanged(renderUser, error => console.warn('[MPTV AUTH] Erro ao observar login:', error));
-    mptvInlineAuthObserver = new frameWindow.MutationObserver(() => {
-      if (installControl()) renderUser(auth.currentUser);
-    });
-    const wrapper = doc.querySelector('#mainContent .video-wrapper') || doc.body;
-    mptvInlineAuthObserver.observe(wrapper, { childList: true, subtree: true });
+    // Só observar até o controle de autenticação existir. Observar toda a
+    // árvore do player e redesenhar o avatar a cada mutação criava um ciclo
+    // contínuo de alterações no DOM, consumindo CPU e travando a página.
+    if (!doc.getElementById('mptvInlineAuthControl')) {
+      const wrapper = doc.querySelector('#mainContent .video-wrapper') || doc.body;
+      mptvInlineAuthObserver = new frameWindow.MutationObserver(() => {
+        if (doc.getElementById('mptvInlineAuthControl')) {
+          mptvInlineAuthObserver.disconnect();
+          return;
+        }
+        if (installControl()) {
+          mptvInlineAuthObserver.disconnect();
+          renderUser(auth.currentUser);
+        }
+      });
+      mptvInlineAuthObserver.observe(wrapper, { childList: true, subtree: true });
+    }
   } catch (error) {
     console.warn('[MPTV AUTH] Não foi possível instalar o avatar de autenticação:', error);
   }
@@ -898,13 +917,13 @@ function injectPlayerOnlyStyle() {
         #mainContent{display:block!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important;background:#000!important}
         #mainContent>.container{display:block!important;width:100%!important;height:100%!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#000!important}
         #mainContent .container>:not(.video-wrapper){display:none!important}
-        #mainContent .video-wrapper{display:block!important;position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:min(100vw,calc(100vh*16/9))!important;height:min(100vh,calc(100vw*9/16))!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;aspect-ratio:16/9!important;background:#000!important;border:0!important;border-radius:0!important;overflow:hidden!important}
+        #mainContent .video-wrapper{display:block!important;position:fixed!important;inset:0!important;left:0!important;top:0!important;transform:none!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;aspect-ratio:auto!important;background:#000!important;border:0!important;border-radius:0!important;overflow:hidden!important}
         #mainContent .video-wrapper video,#mainContent .video-wrapper iframe,#mainContent .video-wrapper .youtube-container{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important}
         #mainContent .video-wrapper .custom-controls{z-index:30!important}
         #mainContent .video-wrapper .like-dislike-container{z-index:40!important}
         #mainContent .video-wrapper .volume-control,#mainContent .video-wrapper .volume-controls,#mainContent .video-wrapper .volume-btn,#mainContent .video-wrapper .volume-slider,#mainContent .video-wrapper [class*=volume i],#mainContent .video-wrapper [id*=volume i],#mainContent .video-wrapper .fullscreen-button,#mainContent .video-wrapper .fullscreen-btn,#mainContent .video-wrapper [class*=fullscreen i],#mainContent .video-wrapper [id*=fullscreen i],#mainContent .video-wrapper [class*=full-screen i],#mainContent .video-wrapper [id*=full-screen i],#mainContent .video-wrapper [title*=volume i],#mainContent .video-wrapper [aria-label*=volume i],#mainContent .video-wrapper [title*=tela cheia i],#mainContent .video-wrapper [aria-label*=tela cheia i],#mainContent .video-wrapper [title*=fullscreen i],#mainContent .video-wrapper [aria-label*=fullscreen i]{display:none!important}
         #smartlinkOverlay{display:none!important;visibility:hidden!important;pointer-events:none!important}
-        @media(max-width:560px){#mainContent .video-wrapper{width:min(100vw,calc(100vh*16/9))!important;height:min(100vh,calc(100vw*9/16))!important}}
+        @media(max-width:560px){#mainContent .video-wrapper{width:100vw!important;height:100vh!important}}
       `;
       doc.head.appendChild(style);
     }
