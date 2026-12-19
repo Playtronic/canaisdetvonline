@@ -476,7 +476,7 @@ function setupMptvInlineAuth(doc) {
       }
       control.innerHTML = `
         <button id="mptvInlineLogin" type="button" style="display:none;border:0;border-radius:7px;background:#55a3fc;color:#fff;font-size:13px;font-weight:800;padding:9px 12px;min-height:36px;white-space:nowrap;cursor:pointer;">FAZER LOGIN</button>
-        <button id="mptvInlineAvatarButton" type="button" aria-label="Conta Google" style="display:none;width:38px;height:38px;padding:0;border:2px solid #55a3fc;border-radius:50%;overflow:hidden;background:#252d3a;cursor:pointer;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:800;">
+        <button id="mptvInlineAvatarButton" type="button" aria-label="Conta Google" style="display:none;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:2px solid #55a3fc;border-radius:50%;overflow:hidden;background:#252d3a;cursor:pointer;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:800;">
           <img id="mptvInlineAvatarImage" alt="Avatar da conta Google" style="display:none;width:100%;height:100%;object-fit:cover;border-radius:50%;">
           <span id="mptvInlineAvatarFallback">G</span>
         </button>
@@ -515,10 +515,11 @@ function setupMptvInlineAuth(doc) {
         const baseRight = actionsRight + previousShift;
         const baseTop = actionsTop;
         const controlRect = currentControl.getBoundingClientRect();
-        const controlWidth = Math.max(controlRect.width, 38);
-        const controlHeight = Math.max(controlRect.height, 38);
-        const gap = 9;
-        const rightEdge = frameWindow.innerWidth - 10;
+        const controlWidth = Math.max(controlRect.width, 44);
+        const controlHeight = Math.max(controlRect.height, 44);
+        // Reserva espaço suficiente entre o último botão de curtida e o avatar.
+        const gap = 18;
+        const rightEdge = frameWindow.innerWidth - 16;
 
         // Se o conjunto não couber, desloca somente a barra de ações para a
         // esquerda. O login fica sempre depois do último botão visível.
