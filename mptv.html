@@ -200,6 +200,9 @@ const MPTV_BRIDGE_VERSION = 1;
 let mptvPremiumActive = false;
 let mptvPremiumExpiresAt = 0;
 let mptvConstructReadySent = false;
+let mptvPurchasePendingAuthentication = false;
+let mptvPlayerAuthUnsubscribe = null;
+let mptvParentAuthUnsubscribe = null;
 
 function premiumChannelCount() {
   return channels.filter(channel => channelNumberMap.get(channel.channelId) !== 0).length; // Canal 00 permanece gratuito.
@@ -262,7 +265,45 @@ function applySubscriptionGate() {
   gate.classList.toggle('visible', shouldBlock);
 }
 
-function requestSubscriptionPurchase() {
+function getMptvAuthenticatedUser() {
+  try {
+    const user = firebase.auth().currentUser;
+    if (user) return user;
+  } catch (_) {}
+  try {
+    const frameWindow = $('playerFrame').contentWindow;
+    if (frameWindow && frameWindow.firebase && frameWindow.firebase.auth) {
+      return frameWindow.firebase.auth().currentUser || null;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function openExistingChannelLogin() {
+  const button = $('subscriptionGateButton');
+  if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
+  try {
+    const doc = $('playerFrame').contentDocument;
+    if (!doc) return false;
+    const loginOverlay = doc.getElementById('loginOverlayChannel');
+    if (loginOverlay) {
+      loginOverlay.style.setProperty('display', 'flex', 'important');
+      return true;
+    }
+    const loginButton = doc.getElementById('loginButtonChannel');
+    if (loginButton) {
+      loginButton.style.setProperty('display', 'block', 'important');
+      loginButton.click();
+      return true;
+    }
+  } catch (error) {
+    console.warn('[MPTV PREMIUM] Não foi possível abrir a autenticação existente do canal:', error);
+  }
+  console.warn('[MPTV PREMIUM] Tela de autenticação existente não encontrada no canal atual.');
+  return false;
+}
+
+function launchSubscriptionModal() {
   const button = $('subscriptionGateButton');
   if (button) {
     button.disabled = true;
@@ -274,10 +315,12 @@ function requestSubscriptionPurchase() {
     currentChannelName: channel ? channel.name : null,
     totalChannels: channels.length,
     premiumChannels: premiumChannelCount(),
+    authenticated: true,
+    uid: getMptvAuthenticatedUser().uid,
     plans: [
       { key: '30d', days: 30, priceHintBRL: 6.90 },
-      { key: '90d', days: 90 },
-      { key: '180d', days: 180 },
+      { key: '90d', days: 90, priceHintBRL: 17.90 },
+      { key: '180d', days: 180, priceHintBRL: 29.90 },
       { key: '365d', days: 365, priceHintBRL: 49.90 }
     ]
   });
@@ -285,6 +328,54 @@ function requestSubscriptionPurchase() {
     button.disabled = false;
     button.textContent = 'ASSINAR';
   }
+}
+
+function requestSubscriptionPurchase() {
+  if (!getMptvAuthenticatedUser()) {
+    mptvPurchasePendingAuthentication = true;
+    openExistingChannelLogin();
+    return;
+  }
+  mptvPurchasePendingAuthentication = false;
+  launchSubscriptionModal();
+}
+
+function checkPendingMptvPurchaseAfterLogin(user) {
+  if (!user || !mptvPurchasePendingAuthentication) return;
+  mptvPurchasePendingAuthentication = false;
+  launchSubscriptionModal();
+}
+
+function attachMptvPlayerAuthenticationObserver() {
+  try {
+    if (mptvPlayerAuthUnsubscribe) mptvPlayerAuthUnsubscribe();
+    const frameWindow = $('playerFrame').contentWindow;
+    if (frameWindow && frameWindow.firebase && frameWindow.firebase.auth) {
+      mptvPlayerAuthUnsubscribe = frameWindow.firebase.auth().onAuthStateChanged(user => {
+        checkPendingMptvPurchaseAfterLogin(user);
+      });
+    }
+    const doc = $('playerFrame').contentDocument;
+    const closeLogin = doc && doc.getElementById('closeLoginBtnChannel');
+    if (closeLogin && !closeLogin.dataset.mptvPendingHandler) {
+      closeLogin.dataset.mptvPendingHandler = '1';
+      closeLogin.addEventListener('click', () => {
+        mptvPurchasePendingAuthentication = false;
+        const button = $('subscriptionGateButton');
+        if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
+      });
+    }
+  } catch (error) {
+    console.warn('[MPTV PREMIUM] Não foi possível acompanhar o login do canal:', error);
+  }
+}
+
+try {
+  mptvParentAuthUnsubscribe = firebase.auth().onAuthStateChanged(user => {
+    checkPendingMptvPurchaseAfterLogin(user);
+  });
+} catch (error) {
+  console.warn('[MPTV PREMIUM] Não foi possível acompanhar a autenticação Firebase:', error);
 }
 
 window.addEventListener('message', event => {
@@ -804,6 +895,7 @@ function openChannel(channelId) {
   $('playerFrame').dataset.autoStartPending = '';
   $('playerFrame').onload = function() {
     injectPlayerOnlyStyle();
+    attachMptvPlayerAuthenticationObserver();
     // Só agora a programação do iframe pertence ao canal recém-selecionado.
     broadcastProgramSyncEnabled = true;
     $('loading').style.display = 'none';
