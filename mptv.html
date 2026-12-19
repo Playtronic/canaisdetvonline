@@ -479,17 +479,30 @@ function positionMptvAccountControl() {
   const gap = 16;
   const safeRight = Math.min(window.innerWidth, frameRect.right) - 12;
   const actionsRightInParent = frameRect.left + actionsRect.right;
-  const shiftLeft = Math.max(0, actionsRightInParent + gap + accountWidth - safeRight);
+  const maxAccountLeft = Math.max(frameRect.left + 8, safeRight - accountWidth);
+  // A conta nunca acompanha uma barra de reações que esteja no lado esquerdo.
+  // O ponto mínimo de ancoragem fica no lado direito (55% da largura do player).
+  const rightSideStart = Math.min(frameRect.left + frameRect.width * 0.55, maxAccountLeft);
+
+  // Primeiro reserva espaço na borda direita. Depois, mesmo quando a barra de
+  // reações surge à esquerda antes de clicar em Ligar TV, mantém a conta na
+  // metade direita da tela, sem saltar para o canto esquerdo.
+  let shiftLeft = Math.max(0, actionsRightInParent + gap + accountWidth - safeRight);
+  let desiredLeft = Math.max(rightSideStart, actionsRightInParent - shiftLeft + gap);
+  desiredLeft = Math.min(desiredLeft, maxAccountLeft);
+  const actionsRightAfterShift = actionsRightInParent - shiftLeft;
+  if (actionsRightAfterShift + gap > desiredLeft) {
+    shiftLeft += actionsRightAfterShift + gap - desiredLeft;
+  }
 
   if (shiftLeft > 0) {
     likeBar.style.transform = `${baseTransform} translateX(${-shiftLeft}px)`.trim();
   }
 
-  const desiredLeft = actionsRightInParent - shiftLeft + gap;
   const desiredTop = frameRect.top + actionsRect.top +
     ((actionsRect.bottom - actionsRect.top) - accountHeight) / 2;
   account.style.position = 'fixed';
-  account.style.left = `${Math.round(Math.max(frameRect.left + 8, desiredLeft))}px`;
+  account.style.left = `${Math.round(desiredLeft)}px`;
   account.style.top = `${Math.round(Math.max(frameRect.top + 8, desiredTop))}px`;
   account.style.right = 'auto';
   account.style.bottom = 'auto';
@@ -1249,7 +1262,9 @@ function injectPlayerOnlyStyle() {
         html,body{width:100%!important;height:100%!important;min-height:100%!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#000!important}
         body{display:block!important;background:#000!important}
         body>*:not(#mainContent):not(#ageGateOverlay):not(#ageBlockOverlay):not(#loginOverlayChannel):not(script):not(style){display:none!important}
-        #loginButtonChannel{display:none!important}
+        /* O login nativo do canal fica oculto em todos os estados; a moldura
+           MPTV mantém um único botão de conta no lado direito da tela. */
+        #loginButtonChannel,.loginButtonChannel,[id="loginButtonChannel"]{display:none!important;visibility:hidden!important;pointer-events:none!important}
         #mainContent{display:block!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important;background:#000!important}
         #mainContent>.container{display:block!important;width:100%!important;height:100%!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#000!important}
         #mainContent .container>:not(.video-wrapper){display:none!important}
@@ -1264,6 +1279,13 @@ function injectPlayerOnlyStyle() {
       doc.head.appendChild(style);
     }
     // Login/avatar são exibidos pela moldura principal e não dependem do canal.
+    // Mantém oculto o botão legado no topo esquerdo, antes e depois de Ligar TV.
+    const legacyChannelLogin = doc.getElementById('loginButtonChannel');
+    if (legacyChannelLogin) {
+      legacyChannelLogin.style.setProperty('display', 'none', 'important');
+      legacyChannelLogin.style.setProperty('visibility', 'hidden', 'important');
+      legacyChannelLogin.style.setProperty('pointer-events', 'none', 'important');
+    }
 
     // Segunda camada: identifica controles nativos por rótulo, classe ou identificador.
     const forbiddenControl = /(volume|volumen|som|fullscreen|full[-_ ]?screen|tela cheia|expandir tela)/i;
