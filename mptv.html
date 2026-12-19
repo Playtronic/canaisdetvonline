@@ -203,6 +203,8 @@ let mptvConstructReadySent = false;
 let mptvPurchasePendingAuthentication = false;
 let mptvPlayerAuthUnsubscribe = null;
 let mptvParentAuthUnsubscribe = null;
+let mptvInlineAuthUnsubscribe = null;
+let mptvInlineAuthObserver = null;
 
 function premiumChannelCount() {
   return channels.filter(channel => channelNumberMap.get(channel.channelId) !== 0).length; // Canal 00 permanece gratuito.
@@ -344,6 +346,111 @@ function checkPendingMptvPurchaseAfterLogin(user) {
   if (!user || !mptvPurchasePendingAuthentication) return;
   mptvPurchasePendingAuthentication = false;
   launchSubscriptionModal();
+}
+
+function setupMptvInlineAuth(doc) {
+  if (!doc || !doc.defaultView || !doc.defaultView.firebase || !doc.defaultView.firebase.auth) return;
+  try {
+    if (mptvInlineAuthUnsubscribe) mptvInlineAuthUnsubscribe();
+    if (mptvInlineAuthObserver) mptvInlineAuthObserver.disconnect();
+    const frameWindow = doc.defaultView;
+    const auth = frameWindow.firebase.auth();
+
+    const installControl = () => {
+      const likeBar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
+      if (!likeBar || !likeBar.parentElement) return false;
+      let control = doc.getElementById('mptvInlineAuthControl');
+      if (!control) {
+        control = doc.createElement('div');
+        control.id = 'mptvInlineAuthControl';
+        control.style.cssText = 'position:relative;display:flex;align-items:center;flex:0 0 auto;margin-left:2px;z-index:10002;';
+        likeBar.appendChild(control);
+      }
+      control.innerHTML = `
+        <button id="mptvInlineLogin" type="button" style="display:none;border:0;border-radius:7px;background:#55a3fc;color:#fff;font-size:13px;font-weight:800;padding:9px 12px;min-height:36px;white-space:nowrap;cursor:pointer;">FAZER LOGIN</button>
+        <button id="mptvInlineAvatarButton" type="button" aria-label="Conta Google" style="display:none;width:38px;height:38px;padding:0;border:2px solid #55a3fc;border-radius:50%;overflow:hidden;background:#252d3a;cursor:pointer;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:800;">
+          <img id="mptvInlineAvatarImage" alt="Avatar da conta Google" style="display:none;width:100%;height:100%;object-fit:cover;border-radius:50%;">
+          <span id="mptvInlineAvatarFallback">G</span>
+        </button>
+        <div id="mptvInlineAccountMenu" style="display:none;position:absolute;top:46px;right:0;min-width:190px;max-width: min(260px,75vw);padding:12px;background:rgba(20,24,32,.98);border:1px solid rgba(85,163,252,.7);border-radius:10px;box-shadow:0 6px 22px rgba(0,0,0,.55);color:#fff;text-align:left;z-index:10003;">
+          <div id="mptvInlineAccountName" style="font-size:13px;font-weight:800;overflow-wrap:anywhere;margin-bottom:4px;"></div>
+          <div id="mptvInlineAccountEmail" style="font-size:11px;color:#c5cbd5;overflow-wrap:anywhere;margin-bottom:11px;"></div>
+          <button id="mptvInlineLogout" type="button" style="width:100%;border:0;border-radius:6px;background:#c0392b;color:#fff;padding:9px 10px;font-size:13px;font-weight:800;cursor:pointer;">DESCONECTAR</button>
+        </div>`;
+
+      const loginButton = doc.getElementById('mptvInlineLogin');
+      const avatarButton = doc.getElementById('mptvInlineAvatarButton');
+      const menu = doc.getElementById('mptvInlineAccountMenu');
+      loginButton.addEventListener('click', event => {
+        event.preventDefault(); event.stopPropagation();
+        const overlay = doc.getElementById('loginOverlayChannel');
+        if (overlay) overlay.style.setProperty('display', 'flex', 'important');
+        else {
+          const originalLogin = doc.getElementById('loginButtonChannel');
+          if (originalLogin) originalLogin.click();
+        }
+      });
+      avatarButton.addEventListener('click', event => {
+        event.preventDefault(); event.stopPropagation();
+        menu.style.display = menu.style.display === 'flex' ? 'none' : 'flex';
+        menu.style.flexDirection = 'column';
+      });
+      doc.getElementById('mptvInlineLogout').addEventListener('click', async event => {
+        event.preventDefault(); event.stopPropagation();
+        menu.style.display = 'none';
+        try { await auth.signOut(); }
+        catch (error) { console.error('[MPTV AUTH] Falha ao desconectar:', error); }
+      });
+      if (!doc.documentElement.dataset.mptvInlineMenuOutside) {
+        doc.documentElement.dataset.mptvInlineMenuOutside = '1';
+        doc.addEventListener('click', event => {
+          const currentMenu = doc.getElementById('mptvInlineAccountMenu');
+          const currentAvatar = doc.getElementById('mptvInlineAvatarButton');
+          if (currentMenu && currentAvatar && !currentMenu.contains(event.target) && !currentAvatar.contains(event.target)) currentMenu.style.display = 'none';
+        });
+      }
+      return true;
+    };
+
+    const renderUser = user => {
+      if (!installControl()) return;
+      const login = doc.getElementById('mptvInlineLogin');
+      const avatar = doc.getElementById('mptvInlineAvatarButton');
+      const image = doc.getElementById('mptvInlineAvatarImage');
+      const fallback = doc.getElementById('mptvInlineAvatarFallback');
+      const menu = doc.getElementById('mptvInlineAccountMenu');
+      if (!user) {
+        login.style.display = 'inline-flex';
+        avatar.style.display = 'none';
+        menu.style.display = 'none';
+        return;
+      }
+      login.style.display = 'none';
+      avatar.style.display = 'inline-flex';
+      const photo = user.photoURL || '';
+      if (photo) {
+        image.src = photo;
+        image.style.display = 'block';
+        fallback.style.display = 'none';
+        image.onerror = () => { image.style.display = 'none'; fallback.style.display = 'inline'; };
+      } else {
+        image.removeAttribute('src'); image.style.display = 'none'; fallback.style.display = 'inline';
+        fallback.textContent = String(user.displayName || user.email || 'G').trim().charAt(0).toUpperCase();
+      }
+      doc.getElementById('mptvInlineAccountName').textContent = user.displayName || 'Conta Google';
+      doc.getElementById('mptvInlineAccountEmail').textContent = user.email || '';
+    };
+
+    renderUser(auth.currentUser);
+    mptvInlineAuthUnsubscribe = auth.onAuthStateChanged(renderUser, error => console.warn('[MPTV AUTH] Erro ao observar login:', error));
+    mptvInlineAuthObserver = new frameWindow.MutationObserver(() => {
+      if (installControl()) renderUser(auth.currentUser);
+    });
+    const wrapper = doc.querySelector('#mainContent .video-wrapper') || doc.body;
+    mptvInlineAuthObserver.observe(wrapper, { childList: true, subtree: true });
+  } catch (error) {
+    console.warn('[MPTV AUTH] Não foi possível instalar o avatar de autenticação:', error);
+  }
 }
 
 function attachMptvPlayerAuthenticationObserver() {
@@ -797,6 +904,9 @@ function injectPlayerOnlyStyle() {
       `;
       doc.head.appendChild(style);
     }
+    // Avatar/login integrado ao lado dos botões Curtir/Descurtir.
+    setupMptvInlineAuth(doc);
+
     // Segunda camada: identifica controles nativos por rótulo, classe ou identificador.
     const forbiddenControl = /(volume|volumen|som|fullscreen|full[-_ ]?screen|tela cheia|expandir tela)/i;
     doc.querySelectorAll('#mainContent .video-wrapper button,#mainContent .video-wrapper [role="button"],#mainContent .video-wrapper input[type="range"]').forEach(el => {
