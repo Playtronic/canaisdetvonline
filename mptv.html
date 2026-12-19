@@ -19,7 +19,7 @@
     #subscriptionGateButton:disabled{opacity:.65;cursor:wait}
 
     /* Conta MPTV: pertence à moldura principal, não ao iframe do canal. */
-    #mptvAccountControl{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:2147483647;display:flex;align-items:center;gap:8px;font-family:Arial,Helvetica,sans-serif}
+    #mptvAccountControl{display:none!important}
     #mptvLoginButton{border:1px solid rgba(255,255,255,.35);border-radius:9px;background:#176fc1;color:#fff;padding:10px 14px;min-height:42px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.45)}
     #mptvAvatarButton{display:none;width:44px;height:44px;padding:0;border:2px solid #55a3fc;border-radius:50%;overflow:hidden;background:#252d3a;color:#fff;font-size:17px;font-weight:800;cursor:pointer;align-items:center;justify-content:center;box-shadow:0 3px 14px rgba(0,0,0,.55)}
     #mptvAvatarButton img{display:none;width:100%;height:100%;object-fit:cover}
@@ -465,8 +465,14 @@ function setupMptvInlineAuth(doc) {
         const currentControl = doc.getElementById('mptvInlineAuthControl');
         if (!currentLikeBar || !currentControl) return;
         const rect = currentLikeBar.getBoundingClientRect();
-        currentControl.style.left = `${Math.round(rect.right + 8)}px`;
-        currentControl.style.top = `${Math.round(rect.top)}px`;
+        // Mede depois que login/avatar foi renderizado e mantém o controle
+        // imediatamente à direita da barra, sem ultrapassar a borda da tela.
+        const controlWidth = currentControl.getBoundingClientRect().width || 136;
+        const gap = 8;
+        const maxLeft = Math.max(8, frameWindow.innerWidth - controlWidth - 8);
+        const preferredLeft = rect.right + gap;
+        currentControl.style.left = `${Math.round(Math.min(preferredLeft, maxLeft))}px`;
+        currentControl.style.top = `${Math.round(rect.top + (rect.height - currentControl.getBoundingClientRect().height) / 2)}px`;
       };
       positionAuthControl();
       if (!doc.documentElement.dataset.mptvAuthPositionListener) {
@@ -481,12 +487,9 @@ function setupMptvInlineAuth(doc) {
       const menu = doc.getElementById('mptvInlineAccountMenu');
       loginButton.addEventListener('click', event => {
         event.preventDefault(); event.stopPropagation();
-        const overlay = doc.getElementById('loginOverlayChannel');
-        if (overlay) overlay.style.setProperty('display', 'flex', 'important');
-        else {
-          const originalLogin = doc.getElementById('loginButtonChannel');
-          if (originalLogin) originalLogin.click();
-        }
+        const originalLogin = doc.getElementById('loginButtonChannel');
+        if (originalLogin) originalLogin.click();
+        else console.warn('[MPTV AUTH] Botão original de login não encontrado no canal.');
       });
       avatarButton.addEventListener('click', event => {
         event.preventDefault(); event.stopPropagation();
@@ -528,10 +531,30 @@ function setupMptvInlineAuth(doc) {
         login.style.display = 'inline-flex';
         avatar.style.display = 'none';
         menu.style.display = 'none';
+        frameWindow.requestAnimationFrame(() => {
+          const bar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
+          const control = doc.getElementById('mptvInlineAuthControl');
+          if (bar && control) {
+            const rect = bar.getBoundingClientRect();
+            const width = control.getBoundingClientRect().width || 136;
+            control.style.left = `${Math.round(Math.min(rect.right + 8, Math.max(8, frameWindow.innerWidth - width - 8)))}px`;
+            control.style.top = `${Math.round(rect.top + (rect.height - control.getBoundingClientRect().height) / 2)}px`;
+          }
+        });
         return;
       }
       login.style.display = 'none';
       avatar.style.display = 'inline-flex';
+      frameWindow.requestAnimationFrame(() => {
+        const bar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
+        const control = doc.getElementById('mptvInlineAuthControl');
+        if (bar && control) {
+          const rect = bar.getBoundingClientRect();
+          const width = control.getBoundingClientRect().width || 38;
+          control.style.left = `${Math.round(Math.min(rect.right + 8, Math.max(8, frameWindow.innerWidth - width - 8)))}px`;
+          control.style.top = `${Math.round(rect.top + (rect.height - control.getBoundingClientRect().height) / 2)}px`;
+        }
+      });
       const photo = user.photoURL || '';
       if (photo) {
         image.src = photo;
