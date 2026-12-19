@@ -308,22 +308,40 @@ function getMptvAuthenticatedUser() {
 }
 
 function openExistingChannelLogin() {
-  // Reutiliza exclusivamente o modal de autenticação original do canal.
-  const frame = $('playerFrame');
-  let doc = null;
-  try { doc = frame && frame.contentDocument; } catch (_) {}
-  const overlay = doc && doc.getElementById('loginOverlayChannel');
-  if (overlay) {
-    overlay.style.setProperty('display', 'flex', 'important');
-    overlay.setAttribute('aria-hidden', 'false');
-    return true;
+  const button = $('subscriptionGateButton');
+  if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
+
+  try {
+    const frame = $('playerFrame');
+    const doc = frame && frame.contentDocument;
+    if (!doc) return false;
+
+    // Aciona o botão ORIGINAL do HTML do canal. É ele que abre o modal
+    // de autenticação já existente e executa o fluxo original de login.
+    const originalLoginButton = doc.getElementById('loginButtonChannel');
+    const originalLoginOverlay = doc.getElementById('loginOverlayChannel');
+    if (originalLoginButton) {
+      // O gate do Premium fica na moldura externa; escondê-lo temporariamente
+      // permite que o modal original, que está dentro do iframe, apareça.
+      const gate = $('subscriptionGate');
+      if (gate) gate.classList.remove('visible');
+      originalLoginButton.click();
+      return true;
+    }
+
+    // Se o canal não tiver o botão visível no DOM, reutiliza o overlay ORIGINAL;
+    // não cria elementos nem instancia um segundo modal.
+    if (originalLoginOverlay) {
+      const gate = $('subscriptionGate');
+      if (gate) gate.classList.remove('visible');
+      originalLoginOverlay.style.setProperty('display', 'flex', 'important');
+      return true;
+    }
+  } catch (error) {
+    console.warn('[MPTV PREMIUM] Não foi possível abrir a autenticação original do canal:', error);
   }
-  const originalLogin = doc && doc.getElementById('loginButtonChannel');
-  if (originalLogin) {
-    originalLogin.click();
-    return true;
-  }
-  console.warn('[MPTV AUTH] O modal original de autenticação ainda não está disponível no canal atual.');
+
+  console.warn('[MPTV PREMIUM] Modal original de autenticação não encontrado no canal atual.');
   return false;
 }
 
@@ -566,6 +584,7 @@ function attachMptvPlayerAuthenticationObserver() {
         if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
         mptvPurchasePendingAuthentication = false;
         closeMptvChannelLoginOverlay();
+        applySubscriptionGate();
         const button = $('subscriptionGateButton');
         if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
       }, true);
@@ -574,7 +593,7 @@ function attachMptvPlayerAuthenticationObserver() {
     if (frameWindow && frameWindow.firebase && frameWindow.firebase.auth) {
       mptvPlayerAuthUnsubscribe = frameWindow.firebase.auth().onAuthStateChanged(user => {
         renderMptvAccount(user);
-        if (user) closeMptvChannelLoginOverlay();
+        if (user) { closeMptvChannelLoginOverlay(); applySubscriptionGate(); }
         checkPendingMptvPurchaseAfterLogin(user);
       });
     }
@@ -603,7 +622,7 @@ document.addEventListener('click', event => {
 try {
   mptvParentAuthUnsubscribe = firebase.auth().onAuthStateChanged(user => {
     renderMptvAccount(user);
-    if (user) closeMptvChannelLoginOverlay();
+    if (user) { closeMptvChannelLoginOverlay(); applySubscriptionGate(); }
     checkPendingMptvPurchaseAfterLogin(user);
   }, error => console.error('[MPTV AUTH] Falha ao observar estado da conta:', error));
   renderMptvAccount(firebase.auth().currentUser);
