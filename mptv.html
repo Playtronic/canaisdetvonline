@@ -110,6 +110,32 @@
       #broadcastInfo{left:0;right:0;width:100%;font-size:clamp(9px,1.5vw,18px);gap:3px;bottom:max(64px,calc(env(safe-area-inset-bottom) + 58px))}
       #broadcastSchedule{gap:2px}
     }
+
+    /* HUD ampliado em 50%: títulos, comandos laterais e programação. */
+    #channelLabel{font-size:40.5px}
+    #channelControls{gap:18px}
+    #channelControls button{width:78px;height:78px;font-size:46.5px}
+    #openTuneModal{font-size:33px!important}
+    #broadcastInfo{font-size:clamp(18px,3.0375vw,58.5px)}
+    @media(max-width:760px){
+      #channelLabel{font-size:clamp(27px,6.75vw,33.75px)}
+      #channelControls{gap:13.5px}
+      #channelControls button{width:69px;height:69px;font-size:42px}
+      #openTuneModal{font-size:28.5px!important}
+      #broadcastInfo{font-size:clamp(14.625px,3.65625vw,28.125px)}
+    }
+    @media(max-width:420px){
+      #channelLabel{font-size:clamp(27px,6.75vw,33.75px)}
+      #channelControls{gap:13.5px}
+      #channelControls button{width:69px;height:69px;font-size:42px}
+      #broadcastInfo{font-size:clamp(12.375px,3.54375vw,16.875px)}
+    }
+    @media(max-height:420px) and (orientation:landscape){
+      #channelLabel{font-size:30px}
+      #channelControls{gap:9px}
+      #channelControls button{width:60px;height:60px;font-size:42px}
+      #broadcastInfo{font-size:clamp(13.5px,2.25vw,27px)}
+    }
   </style>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
@@ -445,7 +471,7 @@ function setupMptvInlineAuth(doc) {
       row.style.setProperty('flex-flow', 'row nowrap', 'important');
       row.style.setProperty('align-items', 'center', 'important');
       row.style.setProperty('justify-content', 'flex-end', 'important');
-      row.style.setProperty('gap', '9px', 'important');
+      row.style.setProperty('gap', '13.5px', 'important');
       row.style.setProperty('width', 'max-content', 'important');
       row.style.setProperty('max-width', 'calc(100% - 20px)', 'important');
       control.style.position = 'relative';
@@ -474,7 +500,7 @@ function setupMptvInlineAuth(doc) {
       if (!row) {
         row = doc.createElement('div');
         row.id = 'mptvLikeAuthRow';
-        row.style.cssText = 'position:absolute;top:12px;right:12px;bottom:auto;left:auto;z-index:2147483004;display:flex;flex-flow:row nowrap;align-items:center;justify-content:flex-end;gap:9px;width:max-content;max-width:calc(100% - 20px);';
+        row.style.cssText = 'position:absolute;top:12px;right:12px;bottom:auto;left:auto;z-index:2147483004;display:flex;flex-flow:row nowrap;align-items:center;justify-content:flex-end;gap:13.5px;width:max-content;max-width:calc(100% - 20px);transform:scale(1.5);transform-origin:top right;';
         host.appendChild(row);
       }
       if (!control) {
@@ -487,7 +513,7 @@ function setupMptvInlineAuth(doc) {
             <img id="mptvInlineAvatarImage" alt="Avatar da conta Google" style="display:none;width:100%;height:100%;object-fit:cover;border-radius:50%;">
             <span id="mptvInlineAvatarFallback">G</span>
           </button>
-          <div id="mptvInlineAccountMenu" style="display:none;position:absolute;bottom:46px;right:0;min-width:190px;max-width:min(260px,75vw);padding:12px;background:rgba(20,24,32,.98);border:1px solid rgba(85,163,252,.7);border-radius:10px;box-shadow:0 6px 22px rgba(0,0,0,.55);color:#fff;text-align:left;z-index:10003;">
+          <div id="mptvInlineAccountMenu" style="display:none;position:absolute;top:46px;bottom:auto;right:0;min-width:190px;max-width:min(260px,75vw);padding:12px;background:rgba(20,24,32,.98);border:1px solid rgba(85,163,252,.7);border-radius:10px;box-shadow:0 6px 22px rgba(0,0,0,.55);color:#fff;text-align:left;z-index:10003;">
             <div id="mptvInlineAccountName" style="font-size:13px;font-weight:800;overflow-wrap:anywhere;margin-bottom:4px;"></div>
             <div id="mptvInlineAccountEmail" style="font-size:11px;color:#c5cbd5;overflow-wrap:anywhere;margin-bottom:11px;"></div>
             <button id="mptvInlineLogout" type="button" style="width:100%;border:0;border-radius:6px;background:#c0392b;color:#fff;padding:9px 10px;font-size:13px;font-weight:800;cursor:pointer;">DESCONECTAR</button>
