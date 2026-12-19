@@ -27,15 +27,6 @@
     #mptvAccountName{font-size:13px;font-weight:800;overflow-wrap:anywhere;margin-bottom:4px}
     #mptvAccountEmail{font-size:11px;color:#c5cbd5;overflow-wrap:anywhere;margin-bottom:12px}
     #mptvLogoutButton{width:100%;border:0;border-radius:7px;background:#c0392b;color:#fff;padding:10px;font-size:13px;font-weight:800;cursor:pointer}
-    #mptvAuthModal{position:fixed;inset:0;z-index:2147483647;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.84);font-family:Arial,Helvetica,sans-serif;color:#fff}
-    #mptvAuthModal.open{display:flex}
-    #mptvAuthDialog{width:min(420px,94vw);padding:28px 22px;background:#17171d;border:1px solid rgba(85,163,252,.8);border-radius:16px;box-shadow:0 18px 60px rgba(0,0,0,.7);text-align:center}
-    #mptvAuthDialog h2{margin:0 0 10px;font-size:24px}
-    #mptvAuthDialog p{margin:0 0 22px;color:#c9c9ce;font-size:14px;line-height:1.5}
-    #mptvAuthGoogleButton{width:100%;min-height:48px;border:0;border-radius:9px;background:#55a3fc;color:#fff;font-size:15px;font-weight:800;cursor:pointer}
-    #mptvAuthGoogleButton:disabled{opacity:.65;cursor:wait}
-    #mptvAuthError{display:none;margin:12px 0 0!important;color:#ff8b8b!important;font-size:13px!important}
-    #mptvAuthCancelButton{margin-top:14px;padding:10px 18px;border:0;border-radius:8px;background:#34343e;color:#fff;font-size:14px;font-weight:700;cursor:pointer}
     @media(max-width:560px){#mptvLoginButton{padding:9px 11px;font-size:12px}#mptvAvatarButton{width:40px;height:40px}}
 
     @media(max-width:560px){#subscriptionGate{padding:18px}#subscriptionGateMessage{font-size:clamp(20px,6vw,30px)}#subscriptionGateButton{min-width:170px;min-height:54px;font-size:19px}}
@@ -166,15 +157,6 @@
       <button id="mptvLogoutButton" type="button">DESCONECTAR</button>
     </div>
   </div>
-  <section id="mptvAuthModal" role="dialog" aria-modal="true" aria-labelledby="mptvAuthTitle">
-    <div id="mptvAuthDialog">
-      <h2 id="mptvAuthTitle">Entre na sua conta</h2>
-      <p>Faça login para continuar com a assinatura Playtronic MPTV.</p>
-      <button id="mptvAuthGoogleButton" type="button">ENTRAR COM GOOGLE</button>
-      <p id="mptvAuthError"></p>
-      <button id="mptvAuthCancelButton" type="button">CANCELAR</button>
-    </div>
-  </section>
 
   <section id="broadcastInfo" aria-live="polite" aria-label="Informações da transmissão">
     <div id="broadcastOnline">ONLINE: <span id="broadcastOnlineCount">0</span></div>
@@ -325,24 +307,24 @@ function getMptvAuthenticatedUser() {
   return null;
 }
 
-function openMptvAuthenticationModal() {
-  const modal = $('mptvAuthModal');
-  const errorBox = $('mptvAuthError');
-  if (errorBox) { errorBox.textContent = ''; errorBox.style.display = 'none'; }
-  if (modal) modal.classList.add('open');
-  return !!modal;
-}
-
-function closeMptvAuthenticationModal(cancelPurchase = false) {
-  const modal = $('mptvAuthModal');
-  if (modal) modal.classList.remove('open');
-  const loginButton = $('mptvAuthGoogleButton');
-  if (loginButton) { loginButton.disabled = false; loginButton.textContent = 'ENTRAR COM GOOGLE'; }
-  if (cancelPurchase) {
-    mptvPurchasePendingAuthentication = false;
-    const subscribeButton = $('subscriptionGateButton');
-    if (subscribeButton) { subscribeButton.disabled = false; subscribeButton.textContent = 'ASSINAR'; }
+function openExistingChannelLogin() {
+  // Reutiliza exclusivamente o modal de autenticação original do canal.
+  const frame = $('playerFrame');
+  let doc = null;
+  try { doc = frame && frame.contentDocument; } catch (_) {}
+  const overlay = doc && doc.getElementById('loginOverlayChannel');
+  if (overlay) {
+    overlay.style.setProperty('display', 'flex', 'important');
+    overlay.setAttribute('aria-hidden', 'false');
+    return true;
   }
+  const originalLogin = doc && doc.getElementById('loginButtonChannel');
+  if (originalLogin) {
+    originalLogin.click();
+    return true;
+  }
+  console.warn('[MPTV AUTH] O modal original de autenticação ainda não está disponível no canal atual.');
+  return false;
 }
 
 function renderMptvAccount(user) {
@@ -373,13 +355,6 @@ function renderMptvAccount(user) {
   $('mptvAccountEmail').textContent = user.email || '';
 }
 
-function openExistingChannelLogin() {
-  // Sempre usa autenticação na janela principal; o iframe pode ser de outra origem.
-  const button = $('subscriptionGateButton');
-  if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
-  return openMptvAuthenticationModal();
-}
-
 function launchSubscriptionModal() {
   const button = $('subscriptionGateButton');
   if (button) {
@@ -389,7 +364,7 @@ function launchSubscriptionModal() {
   const authenticatedUser = getMptvAuthenticatedUser();
   if (!authenticatedUser) {
     mptvPurchasePendingAuthentication = true;
-    openMptvAuthenticationModal();
+    openExistingChannelLogin();
     if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
     return;
   }
@@ -598,6 +573,7 @@ function attachMptvPlayerAuthenticationObserver() {
 
     if (frameWindow && frameWindow.firebase && frameWindow.firebase.auth) {
       mptvPlayerAuthUnsubscribe = frameWindow.firebase.auth().onAuthStateChanged(user => {
+        renderMptvAccount(user);
         if (user) closeMptvChannelLoginOverlay();
         checkPendingMptvPurchaseAfterLogin(user);
       });
@@ -609,7 +585,7 @@ function attachMptvPlayerAuthenticationObserver() {
 
 // O controle de conta é da moldura principal: permanece visível em todos os canais,
 // inclusive quando #subscriptionGate cobre o iframe.
-$('mptvLoginButton').addEventListener('click', openMptvAuthenticationModal);
+$('mptvLoginButton').addEventListener('click', openExistingChannelLogin);
 $('mptvAvatarButton').addEventListener('click', event => {
   event.stopPropagation();
   const menu = $('mptvAccountMenu');
@@ -620,30 +596,6 @@ $('mptvLogoutButton').addEventListener('click', async () => {
   try { await firebase.auth().signOut(); }
   catch (error) { console.error('[MPTV AUTH] Falha ao desconectar:', error); }
 });
-$('mptvAuthCancelButton').addEventListener('click', () => closeMptvAuthenticationModal(true));
-$('mptvAuthModal').addEventListener('click', event => {
-  if (event.target === $('mptvAuthModal')) closeMptvAuthenticationModal(true);
-});
-$('mptvAuthGoogleButton').addEventListener('click', async () => {
-  const loginButton = $('mptvAuthGoogleButton');
-  const errorBox = $('mptvAuthError');
-  loginButton.disabled = true; loginButton.textContent = 'CONECTANDO...';
-  errorBox.style.display = 'none';
-  try {
-    const provider = new firebase.auth.GoogleAuthProvider();
-    await firebase.auth().signInWithPopup(provider);
-    // O onAuthStateChanged confirma a sessão e retoma a compra pendente.
-  } catch (error) {
-    console.error('[MPTV AUTH] Falha no login Google:', error);
-    errorBox.textContent = error && error.code === 'auth/popup-blocked'
-      ? 'O navegador bloqueou a janela de login. Permita pop-ups e tente novamente.'
-      : error && error.code === 'auth/popup-closed-by-user'
-        ? 'A janela de login foi fechada antes da conclusão.'
-        : 'Não foi possível entrar. Verifique a configuração do Google no Firebase e tente novamente.';
-    errorBox.style.display = 'block';
-    loginButton.disabled = false; loginButton.textContent = 'ENTRAR COM GOOGLE';
-  }
-});
 document.addEventListener('click', event => {
   if (!event.target.closest('#mptvAccountControl')) $('mptvAccountMenu').style.display = 'none';
 });
@@ -651,10 +603,7 @@ document.addEventListener('click', event => {
 try {
   mptvParentAuthUnsubscribe = firebase.auth().onAuthStateChanged(user => {
     renderMptvAccount(user);
-    if (user) {
-      closeMptvAuthenticationModal(false);
-      closeMptvChannelLoginOverlay();
-    }
+    if (user) closeMptvChannelLoginOverlay();
     checkPendingMptvPurchaseAfterLogin(user);
   }, error => console.error('[MPTV AUTH] Falha ao observar estado da conta:', error));
   renderMptvAccount(firebase.auth().currentUser);
