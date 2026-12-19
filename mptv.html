@@ -281,28 +281,83 @@ function getMptvAuthenticatedUser() {
   return null;
 }
 
+function openMptvAuthenticationModal() {
+  let overlay = $('mptvAuthModal');
+  if (!overlay) {
+    overlay = document.createElement('section');
+    overlay.id = 'mptvAuthModal';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.82);font-family:Arial,Helvetica,sans-serif;color:#fff;';
+    overlay.innerHTML = `
+      <div style="width:min(420px,94vw);padding:28px 22px;background:#17171d;border:1px solid rgba(85,163,252,.8);border-radius:16px;box-shadow:0 18px 60px rgba(0,0,0,.65);text-align:center;">
+        <h2 style="margin:0 0 10px;color:#fff;font-size:24px;">Entre na sua conta</h2>
+        <p style="margin:0 0 22px;color:#c9c9ce;font-size:14px;line-height:1.5;">Faça login para continuar com a assinatura Playtronic MPTV.</p>
+        <button id="mptvAuthGoogleButton" type="button" style="width:100%;min-height:48px;border:0;border-radius:9px;background:#55a3fc;color:#fff;font-size:15px;font-weight:800;cursor:pointer;">ENTRAR COM GOOGLE</button>
+        <p id="mptvAuthError" style="display:none;margin:12px 0 0;color:#ff8b8b;font-size:13px;line-height:1.4;"></p>
+        <button id="mptvAuthCancelButton" type="button" style="margin-top:14px;padding:10px 18px;border:0;border-radius:8px;background:#34343e;color:#fff;font-size:14px;font-weight:700;cursor:pointer;">CANCELAR</button>
+      </div>`;
+    document.body.appendChild(overlay);
+
+    $('mptvAuthCancelButton').addEventListener('click', () => {
+      mptvPurchasePendingAuthentication = false;
+      overlay.remove();
+      const button = $('subscriptionGateButton');
+      if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
+    });
+    $('mptvAuthGoogleButton').addEventListener('click', async () => {
+      const loginButton = $('mptvAuthGoogleButton');
+      const errorBox = $('mptvAuthError');
+      loginButton.disabled = true;
+      loginButton.textContent = 'CONECTANDO...';
+      errorBox.style.display = 'none';
+      try {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        await firebase.auth().signInWithPopup(provider);
+        // O listener onAuthStateChanged retoma a compra e abre os planos.
+      } catch (error) {
+        console.error('[MPTV AUTH] Falha no login Google:', error);
+        errorBox.textContent = error && error.code === 'auth/popup-blocked'
+          ? 'O navegador bloqueou a janela de login. Permita pop-ups e tente novamente.'
+          : 'Não foi possível entrar. Tente novamente.';
+        errorBox.style.display = 'block';
+        loginButton.disabled = false;
+        loginButton.textContent = 'ENTRAR COM GOOGLE';
+      }
+    });
+  }
+  overlay.style.display = 'flex';
+  return true;
+}
+
 function openExistingChannelLogin() {
   const button = $('subscriptionGateButton');
   if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
+
+  // Primeiro tenta reaproveitar o login do canal, caso o iframe permita acesso.
   try {
-    const doc = $('playerFrame').contentDocument;
-    if (!doc) return false;
-    const loginOverlay = doc.getElementById('loginOverlayChannel');
-    if (loginOverlay) {
-      loginOverlay.style.setProperty('display', 'flex', 'important');
-      return true;
-    }
-    const loginButton = doc.getElementById('loginButtonChannel');
-    if (loginButton) {
-      loginButton.style.setProperty('display', 'block', 'important');
-      loginButton.click();
-      return true;
+    const frame = $('playerFrame');
+    const doc = frame && frame.contentDocument;
+    if (doc) {
+      const loginOverlay = doc.getElementById('loginOverlayChannel');
+      if (loginOverlay) {
+        loginOverlay.style.setProperty('display', 'flex', 'important');
+        return true;
+      }
+      const loginButton = doc.getElementById('loginButtonChannel');
+      if (loginButton) {
+        loginButton.style.setProperty('display', 'block', 'important');
+        loginButton.click();
+        return true;
+      }
     }
   } catch (error) {
-    console.warn('[MPTV PREMIUM] Não foi possível abrir a autenticação existente do canal:', error);
+    // Iframes hospedados em outra origem não permitem acessar seu DOM.
+    console.info('[MPTV AUTH] Login do canal inacessível; usando autenticação do próprio MPTV.', error);
   }
-  console.warn('[MPTV PREMIUM] Tela de autenticação existente não encontrada no canal atual.');
-  return false;
+
+  // Fallback no documento principal: não depende do DOM do iframe do canal.
+  return openMptvAuthenticationModal();
 }
 
 function launchSubscriptionModal() {
