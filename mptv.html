@@ -67,7 +67,7 @@
 
     /* Legendas da transmissão: camada independente, sincronizada com o HUD. */
     #broadcastInfo{
-      position:fixed;z-index:2147483000;left:10.2%;right:25%;
+      position:fixed;z-index:2147483000;left:0;right:0;width:100%;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right));
       /* Reserva a faixa inferior para -10s, Início e Ao Vivo do player. */
       bottom:max(88px,calc(env(safe-area-inset-bottom) + 80px));
       display:flex;flex-direction:column;align-items:flex-start;gap:5px;
@@ -96,18 +96,18 @@
     #broadcastNext{background:rgba(0,128,0,.65)}
     #broadcastAfter{background:rgba(0,65,190,.65);margin-bottom:0}
     @media(max-width:760px){
-      #broadcastInfo{left:3.5%;right:25%;bottom:max(82px,calc(env(safe-area-inset-bottom) + 74px));gap:4px;font-size:clamp(9.75px,2.4375vw,18.75px)}
+      #broadcastInfo{left:0;right:0;width:100%;bottom:max(82px,calc(env(safe-area-inset-bottom) + 74px));gap:4px;font-size:clamp(9.75px,2.4375vw,18.75px)}
       #broadcastSchedule{gap:3px}
       .broadcast-line{padding:.14em .2em;white-space:normal;overflow-wrap:anywhere}
       #broadcastChannelName{font-size:.9em}
     }
     @media(max-width:420px){
-      #broadcastInfo{left:2.5%;right:27%;font-size:clamp(8.25px,2.3625vw,11.25px)}
+      #broadcastInfo{left:0;right:0;width:100%;font-size:clamp(8.25px,2.3625vw,11.25px)}
       #broadcastOnline{font-size:.62em}
       #broadcastSchedule{gap:2px}
     }
     @media(max-height:420px) and (orientation:landscape){
-      #broadcastInfo{right:25%;font-size:clamp(9px,1.5vw,18px);gap:3px;bottom:max(64px,calc(env(safe-area-inset-bottom) + 58px))}
+      #broadcastInfo{left:0;right:0;width:100%;font-size:clamp(9px,1.5vw,18px);gap:3px;bottom:max(64px,calc(env(safe-area-inset-bottom) + 58px))}
       #broadcastSchedule{gap:2px}
     }
   </style>
@@ -474,7 +474,7 @@ function setupMptvInlineAuth(doc) {
       if (!row) {
         row = doc.createElement('div');
         row.id = 'mptvLikeAuthRow';
-        row.style.cssText = 'position:absolute;right:12px;bottom:12px;z-index:2147483004;display:flex;flex-flow:row nowrap;align-items:center;justify-content:flex-end;gap:9px;width:max-content;max-width:calc(100% - 20px);';
+        row.style.cssText = 'position:absolute;top:12px;right:12px;bottom:auto;left:auto;z-index:2147483004;display:flex;flex-flow:row nowrap;align-items:center;justify-content:flex-end;gap:9px;width:max-content;max-width:calc(100% - 20px);';
         host.appendChild(row);
       }
       if (!control) {
