@@ -428,89 +428,103 @@ function setupMptvInlineAuth(doc) {
   try {
     if (mptvInlineAuthUnsubscribe) mptvInlineAuthUnsubscribe();
     if (mptvInlineAuthObserver) mptvInlineAuthObserver.disconnect();
+
     const frameWindow = doc.defaultView;
     const auth = frameWindow.firebase.auth();
+    const getLikeBar = () => doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
+    const getHost = () => doc.querySelector('#mainContent .video-wrapper') || doc.getElementById('mainContent') || doc.body;
 
-    // Mantém esta função no escopo de setupMptvInlineAuth: renderUser()
-    // também precisa chamá-la quando o Firebase confirma login/logout.
+    // O posicionamento é feito por um único contêiner flex. O botão de login
+    // nunca depende de medir coordenadas nem de deslocar a barra de curtidas.
     const positionAuthControl = () => {
-      const currentLikeBar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
-      const currentControl = doc.getElementById('mptvInlineAuthControl');
       const row = doc.getElementById('mptvLikeAuthRow');
-      if (!currentLikeBar || !currentControl || !row) return;
-      currentLikeBar.style.setProperty('transform', 'none', 'important');
-      currentControl.style.position = 'relative';
-      currentControl.style.left = 'auto';
-      currentControl.style.top = 'auto';
-      row.style.display = 'flex';
-      row.style.flexDirection = 'row';
-      row.style.flexWrap = 'nowrap';
-      row.style.alignItems = 'center';
-      row.style.gap = '9px';
+      const likeBar = getLikeBar();
+      const control = doc.getElementById('mptvInlineAuthControl');
+      if (!row || !control) return;
+      row.style.setProperty('display', 'flex', 'important');
+      row.style.setProperty('flex-flow', 'row nowrap', 'important');
+      row.style.setProperty('align-items', 'center', 'important');
+      row.style.setProperty('justify-content', 'flex-end', 'important');
+      row.style.setProperty('gap', '9px', 'important');
+      row.style.setProperty('width', 'max-content', 'important');
+      row.style.setProperty('max-width', 'calc(100% - 20px)', 'important');
+      control.style.position = 'relative';
+      control.style.left = 'auto';
+      control.style.top = 'auto';
+      control.style.flex = '0 0 auto';
+      if (likeBar && likeBar.parentElement !== row) row.insertBefore(likeBar, control);
+      if (likeBar) {
+        likeBar.style.setProperty('position', 'static', 'important');
+        likeBar.style.setProperty('inset', 'auto', 'important');
+        likeBar.style.setProperty('transform', 'none', 'important');
+        likeBar.style.setProperty('width', 'max-content', 'important');
+        likeBar.style.setProperty('max-width', '100%', 'important');
+        likeBar.style.setProperty('flex', '0 1 auto', 'important');
+        likeBar.style.setProperty('margin', '0', 'important');
+      }
     };
 
     const installControl = () => {
-      const likeBar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
-      if (!likeBar || !likeBar.parentElement) return false;
+      const host = getHost();
+      if (!host) return false;
+      let row = doc.getElementById('mptvLikeAuthRow');
       let control = doc.getElementById('mptvInlineAuthControl');
+      const likeBar = getLikeBar();
+
+      if (!row) {
+        row = doc.createElement('div');
+        row.id = 'mptvLikeAuthRow';
+        row.style.cssText = 'position:absolute;right:12px;bottom:12px;z-index:2147483004;display:flex;flex-flow:row nowrap;align-items:center;justify-content:flex-end;gap:9px;width:max-content;max-width:calc(100% - 20px);';
+        host.appendChild(row);
+      }
       if (!control) {
         control = doc.createElement('div');
         control.id = 'mptvInlineAuthControl';
         control.style.cssText = 'position:relative;inset:auto;display:flex;flex:0 0 auto;align-items:center;justify-content:center;width:max-content;z-index:2147483004;opacity:0;pointer-events:none;transition:opacity .22s ease;';
-        // Login/avatar passa a ocupar uma coluna REAL ao lado dos botões,
-        // no mesmo fluxo flex. Não há cálculo de coordenadas nem sobreposição.
-        const row = doc.createElement('div');
-        row.id = 'mptvLikeAuthRow';
-        row.style.cssText = 'position:relative;display:flex;flex-flow:row nowrap;align-items:center;justify-content:flex-start;gap:9px;width:max-content;max-width:100%;';
-        const parent = likeBar.parentElement;
-        parent.insertBefore(row, likeBar);
-        row.appendChild(likeBar);
+        control.innerHTML = `
+          <button id="mptvInlineLogin" type="button" style="display:none;border:0;border-radius:7px;background:#55a3fc;color:#fff;font-size:13px;font-weight:800;padding:9px 12px;min-height:36px;white-space:nowrap;cursor:pointer;">FAZER LOGIN</button>
+          <button id="mptvInlineAvatarButton" type="button" aria-label="Conta Google" style="display:none;width:38px;height:38px;padding:0;border:2px solid #55a3fc;border-radius:50%;overflow:hidden;background:#252d3a;cursor:pointer;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:800;">
+            <img id="mptvInlineAvatarImage" alt="Avatar da conta Google" style="display:none;width:100%;height:100%;object-fit:cover;border-radius:50%;">
+            <span id="mptvInlineAvatarFallback">G</span>
+          </button>
+          <div id="mptvInlineAccountMenu" style="display:none;position:absolute;bottom:46px;right:0;min-width:190px;max-width:min(260px,75vw);padding:12px;background:rgba(20,24,32,.98);border:1px solid rgba(85,163,252,.7);border-radius:10px;box-shadow:0 6px 22px rgba(0,0,0,.55);color:#fff;text-align:left;z-index:10003;">
+            <div id="mptvInlineAccountName" style="font-size:13px;font-weight:800;overflow-wrap:anywhere;margin-bottom:4px;"></div>
+            <div id="mptvInlineAccountEmail" style="font-size:11px;color:#c5cbd5;overflow-wrap:anywhere;margin-bottom:11px;"></div>
+            <button id="mptvInlineLogout" type="button" style="width:100%;border:0;border-radius:6px;background:#c0392b;color:#fff;padding:9px 10px;font-size:13px;font-weight:800;cursor:pointer;">DESCONECTAR</button>
+          </div>`;
         row.appendChild(control);
-        likeBar.style.setProperty('transform', 'none', 'important');
-        likeBar.style.setProperty('width', 'max-content', 'important');
-        likeBar.style.setProperty('max-width', 'calc(100vw - 16px)', 'important');
-        likeBar.style.setProperty('flex', '0 1 auto', 'important');
-      } else {
-        // Reaproveita o controle existente sem recriar botões ou listeners.
-        const existingRow = doc.getElementById('mptvLikeAuthRow');
-        if (existingRow && control.parentElement !== existingRow) existingRow.appendChild(control);
-        if (existingRow) return true;
+      } else if (control.parentElement !== row) {
+        row.appendChild(control);
       }
-      control.innerHTML = `
-        <button id="mptvInlineLogin" type="button" style="display:none;border:0;border-radius:7px;background:#55a3fc;color:#fff;font-size:13px;font-weight:800;padding:9px 12px;min-height:36px;white-space:nowrap;cursor:pointer;">FAZER LOGIN</button>
-        <button id="mptvInlineAvatarButton" type="button" aria-label="Conta Google" style="display:none;width:38px;height:38px;padding:0;border:2px solid #55a3fc;border-radius:50%;overflow:hidden;background:#252d3a;cursor:pointer;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:800;">
-          <img id="mptvInlineAvatarImage" alt="Avatar da conta Google" style="display:none;width:100%;height:100%;object-fit:cover;border-radius:50%;">
-          <span id="mptvInlineAvatarFallback">G</span>
-        </button>
-        <div id="mptvInlineAccountMenu" style="display:none;position:absolute;top:46px;right:0;min-width:190px;max-width: min(260px,75vw);padding:12px;background:rgba(20,24,32,.98);border:1px solid rgba(85,163,252,.7);border-radius:10px;box-shadow:0 6px 22px rgba(0,0,0,.55);color:#fff;text-align:left;z-index:10003;">
-          <div id="mptvInlineAccountName" style="font-size:13px;font-weight:800;overflow-wrap:anywhere;margin-bottom:4px;"></div>
-          <div id="mptvInlineAccountEmail" style="font-size:11px;color:#c5cbd5;overflow-wrap:anywhere;margin-bottom:11px;"></div>
-          <button id="mptvInlineLogout" type="button" style="width:100%;border:0;border-radius:6px;background:#c0392b;color:#fff;padding:9px 10px;font-size:13px;font-weight:800;cursor:pointer;">DESCONECTAR</button>
-        </div>`;
 
+      // Se a barra ainda não existe, o botão de autenticação continua instalado
+      // e visível no HUD. Quando a barra aparecer, o observer a encaixa antes dele.
+      if (likeBar && likeBar.parentElement !== row) row.insertBefore(likeBar, control);
       positionAuthControl();
-      frameWindow.requestAnimationFrame(positionAuthControl);
 
       const loginButton = doc.getElementById('mptvInlineLogin');
       const avatarButton = doc.getElementById('mptvInlineAvatarButton');
       const menu = doc.getElementById('mptvInlineAccountMenu');
-      loginButton.addEventListener('click', event => {
-        event.preventDefault(); event.stopPropagation();
-        const originalLogin = doc.getElementById('loginButtonChannel');
-        if (originalLogin) originalLogin.click();
-        else console.warn('[MPTV AUTH] Botão original de login não encontrado no canal.');
-      });
-      avatarButton.addEventListener('click', event => {
-        event.preventDefault(); event.stopPropagation();
-        menu.style.display = menu.style.display === 'flex' ? 'none' : 'flex';
-        menu.style.flexDirection = 'column';
-      });
-      doc.getElementById('mptvInlineLogout').addEventListener('click', async event => {
-        event.preventDefault(); event.stopPropagation();
-        menu.style.display = 'none';
-        try { await auth.signOut(); }
-        catch (error) { console.error('[MPTV AUTH] Falha ao desconectar:', error); }
-      });
+      if (!control.dataset.mptvHandlers) {
+        control.dataset.mptvHandlers = '1';
+        loginButton.addEventListener('click', event => {
+          event.preventDefault(); event.stopPropagation();
+          const originalLogin = doc.getElementById('loginButtonChannel');
+          if (originalLogin) originalLogin.click();
+          else console.warn('[MPTV AUTH] Botão original de login não encontrado no canal.');
+        });
+        avatarButton.addEventListener('click', event => {
+          event.preventDefault(); event.stopPropagation();
+          menu.style.display = menu.style.display === 'flex' ? 'none' : 'flex';
+          menu.style.flexDirection = 'column';
+        });
+        doc.getElementById('mptvInlineLogout').addEventListener('click', async event => {
+          event.preventDefault(); event.stopPropagation();
+          menu.style.display = 'none';
+          try { await auth.signOut(); }
+          catch (error) { console.error('[MPTV AUTH] Falha ao desconectar:', error); }
+        });
+      }
       if (!doc.documentElement.dataset.mptvInlineMenuOutside) {
         doc.documentElement.dataset.mptvInlineMenuOutside = '1';
         doc.addEventListener('click', event => {
@@ -523,14 +537,12 @@ function setupMptvInlineAuth(doc) {
     };
 
     const renderUser = user => {
-      // O modal de login pertence ao HTML do canal. Fechá-lo somente depois
-      // que o Firebase confirmar a autenticação neste mesmo iframe.
+      if (!installControl()) return;
       if (user) {
         const loginOverlay = doc.getElementById('loginOverlayChannel');
         if (loginOverlay) loginOverlay.style.setProperty('display', 'none', 'important');
         checkPendingMptvPurchaseAfterLogin(user);
       }
-      if (!installControl()) return;
       const login = doc.getElementById('mptvInlineLogin');
       const avatar = doc.getElementById('mptvInlineAvatarButton');
       const image = doc.getElementById('mptvInlineAvatarImage');
@@ -540,47 +552,45 @@ function setupMptvInlineAuth(doc) {
         login.style.display = 'inline-flex';
         avatar.style.display = 'none';
         menu.style.display = 'none';
-        frameWindow.requestAnimationFrame(positionAuthControl);
-        return;
-      }
-      login.style.display = 'none';
-      avatar.style.display = 'inline-flex';
-      frameWindow.requestAnimationFrame(positionAuthControl);
-      const photo = user.photoURL || '';
-      if (photo) {
-        image.src = photo;
-        image.style.display = 'block';
-        fallback.style.display = 'none';
-        image.onerror = () => { image.style.display = 'none'; fallback.style.display = 'inline'; };
       } else {
-        image.removeAttribute('src'); image.style.display = 'none'; fallback.style.display = 'inline';
-        fallback.textContent = String(user.displayName || user.email || 'G').trim().charAt(0).toUpperCase();
+        login.style.display = 'none';
+        avatar.style.display = 'inline-flex';
+        const photo = user.photoURL || '';
+        if (photo) {
+          image.src = photo;
+          image.style.display = 'block';
+          fallback.style.display = 'none';
+          image.onerror = () => { image.style.display = 'none'; fallback.style.display = 'inline'; };
+        } else {
+          image.removeAttribute('src');
+          image.style.display = 'none';
+          fallback.style.display = 'inline';
+          fallback.textContent = String(user.displayName || user.email || 'G').trim().charAt(0).toUpperCase();
+        }
+        doc.getElementById('mptvInlineAccountName').textContent = user.displayName || 'Conta Google';
+        doc.getElementById('mptvInlineAccountEmail').textContent = user.email || '';
       }
-      doc.getElementById('mptvInlineAccountName').textContent = user.displayName || 'Conta Google';
-      doc.getElementById('mptvInlineAccountEmail').textContent = user.email || '';
+      frameWindow.requestAnimationFrame(positionAuthControl);
     };
 
+    // Instala mesmo antes de a barra Curtir/Descurtir existir. Isso evita que
+    // a regra que esconde o botão original deixe o usuário sem entrada de login.
+    installControl();
     renderUser(auth.currentUser);
     mptvInlineAuthUnsubscribe = auth.onAuthStateChanged(renderUser, error => console.warn('[MPTV AUTH] Erro ao observar login:', error));
-    // Só observar até o controle de autenticação existir. Observar toda a
-    // árvore do player e redesenhar o avatar a cada mutação criava um ciclo
-    // contínuo de alterações no DOM, consumindo CPU e travando a página.
-    if (!doc.getElementById('mptvInlineAuthControl')) {
-      const wrapper = doc.querySelector('#mainContent .video-wrapper') || doc.body;
+
+    const host = getHost();
+    if (host && !getLikeBar()) {
       mptvInlineAuthObserver = new frameWindow.MutationObserver(() => {
-        if (doc.getElementById('mptvInlineAuthControl')) {
+        if (installControl() && getLikeBar()) {
+          positionAuthControl();
           mptvInlineAuthObserver.disconnect();
-          return;
-        }
-        if (installControl()) {
-          mptvInlineAuthObserver.disconnect();
-          renderUser(auth.currentUser);
         }
       });
-      mptvInlineAuthObserver.observe(wrapper, { childList: true, subtree: true });
+      mptvInlineAuthObserver.observe(host, { childList: true, subtree: true });
     }
   } catch (error) {
-    console.warn('[MPTV AUTH] Não foi possível instalar o avatar de autenticação:', error);
+    console.warn('[MPTV AUTH] Não foi possível instalar o controle de autenticação:', error);
   }
 }
 
@@ -604,9 +614,8 @@ function attachMptvPlayerAuthenticationObserver() {
     const frameWindow = frame && frame.contentWindow;
     const doc = frame && frame.contentDocument;
 
-    // Instala o controle inline de autenticação no documento do canal.
-    // Sem esta chamada, o botão original fica oculto pelo modo player-only
-    // e nenhum botão substituto é criado ao lado de curtir/descurtir.
+    // A moldura externa oculta #mptvAccountControl e #loginButtonChannel.
+    // Portanto, é obrigatório instalar o controle inline no documento do canal.
     if (doc) setupMptvInlineAuth(doc);
 
     // O cancelamento é tratado em captura para funcionar mesmo se algum
