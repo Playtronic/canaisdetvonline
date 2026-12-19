@@ -604,6 +604,11 @@ function attachMptvPlayerAuthenticationObserver() {
     const frameWindow = frame && frame.contentWindow;
     const doc = frame && frame.contentDocument;
 
+    // Instala o controle inline de autenticação no documento do canal.
+    // Sem esta chamada, o botão original fica oculto pelo modo player-only
+    // e nenhum botão substituto é criado ao lado de curtir/descurtir.
+    if (doc) setupMptvInlineAuth(doc);
+
     // O cancelamento é tratado em captura para funcionar mesmo se algum
     // script do HTML do canal tiver substituído ou interrompido o clique.
     if (doc && !doc.documentElement.dataset.mptvLoginCloseHandler) {
