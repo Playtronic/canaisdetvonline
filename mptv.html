@@ -431,6 +431,24 @@ function setupMptvInlineAuth(doc) {
     const frameWindow = doc.defaultView;
     const auth = frameWindow.firebase.auth();
 
+    // Mantém esta função no escopo de setupMptvInlineAuth: renderUser()
+    // também precisa chamá-la quando o Firebase confirma login/logout.
+    const positionAuthControl = () => {
+      const currentLikeBar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
+      const currentControl = doc.getElementById('mptvInlineAuthControl');
+      const row = doc.getElementById('mptvLikeAuthRow');
+      if (!currentLikeBar || !currentControl || !row) return;
+      currentLikeBar.style.setProperty('transform', 'none', 'important');
+      currentControl.style.position = 'relative';
+      currentControl.style.left = 'auto';
+      currentControl.style.top = 'auto';
+      row.style.display = 'flex';
+      row.style.flexDirection = 'row';
+      row.style.flexWrap = 'nowrap';
+      row.style.alignItems = 'center';
+      row.style.gap = '9px';
+    };
+
     const installControl = () => {
       const likeBar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
       if (!likeBar || !likeBar.parentElement) return false;
@@ -470,21 +488,6 @@ function setupMptvInlineAuth(doc) {
           <button id="mptvInlineLogout" type="button" style="width:100%;border:0;border-radius:6px;background:#c0392b;color:#fff;padding:9px 10px;font-size:13px;font-weight:800;cursor:pointer;">DESCONECTAR</button>
         </div>`;
 
-      const positionAuthControl = () => {
-        const currentLikeBar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
-        const currentControl = doc.getElementById('mptvInlineAuthControl');
-        const row = doc.getElementById('mptvLikeAuthRow');
-        if (!currentLikeBar || !currentControl || !row) return;
-        currentLikeBar.style.setProperty('transform', 'none', 'important');
-        currentControl.style.position = 'relative';
-        currentControl.style.left = 'auto';
-        currentControl.style.top = 'auto';
-        row.style.display = 'flex';
-        row.style.flexDirection = 'row';
-        row.style.flexWrap = 'nowrap';
-        row.style.alignItems = 'center';
-        row.style.gap = '9px';
-      };
       positionAuthControl();
       frameWindow.requestAnimationFrame(positionAuthControl);
 
