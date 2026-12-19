@@ -111,30 +111,30 @@
       #broadcastSchedule{gap:2px}
     }
 
-    /* HUD ampliado em mais 50% sobre a versão anterior (225% do tamanho inicial). */
-    #channelLabel{font-size:60.75px}
-    #channelControls{gap:27px}
-    #channelControls button{width:117px;height:117px;font-size:69.75px}
-    #openTuneModal{font-size:49.5px!important}
-    #broadcastInfo{font-size:clamp(27px,4.55625vw,87.75px)}
+    /* HUD em escala moderada: 150% do tamanho original. */
+    #channelLabel{font-size:40.5px}
+    #channelControls{gap:18px}
+    #channelControls button{width:78px;height:78px;font-size:46.5px}
+    #openTuneModal{font-size:33px!important}
+    #broadcastInfo{font-size:clamp(18px,3.0375vw,58.5px)}
     @media(max-width:760px){
-      #channelLabel{font-size:clamp(40.5px,10.125vw,50.625px)}
-      #channelControls{gap:20.25px}
-      #channelControls button{width:103.5px;height:103.5px;font-size:63px}
-      #openTuneModal{font-size:42.75px!important}
-      #broadcastInfo{font-size:clamp(21.9375px,5.484375vw,42.1875px)}
+      #channelLabel{font-size:clamp(27px,6.75vw,33.75px)}
+      #channelControls{gap:13.5px}
+      #channelControls button{width:69px;height:69px;font-size:42px}
+      #openTuneModal{font-size:28.5px!important}
+      #broadcastInfo{font-size:clamp(14.625px,3.65625vw,28.125px)}
     }
     @media(max-width:420px){
-      #channelLabel{font-size:clamp(40.5px,10.125vw,50.625px)}
-      #channelControls{gap:20.25px}
-      #channelControls button{width:103.5px;height:103.5px;font-size:63px}
-      #broadcastInfo{font-size:clamp(18.5625px,5.315625vw,25.3125px)}
+      #channelLabel{font-size:clamp(27px,6.75vw,33.75px)}
+      #channelControls{gap:13.5px}
+      #channelControls button{width:69px;height:69px;font-size:42px}
+      #broadcastInfo{font-size:clamp(12.375px,3.54375vw,16.875px)}
     }
     @media(max-height:420px) and (orientation:landscape){
-      #channelLabel{font-size:45px}
-      #channelControls{gap:13.5px}
-      #channelControls button{width:90px;height:90px;font-size:63px}
-      #broadcastInfo{font-size:clamp(20.25px,3.375vw,40.5px)}
+      #channelLabel{font-size:30px}
+      #channelControls{gap:9px}
+      #channelControls button{width:60px;height:60px;font-size:42px}
+      #broadcastInfo{font-size:clamp(13.5px,2.25vw,27px)}
     }
   </style>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -471,7 +471,7 @@ function setupMptvInlineAuth(doc) {
       row.style.setProperty('flex-flow', 'row nowrap', 'important');
       row.style.setProperty('align-items', 'center', 'important');
       row.style.setProperty('justify-content', 'flex-end', 'important');
-      row.style.setProperty('gap', '20.25px', 'important');
+      row.style.setProperty('gap', '13.5px', 'important');
       row.style.setProperty('width', 'max-content', 'important');
       row.style.setProperty('max-width', 'calc(100% - 20px)', 'important');
       control.style.position = 'relative';
@@ -500,7 +500,7 @@ function setupMptvInlineAuth(doc) {
       if (!row) {
         row = doc.createElement('div');
         row.id = 'mptvLikeAuthRow';
-        row.style.cssText = 'position:absolute;top:12px;right:12px;bottom:auto;left:auto;z-index:2147483004;display:flex;flex-flow:row nowrap;align-items:center;justify-content:flex-end;gap:13.5px;width:max-content;max-width:calc(100% - 20px);transform:scale(2.25);transform-origin:top right;';
+        row.style.cssText = 'position:absolute;top:12px;right:12px;bottom:auto;left:auto;z-index:2147483004;display:flex;flex-flow:row nowrap;align-items:center;justify-content:flex-end;gap:13.5px;width:max-content;max-width:calc(100% - 20px);transform:scale(1.5);transform-origin:top right;';
         host.appendChild(row);
       }
       if (!control) {
@@ -529,12 +529,13 @@ function setupMptvInlineAuth(doc) {
       if (accountMenu && accountMenu.parentElement !== doc.body) doc.body.appendChild(accountMenu);
       if (accountMenu) {
         accountMenu.style.setProperty('position', 'fixed', 'important');
-        accountMenu.style.setProperty('top', '82px', 'important');
+        accountMenu.style.setProperty('top', '78px', 'important');
         accountMenu.style.setProperty('right', '12px', 'important');
         accountMenu.style.setProperty('bottom', 'auto', 'important');
         accountMenu.style.setProperty('left', 'auto', 'important');
         accountMenu.style.setProperty('transform', 'none', 'important');
         accountMenu.style.setProperty('z-index', '2147483647', 'important');
+        accountMenu.style.setProperty('pointer-events', 'auto', 'important');
         accountMenu.style.setProperty('max-width', 'min(320px, calc(100vw - 24px))', 'important');
       }
 
@@ -556,9 +557,13 @@ function setupMptvInlineAuth(doc) {
         });
         avatarButton.addEventListener('click', event => {
           event.preventDefault(); event.stopPropagation();
-          menu.style.display = menu.style.display === 'flex' ? 'none' : 'flex';
-          menu.style.flexDirection = 'column';
+          const isOpen = menu.style.display === 'flex';
+          menu.style.setProperty('display', isOpen ? 'none' : 'flex', 'important');
+          menu.style.setProperty('flex-direction', 'column', 'important');
+          menu.style.setProperty('visibility', 'visible', 'important');
+          menu.style.setProperty('opacity', '1', 'important');
         });
+        menu.addEventListener('click', event => event.stopPropagation());
         doc.getElementById('mptvInlineLogout').addEventListener('click', async event => {
           event.preventDefault(); event.stopPropagation();
           menu.style.display = 'none';
