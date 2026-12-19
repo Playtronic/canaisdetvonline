@@ -412,52 +412,91 @@ let mptvAccountPositionDoc = null;
 function positionMptvAccountControl() {
   const frame = $('playerFrame');
   const account = $('mptvAccountControl');
-  if (!frame || !account) return;
+  if (!account) return;
+
+  // Posição segura imediata: se o canal ainda não expôs a barra de reações,
+  // mantém a conta no canto direito do player, nunca em cima dos botões.
+  const pinToPlayerRight = () => {
+    account.style.position = 'fixed';
+    account.style.top = '14px';
+    account.style.left = 'auto';
+    account.style.right = '16px';
+    account.style.bottom = 'auto';
+    account.style.transform = 'none';
+    account.style.zIndex = '2147483004';
+  };
+  pinToPlayerRight();
+  if (!frame) return;
+
   let doc, childWindow;
   try { doc = frame.contentDocument; childWindow = frame.contentWindow; } catch (_) { return; }
   if (!doc || !childWindow || !doc.body) return;
-  const likeBar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
+
+  // Suporta as variações de nomes usadas nos HTMLs dos canais.
+  const likeBar = doc.querySelector(
+    '#likeDislikeContainer, .like-dislike-container, [id*="likeDislike" i], [class*="like-dislike" i], [id*="reaction" i], [class*="reaction" i], [id*="curtir" i], [class*="curtir" i]'
+  );
   if (!likeBar) return;
 
-  const baseTransformKey = 'mptvAccountBaseTransform';
-  if (!likeBar.hasAttribute('data-mptv-account-base-transform')) likeBar.dataset[baseTransformKey] = likeBar.style.transform || '';
-  const baseTransform = likeBar.dataset[baseTransformKey];
-  // Sempre mede a posição original, evitando acumular deslocamentos a cada resize.
+  // Restaura a transformação-base antes de medir, para não acumular
+  // deslocamentos em cada redimensionamento ou atualização do canal.
+  const baseKey = 'mptvAccountBaseTransform';
+  if (!likeBar.hasAttribute('data-mptv-account-base-transform')) {
+    likeBar.dataset[baseKey] = likeBar.style.transform || '';
+  }
+  const baseTransform = likeBar.dataset[baseKey] || '';
   likeBar.style.transform = baseTransform;
 
-  const visibleActions = Array.from(likeBar.querySelectorAll('button,[role="button"],a,[onclick]'))
-    .filter(el => {
-      const style = childWindow.getComputedStyle(el);
-      const rect = el.getBoundingClientRect();
-      return style.display !== 'none' && style.visibility !== 'hidden' &&
-        Number(style.opacity || 1) > 0 && rect.width > 0 && rect.height > 0;
-    });
-  const measuredRects = visibleActions.length
-    ? visibleActions.map(el => el.getBoundingClientRect())
-    : [likeBar.getBoundingClientRect()];
-  const actionsRight = Math.max(...measuredRects.map(r => r.right));
-  const actionsTop = Math.min(...measuredRects.map(r => r.top));
-  const actionsBottom = Math.max(...measuredRects.map(r => r.bottom));
+  const isVisible = el => {
+    const css = childWindow.getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return css.display !== 'none' && css.visibility !== 'hidden' &&
+      Number(css.opacity || 1) > 0 && r.width > 0 && r.height > 0;
+  };
+  let actionsRect = likeBar.getBoundingClientRect();
+
+  // Se o canal usar um contêiner de largura total, mede os controles internos
+  // de reação (incluindo o botão de descurtir, que pode ser um DIV sem role).
+  if (actionsRect.width > 420 || actionsRect.height > 120) {
+    const actionNodes = Array.from(likeBar.querySelectorAll(
+      'button, [role="button"], a, [onclick], [tabindex], [id*="like" i], [class*="like" i], [id*="dislike" i], [class*="dislike" i], [id*="curtir" i], [class*="curtir" i], [id*="descurtir" i], [class*="descurtir" i]'
+    )).filter(el => el !== likeBar && isVisible(el)).map(el => el.getBoundingClientRect())
+      .filter(r => r.width <= 260 && r.height <= 110);
+    if (actionNodes.length) {
+      actionsRect = {
+        left: Math.min(...actionNodes.map(r => r.left)),
+        right: Math.max(...actionNodes.map(r => r.right)),
+        top: Math.min(...actionNodes.map(r => r.top)),
+        bottom: Math.max(...actionNodes.map(r => r.bottom))
+      };
+    }
+  }
+
+  const frameRect = frame.getBoundingClientRect();
   const accountRect = account.getBoundingClientRect();
   const accountWidth = Math.max(accountRect.width, 44);
   const accountHeight = Math.max(accountRect.height, 44);
-  const gap = 12;
-  const viewportWidth = doc.documentElement.clientWidth || childWindow.innerWidth;
-  const safeRight = Math.max(0, viewportWidth - 10);
-  const shiftLeft = Math.max(0, actionsRight + gap + accountWidth - safeRight);
-  if (shiftLeft > 0) likeBar.style.transform = `${baseTransform} translateX(${-shiftLeft}px)`.trim();
+  const gap = 16;
+  const safeRight = Math.min(window.innerWidth, frameRect.right) - 12;
+  const actionsRightInParent = frameRect.left + actionsRect.right;
+  const shiftLeft = Math.max(0, actionsRightInParent + gap + accountWidth - safeRight);
 
-  const frameRect = frame.getBoundingClientRect();
-  const left = frameRect.left + actionsRight - shiftLeft + gap;
-  const top = frameRect.top + actionsTop + ((actionsBottom - actionsTop) - accountHeight) / 2;
+  if (shiftLeft > 0) {
+    likeBar.style.transform = `${baseTransform} translateX(${-shiftLeft}px)`.trim();
+  }
+
+  const desiredLeft = actionsRightInParent - shiftLeft + gap;
+  const desiredTop = frameRect.top + actionsRect.top +
+    ((actionsRect.bottom - actionsRect.top) - accountHeight) / 2;
   account.style.position = 'fixed';
-  account.style.left = `${Math.round(left)}px`;
-  account.style.top = `${Math.round(top)}px`;
+  account.style.left = `${Math.round(Math.max(frameRect.left + 8, desiredLeft))}px`;
+  account.style.top = `${Math.round(Math.max(frameRect.top + 8, desiredTop))}px`;
   account.style.right = 'auto';
   account.style.bottom = 'auto';
   account.style.transform = 'none';
-  account.style.gap = '10px';
+  account.style.zIndex = '2147483004';
 }
+
 function scheduleMptvAccountPosition() {
   if (mptvAccountPositionFrame) cancelAnimationFrame(mptvAccountPositionFrame);
   mptvAccountPositionFrame = requestAnimationFrame(() => {
