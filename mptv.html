@@ -406,6 +406,7 @@ function renderMptvAccount(user) {
 // A posição não depende dos botões do canal nem do clique em "Ligar TV".
 let mptvAccountPositionObserver = null;
 let mptvAccountPositionResizeObserver = null;
+let mptvAccountPositionObservedLikeBar = null;
 let mptvAccountPositionFrame = 0;
 let mptvAccountPositionDoc = null;
 let mptvAccountLockObserver = null;
@@ -414,22 +415,122 @@ let mptvAccountBodyObserver = null;
 function positionMptvAccountControl() {
   const account = $('mptvAccountControl');
   if (!account) return;
-
-  // O controle da conta pertence somente a esta moldura e fica preso no topo direito.
   if (account.parentElement !== document.body) document.body.appendChild(account);
 
-  const fixedPosition = {
-    display: 'flex', position: 'fixed', top: '14px', right: '16px',
-    left: 'auto', bottom: 'auto', margin: '0', transform: 'none',
-    translate: 'none', zIndex: '2147483004', width: 'max-content',
-    maxWidth: 'calc(100vw - 32px)', pointerEvents: 'auto'
-  };
-  for (const [property, value] of Object.entries(fixedPosition)) {
-    if (account.style.getPropertyValue(property) !== value ||
+  const setImportant = (property, value) => {
+    if (account.style.getPropertyValue(property) !== String(value) ||
         account.style.getPropertyPriority(property) !== 'important') {
-      account.style.setProperty(property, value, 'important');
+      account.style.setProperty(property, String(value), 'important');
     }
+  };
+
+  // Fallback enquanto o canal ainda está carregando. Assim que a barra de
+  // reações existir no iframe, o controle é ancorado ao lado do DESCURTIR.
+  const fallback = () => {
+    setImportant('display', 'flex');
+    setImportant('position', 'fixed');
+    setImportant('top', '14px');
+    setImportant('right', '16px');
+    setImportant('left', 'auto');
+    setImportant('bottom', 'auto');
+    setImportant('margin', '0');
+    setImportant('transform', 'none');
+    setImportant('translate', 'none');
+    setImportant('z-index', '2147483004');
+    setImportant('width', 'max-content');
+    setImportant('max-width', 'calc(100vw - 32px)');
+    setImportant('pointer-events', 'auto');
+  };
+
+  const frame = $('playerFrame');
+  let doc = null;
+  try { doc = frame && frame.contentDocument; } catch (_) {}
+  const likeBar = doc && (doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container'));
+  if (!frame || !doc || !likeBar || !likeBar.getBoundingClientRect) {
+    fallback();
+    return;
   }
+
+  const frameRect = frame.getBoundingClientRect();
+  if (mptvAccountPositionResizeObserver && mptvAccountPositionObservedLikeBar !== likeBar) {
+    try { mptvAccountPositionResizeObserver.observe(likeBar); } catch (_) {}
+    mptvAccountPositionObservedLikeBar = likeBar;
+  }
+  const frameWidth = Math.max(1, frame.contentWindow ? frame.contentWindow.innerWidth : doc.documentElement.clientWidth);
+  const frameHeight = Math.max(1, frame.contentWindow ? frame.contentWindow.innerHeight : doc.documentElement.clientHeight);
+  const scaleX = frameRect.width / frameWidth || 1;
+  const scaleY = frameRect.height / frameHeight || 1;
+
+  // Usa os limites dos elementos clicáveis reais, não o retângulo da barra,
+  // que em alguns canais ocupa a largura inteira do player.
+  const isVisible = el => {
+    const style = doc.defaultView.getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    return style.display !== 'none' && style.visibility !== 'hidden' &&
+      Number(style.opacity) !== 0 && rect.width > 0 && rect.height > 0;
+  };
+  let actions = Array.from(likeBar.querySelectorAll(
+    'button,[role="button"],a,input[type="button"],input[type="submit"],[onclick],.like-button,.dislike-button,.like-btn,.dislike-btn,[class*="like" i],[class*="dislike" i]'
+  )).filter(el => !el.closest('#mptvInlineAuthControl') && isVisible(el));
+  if (!actions.length) {
+    actions = Array.from(likeBar.children).filter(isVisible);
+  }
+  if (!actions.length) {
+    const barRect = likeBar.getBoundingClientRect();
+    // Não usar a borda direita de uma barra que se estende por todo o player:
+    // isso colocaria a conta fora da tela, em vez de ao lado dos botões.
+    if (barRect.width < frameWidth * 0.6) actions = [likeBar];
+  }
+  if (!actions.length) {
+    fallback();
+    return;
+  }
+
+  const rects = actions.map(el => el.getBoundingClientRect());
+  const actionsRight = Math.max(...rects.map(r => r.right));
+  const actionsTop = Math.min(...rects.map(r => r.top));
+  const actionsBottom = Math.max(...rects.map(r => r.bottom));
+  const accountRect = account.getBoundingClientRect();
+  const loginRect = $('mptvLoginButton').getBoundingClientRect();
+  const avatarRect = $('mptvAvatarButton').getBoundingClientRect();
+  const accountWidth = Math.max(accountRect.width, loginRect.width, avatarRect.width, 44);
+  const accountHeight = Math.max(accountRect.height, loginRect.height, avatarRect.height, 42);
+  const gap = 12;
+  const rightLimit = window.innerWidth - 16;
+
+  // Se faltar espaço, desloca a barra de reações para a esquerda apenas o
+  // necessário; o controle continua imediatamente depois do último botão.
+  const previousShift = Number(likeBar.dataset.mptvOuterAccountShift || 0);
+  const baseRight = actionsRight + previousShift;
+  const requiredShift = Math.max(0,
+    (frameRect.left + baseRight * scaleX + gap + accountWidth - rightLimit) / scaleX
+  );
+  const shiftLeft = Math.max(0, requiredShift);
+  if (!Object.prototype.hasOwnProperty.call(likeBar.dataset, 'mptvOuterAccountBaseTransform')) {
+    likeBar.dataset.mptvOuterAccountBaseTransform = likeBar.style.transform || '';
+  }
+  const baseTransform = likeBar.dataset.mptvOuterAccountBaseTransform;
+  const nextTransform = [baseTransform && baseTransform !== 'none' ? baseTransform : '',
+    shiftLeft > 0.5 ? `translateX(${-shiftLeft}px)` : ''].filter(Boolean).join(' ') || 'none';
+  if (likeBar.style.transform !== nextTransform) likeBar.style.transform = nextTransform;
+  likeBar.dataset.mptvOuterAccountShift = String(shiftLeft);
+
+  const finalRight = baseRight - shiftLeft;
+  const left = frameRect.left + finalRight * scaleX + gap;
+  const top = frameRect.top + ((actionsTop + actionsBottom) / 2) * scaleY - accountHeight / 2;
+  setImportant('display', 'flex');
+  setImportant('position', 'fixed');
+  setImportant('left', `${Math.round(left)}px`);
+  setImportant('right', 'auto');
+  setImportant('top', `${Math.round(Math.max(4, Math.min(top, window.innerHeight - accountHeight - 4)))}px`);
+  setImportant('bottom', 'auto');
+  setImportant('margin', '0');
+  setImportant('transform', 'none');
+  setImportant('translate', 'none');
+  setImportant('z-index', '2147483004');
+  setImportant('width', 'max-content');
+  setImportant('max-width', 'calc(100vw - 32px)');
+  setImportant('pointer-events', 'auto');
 }
 
 function lockMptvAccountPosition() {
@@ -458,7 +559,28 @@ function scheduleMptvAccountPosition() {
   });
 }
 function observeMptvAccountPosition(doc) {
-  if (doc && doc.defaultView) doc.defaultView.addEventListener('resize', scheduleMptvAccountPosition, { passive:true });
+  if (doc && doc.defaultView) {
+    if (mptvAccountPositionDoc !== doc) {
+      if (mptvAccountPositionObserver) mptvAccountPositionObserver.disconnect();
+      if (mptvAccountPositionResizeObserver) mptvAccountPositionResizeObserver.disconnect();
+      mptvAccountPositionObservedLikeBar = null;
+      mptvAccountPositionDoc = doc;
+      const frameWindow = doc.defaultView;
+      frameWindow.addEventListener('resize', scheduleMptvAccountPosition, { passive:true });
+      frameWindow.addEventListener('scroll', scheduleMptvAccountPosition, { passive:true, capture:true });
+      if (frameWindow.MutationObserver && doc.documentElement) {
+        mptvAccountPositionObserver = new frameWindow.MutationObserver(() => scheduleMptvAccountPosition());
+        mptvAccountPositionObserver.observe(doc.documentElement, {
+          childList:true, subtree:true, attributes:true,
+          attributeFilter:['class','style','hidden']
+        });
+      }
+      if (frameWindow.ResizeObserver) {
+        mptvAccountPositionResizeObserver = new frameWindow.ResizeObserver(() => scheduleMptvAccountPosition());
+        mptvAccountPositionResizeObserver.observe(doc.documentElement);
+      }
+    }
+  }
   scheduleMptvAccountPosition();
 }
 window.addEventListener('resize', scheduleMptvAccountPosition, { passive:true });
