@@ -10,6 +10,15 @@
     *{box-sizing:border-box}
     html,body{width:100%;height:100%;margin:0;background:#000;color:#fff;font-family:Arial,Helvetica,sans-serif;overflow:hidden}
     #playerFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;display:block}
+    #subscriptionGate{position:fixed;inset:0;z-index:2147482999;display:none;align-items:center;justify-content:center;padding:24px;background:#000;color:#fff;text-align:center;font-family:Arial,Helvetica,sans-serif}
+    #subscriptionGate.visible{display:flex}
+    #subscriptionGateCard{width:min(760px,94vw);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}
+    #subscriptionGateMessage{margin:0;max-width:720px;font-size:clamp(22px,4.2vw,42px);font-weight:800;line-height:1.28;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+    #subscriptionGateButton{min-width:190px;min-height:58px;padding:14px 34px;border:0;border-radius:10px;background:#55a3fc;color:#fff;font-size:21px;font-weight:900;letter-spacing:.5px;cursor:pointer;box-shadow:0 5px 22px rgba(0,0,0,.35)}
+    #subscriptionGateButton:active{transform:scale(.98)}
+    #subscriptionGateButton:disabled{opacity:.65;cursor:wait}
+    #subscriptionGateHint{margin:0;color:#c9c9c9;font-size:13px;line-height:1.4}
+    @media(max-width:560px){#subscriptionGate{padding:18px}#subscriptionGateMessage{font-size:clamp(20px,6vw,30px)}#subscriptionGateButton{min-width:170px;min-height:54px;font-size:19px}}
     #channelLabel{position:fixed;z-index:2147483001;top:14px;left:50%;transform:translateX(-50%);color:#ddc976;font-size:27px;font-weight:800;letter-spacing:.8px;text-align:center;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.95);opacity:0;pointer-events:none;transition:opacity .25s}
     #channelControls{position:fixed;z-index:2147483002;right:max(16px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;opacity:0;pointer-events:none;transition:opacity .25s}
     #channelControls button{width:52px;height:52px;border:1px solid rgba(255,255,255,.55);border-radius:50%;background:rgba(12,12,18,.76);backdrop-filter:blur(6px);color:#fff;font-size:31px;font-weight:400;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 14px rgba(0,0,0,.45);transition:background .18s,transform .18s}
@@ -116,6 +125,15 @@
   </section>
   <iframe id="playerFrame" title="Player Playtronic TV" allow="autoplay; picture-in-picture; encrypted-media"></iframe>
 
+  <!-- Bloqueio visual Premium: o iframe continua reproduzindo por trás da cobertura. -->
+  <section id="subscriptionGate" aria-live="polite" aria-label="Acesso Premium">
+    <div id="subscriptionGateCard">
+      <p id="subscriptionGateMessage">Libere os canais Premium por 30 dias por R$ 6,90 sem renovação automática</p>
+      <button id="subscriptionGateButton" type="button">ASSINAR</button>
+      <p id="subscriptionGateHint">Escolha o período de acesso na próxima tela.</p>
+    </div>
+  </section>
+
   <section id="broadcastInfo" aria-live="polite" aria-label="Informações da transmissão">
     <div id="broadcastOnline">ONLINE: <span id="broadcastOnlineCount">0</span></div>
     <div id="broadcastChannelName">Canal</div>
@@ -175,6 +193,125 @@ let broadcastOnlineLastValue = {};
 let broadcastOnlineRefreshTimer = null;
 // Impede que a programação do iframe anterior reapareça durante a troca de canal.
 let broadcastProgramSyncEnabled = false;
+
+// Controle Premium recebido do Construct 3. O player não presume uma compra:
+// começa no modo gratuito e só libera canais pagos após receber status válido.
+const MPTV_BRIDGE_SOURCE = 'PLAYTRONIC_MPTV';
+const CONSTRUCT_BRIDGE_SOURCE = 'PLAYTRONIC_CONSTRUCT';
+const MPTV_BRIDGE_VERSION = 1;
+let mptvPremiumActive = false;
+let mptvPremiumExpiresAt = 0;
+let mptvConstructReadySent = false;
+
+function premiumChannelCount() {
+  return channels.filter(channel => channelNumberMap.get(channel.channelId) !== 0).length; // Canal 00 permanece gratuito.
+}
+
+function sendMessageToConstruct(type, extra = {}) {
+  if (window.parent === window) {
+    console.warn('[MPTV PREMIUM] O player não está dentro de um iframe; mensagem não enviada:', type);
+    return false;
+  }
+  window.parent.postMessage({
+    source: MPTV_BRIDGE_SOURCE,
+    version: MPTV_BRIDGE_VERSION,
+    type,
+    ...extra
+  }, '*');
+  return true;
+}
+
+function notifyConstructReady() {
+  if (!channels.length) return;
+  mptvConstructReadySent = true;
+  const count = premiumChannelCount();
+  sendMessageToConstruct('MPTV_READY', {
+    totalChannels: channels.length,
+    premiumChannels: count,
+    freeChannelNumber: 0,
+    plans: [
+      { key: '30d', days: 30, priceHintBRL: 6.90 },
+      { key: '90d', days: 90 },
+      { key: '180d', days: 180 },
+      { key: '365d', days: 365, priceHintBRL: 49.90 }
+    ]
+  });
+  sendMessageToConstruct('MPTV_GET_SUBSCRIPTION_STATUS', {
+    totalChannels: channels.length,
+    premiumChannels: count
+  });
+}
+
+function applySubscriptionGate() {
+  const gate = $('subscriptionGate');
+  if (!gate) return;
+  const channel = channels.find(item => item.channelId === currentChannelId);
+  if (!channel) { gate.classList.remove('visible'); return; }
+  const channelNumber = channelNumberMap.get(channel.channelId);
+  const isFreeChannel = channelNumber === 0;
+  const expiresStillValid = mptvPremiumExpiresAt > Date.now();
+  if (mptvPremiumActive && !expiresStillValid) {
+    mptvPremiumActive = false;
+    mptvPremiumExpiresAt = 0;
+    sendMessageToConstruct('MPTV_SUBSCRIPTION_EXPIRED', {});
+  }
+  const shouldBlock = !isFreeChannel && !mptvPremiumActive;
+  const message = $('subscriptionGateMessage');
+  if (message) {
+    const count = premiumChannelCount();
+    message.textContent = 'Libere ' + count + ' canais por 30 dias por R$ 6,90 sem renovação automática';
+  }
+  gate.classList.toggle('visible', shouldBlock);
+}
+
+function requestSubscriptionPurchase() {
+  const button = $('subscriptionGateButton');
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'AGUARDE...';
+  }
+  const channel = channels.find(item => item.channelId === currentChannelId);
+  const sent = sendMessageToConstruct('MPTV_OPEN_SUBSCRIPTION_MODAL', {
+    currentChannelId: channel ? channel.channelId : null,
+    currentChannelName: channel ? channel.name : null,
+    totalChannels: channels.length,
+    premiumChannels: premiumChannelCount(),
+    plans: [
+      { key: '30d', days: 30, priceHintBRL: 6.90 },
+      { key: '90d', days: 90 },
+      { key: '180d', days: 180 },
+      { key: '365d', days: 365, priceHintBRL: 49.90 }
+    ]
+  });
+  if (!sent && button) {
+    button.disabled = false;
+    button.textContent = 'ASSINAR';
+    const hint = $('subscriptionGateHint');
+    if (hint) hint.textContent = 'Abra este player pelo aplicativo para realizar a assinatura.';
+  }
+}
+
+window.addEventListener('message', event => {
+  // Só aceita comandos da janela pai real (o app Construct que contém o iframe).
+  if (event.source !== window.parent || !event.data || event.data.source !== CONSTRUCT_BRIDGE_SOURCE) return;
+  const data = event.data;
+  if (data.type === 'MPTV_SUBSCRIPTION_STATUS') {
+    const expiry = Number(data.expiresAt || 0);
+    mptvPremiumExpiresAt = Number.isFinite(expiry) ? expiry : 0;
+    mptvPremiumActive = data.active === true && mptvPremiumExpiresAt > Date.now();
+    const button = $('subscriptionGateButton');
+    if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
+    const hint = $('subscriptionGateHint');
+    if (hint) hint.textContent = mptvPremiumActive
+      ? 'Assinatura Premium ativa.'
+      : 'Escolha o período de acesso na próxima tela.';
+    applySubscriptionGate();
+  } else if (data.type === 'MPTV_PURCHASE_FLOW_CLOSED' || data.type === 'MPTV_PURCHASE_FAILED') {
+    const button = $('subscriptionGateButton');
+    if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
+    if (data.message) { const hint = $('subscriptionGateHint'); if (hint) hint.textContent = String(data.message); }
+  }
+});
 
 function setStatus(message, isError=false) {
   $('status').textContent = message;
@@ -669,6 +806,7 @@ function openChannel(channelId) {
   const url = getChannelUrl(channel);
   currentChannelId = channel.channelId;
   updateNavigation();
+  applySubscriptionGate();
   setupBroadcastInfo(channel);
   setStatus('Abrindo ' + channel.name + '...');
   $('loading').style.display = 'flex';
@@ -716,6 +854,8 @@ async function loadChannels() {
     channels = found;
     renderChannelList();
     $('spinner').style.display = 'none';
+    applySubscriptionGate();
+    notifyConstructReady();
     if (!channels.length) {
       setStatus('Nenhum canal publicado foi encontrado na coleção channels do Firestore.', true);
       $('retry').style.display = 'inline-block';
@@ -742,6 +882,8 @@ async function loadChannels() {
       sortChannels(updated);
       channels = updated;
       renderChannelList();
+      applySubscriptionGate();
+      notifyConstructReady();
       if (currentChannelId && !channels.some(c => c.channelId === currentChannelId)) {
         if (zapChannels.length) openChannel(zapChannels[0].channelId);
       }
@@ -779,6 +921,7 @@ $('channelNumberInput').addEventListener('keydown', event => {
 });
 $('channelNumberInput').addEventListener('input', event => { event.target.value = event.target.value.replace(/\D/g,'').slice(0,3); });
 $('retry').addEventListener('click', loadChannels);
+$('subscriptionGateButton').addEventListener('click', requestSubscriptionPurchase);
 ['mousemove','pointerdown','touchstart','keydown'].forEach(type => document.addEventListener(type, event => { if ($('tuneModal').classList.contains('open')) return; if (event.target && event.target.closest && event.target.closest('#tuneModal')) return; showHud(); }, {passive:true}));
 
 window.addEventListener('pagehide', () => {
