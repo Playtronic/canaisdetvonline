@@ -67,7 +67,7 @@
 
     /* Legendas da transmissão: camada independente, sincronizada com o HUD. */
     #broadcastInfo{
-      position:fixed;z-index:2147483000;left:10.2%;right:12.7%;
+      position:fixed;z-index:2147483000;left:10.2%;right:25%;
       /* Reserva a faixa inferior para -10s, Início e Ao Vivo do player. */
       bottom:max(88px,calc(env(safe-area-inset-bottom) + 80px));
       display:flex;flex-direction:column;align-items:flex-start;gap:5px;
@@ -96,18 +96,18 @@
     #broadcastNext{background:rgba(0,128,0,.65)}
     #broadcastAfter{background:rgba(0,65,190,.65);margin-bottom:0}
     @media(max-width:760px){
-      #broadcastInfo{left:3.5%;right:13%;bottom:max(82px,calc(env(safe-area-inset-bottom) + 74px));gap:4px;font-size:clamp(9.75px,2.4375vw,18.75px)}
+      #broadcastInfo{left:3.5%;right:25%;bottom:max(82px,calc(env(safe-area-inset-bottom) + 74px));gap:4px;font-size:clamp(9.75px,2.4375vw,18.75px)}
       #broadcastSchedule{gap:3px}
       .broadcast-line{padding:.14em .2em;white-space:normal;overflow-wrap:anywhere}
       #broadcastChannelName{font-size:.9em}
     }
     @media(max-width:420px){
-      #broadcastInfo{left:2.5%;right:12%;font-size:clamp(8.25px,2.3625vw,11.25px)}
+      #broadcastInfo{left:2.5%;right:27%;font-size:clamp(8.25px,2.3625vw,11.25px)}
       #broadcastOnline{font-size:.62em}
       #broadcastSchedule{gap:2px}
     }
     @media(max-height:420px) and (orientation:landscape){
-      #broadcastInfo{font-size:clamp(9px,1.5vw,18px);gap:3px;bottom:max(64px,calc(env(safe-area-inset-bottom) + 58px))}
+      #broadcastInfo{right:25%;font-size:clamp(9px,1.5vw,18px);gap:3px;bottom:max(64px,calc(env(safe-area-inset-bottom) + 58px))}
       #broadcastSchedule{gap:2px}
     }
   </style>
@@ -438,8 +438,10 @@ function setupMptvInlineAuth(doc) {
       if (!control) {
         control = doc.createElement('div');
         control.id = 'mptvInlineAuthControl';
-        control.style.cssText = 'position:relative;display:flex;align-items:center;flex:0 0 auto;margin-left:2px;z-index:10002;';
-        likeBar.appendChild(control);
+        control.style.cssText = 'position:relative;display:flex;align-items:center;justify-content:center;flex:0 0 auto;margin-left:9px;z-index:10002;opacity:0;pointer-events:none;transition:opacity .22s ease;';
+        // O controle de conta fica como irmão do grupo Curtir/Descurtir,
+        // imediatamente à direita, sem ocupar a área interna dos botões.
+        likeBar.insertAdjacentElement('afterend', control);
       } else {
         // O controle já existe: não recriar seus elementos a cada mutação.
         // Isso evita um ciclo infinito com o MutationObserver do player.
@@ -1073,9 +1075,24 @@ function injectPlayerOnlyStyle() {
     // com o mesmo comportamento de reaparecimento dos controles do player.
     if (!doc.documentElement.dataset.playtronicHudEvents) {
       doc.documentElement.dataset.playtronicHudEvents = '1';
+      let inlineAuthHudTimer = null;
+      const revealInlineAuthControl = () => {
+        const accountControl = doc.getElementById('mptvInlineAuthControl');
+        if (!accountControl) return;
+        accountControl.style.opacity = '1';
+        accountControl.style.pointerEvents = 'auto';
+        clearTimeout(inlineAuthHudTimer);
+        inlineAuthHudTimer = setTimeout(() => {
+          accountControl.style.opacity = '0';
+          accountControl.style.pointerEvents = 'none';
+          const accountMenu = doc.getElementById('mptvInlineAccountMenu');
+          if (accountMenu) accountMenu.style.display = 'none';
+        }, 3200);
+      };
       ['mousemove','pointermove','pointerdown','touchstart','click','keydown'].forEach(type => {
         doc.addEventListener(type, () => {
           if (!$('tuneModal').classList.contains('open')) showHud();
+          revealInlineAuthControl();
         }, {passive:true});
       });
     }
