@@ -438,13 +438,14 @@ function setupMptvInlineAuth(doc) {
       if (!control) {
         control = doc.createElement('div');
         control.id = 'mptvInlineAuthControl';
-        control.style.cssText = 'position:relative;display:flex;align-items:center;justify-content:center;flex:0 0 auto;margin-left:9px;z-index:10002;opacity:0;pointer-events:none;transition:opacity .22s ease;';
-        // O controle de conta fica como irmão do grupo Curtir/Descurtir,
-        // imediatamente à direita, sem ocupar a área interna dos botões.
-        likeBar.insertAdjacentElement('afterend', control);
+        control.style.cssText = 'position:fixed;left:0;top:0;display:flex;align-items:center;justify-content:center;width:max-content;z-index:2147483004;opacity:0;pointer-events:none;transition:opacity .22s ease;';
+        // O controle fica na camada principal do documento e é ancorado
+        // pela posição real do grupo Curtir/Descurtir. Assim, o botão largo
+        // FAZER LOGIN não é comprimido nem invade os contadores.
+        doc.body.appendChild(control);
       } else {
-        // O controle já existe: não recriar seus elementos a cada mutação.
-        // Isso evita um ciclo infinito com o MutationObserver do player.
+        // Reaproveitar o controle existente, sem recriar seus elementos.
+        if (control.parentElement !== doc.body) doc.body.appendChild(control);
         return true;
       }
       control.innerHTML = `
@@ -458,6 +459,22 @@ function setupMptvInlineAuth(doc) {
           <div id="mptvInlineAccountEmail" style="font-size:11px;color:#c5cbd5;overflow-wrap:anywhere;margin-bottom:11px;"></div>
           <button id="mptvInlineLogout" type="button" style="width:100%;border:0;border-radius:6px;background:#c0392b;color:#fff;padding:9px 10px;font-size:13px;font-weight:800;cursor:pointer;">DESCONECTAR</button>
         </div>`;
+
+      const positionAuthControl = () => {
+        const currentLikeBar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
+        const currentControl = doc.getElementById('mptvInlineAuthControl');
+        if (!currentLikeBar || !currentControl) return;
+        const rect = currentLikeBar.getBoundingClientRect();
+        currentControl.style.left = `${Math.round(rect.right + 8)}px`;
+        currentControl.style.top = `${Math.round(rect.top)}px`;
+      };
+      positionAuthControl();
+      if (!doc.documentElement.dataset.mptvAuthPositionListener) {
+        doc.documentElement.dataset.mptvAuthPositionListener = '1';
+        frameWindow.addEventListener('resize', positionAuthControl, {passive:true});
+        frameWindow.addEventListener('scroll', positionAuthControl, {passive:true});
+      }
+      frameWindow.requestAnimationFrame(positionAuthControl);
 
       const loginButton = doc.getElementById('mptvInlineLogin');
       const avatarButton = doc.getElementById('mptvInlineAvatarButton');
