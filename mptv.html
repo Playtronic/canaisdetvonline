@@ -464,15 +464,33 @@ function setupMptvInlineAuth(doc) {
         const currentLikeBar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
         const currentControl = doc.getElementById('mptvInlineAuthControl');
         if (!currentLikeBar || !currentControl) return;
-        const rect = currentLikeBar.getBoundingClientRect();
-        // Mede depois que login/avatar foi renderizado e mantém o controle
-        // imediatamente à direita da barra, sem ultrapassar a borda da tela.
-        const controlWidth = currentControl.getBoundingClientRect().width || 136;
-        const gap = 8;
-        const maxLeft = Math.max(8, frameWindow.innerWidth - controlWidth - 8);
-        const preferredLeft = rect.right + gap;
-        currentControl.style.left = `${Math.round(Math.min(preferredLeft, maxLeft))}px`;
-        currentControl.style.top = `${Math.round(rect.top + (rect.height - currentControl.getBoundingClientRect().height) / 2)}px`;
+
+        // Nunca "encaixar" o login por cima da barra quando faltar espaço.
+        // Primeiro mede a barra sem o deslocamento aplicado na execução anterior.
+        const previousShift = Number(currentLikeBar.dataset.mptvAuthShift || 0);
+        const visibleRect = currentLikeBar.getBoundingClientRect();
+        const baseRight = visibleRect.right + previousShift;
+        const baseTop = visibleRect.top;
+        const controlRect = currentControl.getBoundingClientRect();
+        const controlWidth = Math.max(controlRect.width, 38);
+        const controlHeight = Math.max(controlRect.height, 38);
+        const gap = 9;
+        const rightEdge = frameWindow.innerWidth - 10;
+
+        // Se não houver espaço à direita, desloca a barra inteira para a esquerda
+        // e mantém o login/avatar depois dela. Não existe mais clamp que o jogue
+        // para cima dos botões.
+        const shiftLeft = Math.max(0, baseRight + gap + controlWidth - rightEdge);
+        if (!currentLikeBar.dataset.mptvAuthBaseTransform) {
+          currentLikeBar.dataset.mptvAuthBaseTransform = currentLikeBar.style.transform || '';
+        }
+        const baseTransform = currentLikeBar.dataset.mptvAuthBaseTransform;
+        currentLikeBar.style.transform = `${baseTransform} translateX(${-shiftLeft}px)`.trim();
+        currentLikeBar.dataset.mptvAuthShift = String(shiftLeft);
+
+        const left = baseRight - shiftLeft + gap;
+        currentControl.style.left = `${Math.round(left)}px`;
+        currentControl.style.top = `${Math.round(baseTop + (visibleRect.height - controlHeight) / 2)}px`;
       };
       positionAuthControl();
       if (!doc.documentElement.dataset.mptvAuthPositionListener) {
@@ -531,30 +549,12 @@ function setupMptvInlineAuth(doc) {
         login.style.display = 'inline-flex';
         avatar.style.display = 'none';
         menu.style.display = 'none';
-        frameWindow.requestAnimationFrame(() => {
-          const bar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
-          const control = doc.getElementById('mptvInlineAuthControl');
-          if (bar && control) {
-            const rect = bar.getBoundingClientRect();
-            const width = control.getBoundingClientRect().width || 136;
-            control.style.left = `${Math.round(Math.min(rect.right + 8, Math.max(8, frameWindow.innerWidth - width - 8)))}px`;
-            control.style.top = `${Math.round(rect.top + (rect.height - control.getBoundingClientRect().height) / 2)}px`;
-          }
-        });
+        frameWindow.requestAnimationFrame(positionAuthControl);
         return;
       }
       login.style.display = 'none';
       avatar.style.display = 'inline-flex';
-      frameWindow.requestAnimationFrame(() => {
-        const bar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
-        const control = doc.getElementById('mptvInlineAuthControl');
-        if (bar && control) {
-          const rect = bar.getBoundingClientRect();
-          const width = control.getBoundingClientRect().width || 38;
-          control.style.left = `${Math.round(Math.min(rect.right + 8, Math.max(8, frameWindow.innerWidth - width - 8)))}px`;
-          control.style.top = `${Math.round(rect.top + (rect.height - control.getBoundingClientRect().height) / 2)}px`;
-        }
-      });
+      frameWindow.requestAnimationFrame(positionAuthControl);
       const photo = user.photoURL || '';
       if (photo) {
         image.src = photo;
