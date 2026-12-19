@@ -19,7 +19,7 @@
     #subscriptionGateButton:disabled{opacity:.65;cursor:wait}
 
     /* Conta MPTV: pertence à moldura principal, não ao iframe do canal. */
-    #mptvAccountControl{display:flex!important;position:fixed;z-index:2147483004;top:max(14px,env(safe-area-inset-top));left:auto;right:max(16px,env(safe-area-inset-right));align-items:center;justify-content:flex-end;gap:10px;pointer-events:auto;transform:none!important}
+    #mptvAccountControl{display:flex!important;position:fixed!important;z-index:2147483004!important;top:max(14px,env(safe-area-inset-top))!important;left:auto!important;right:max(16px,env(safe-area-inset-right))!important;bottom:auto!important;align-items:center;justify-content:flex-end;gap:10px;pointer-events:auto;transform:none!important}
     #mptvLoginButton{border:1px solid rgba(255,255,255,.35);border-radius:9px;background:#176fc1;color:#fff;padding:10px 14px;min-height:42px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.45)}
     #mptvAvatarButton{display:none;width:44px;height:44px;padding:0;border:2px solid #55a3fc;border-radius:50%;overflow:hidden;background:#252d3a;color:#fff;font-size:17px;font-weight:800;cursor:pointer;align-items:center;justify-content:center;box-shadow:0 3px 14px rgba(0,0,0,.55)}
     #mptvAvatarButton img{display:none;width:100%;height:100%;object-fit:cover}
@@ -402,113 +402,27 @@ function renderMptvAccount(user) {
   requestAnimationFrame(positionMptvAccountControl);
 }
 
-// Posiciona o controle da conta usando os retângulos REAIS dos botões de
-// curtir/descurtir dentro do iframe. Converte as coordenadas para a janela
-// principal e, se faltar espaço à direita, desloca a barra de reações para
-// a esquerda antes de colocar o avatar/login no espaço liberado.
+// Mantém o controle de conta ancorado no canto superior direito desde o início.
+// A posição não depende dos botões do canal nem do clique em "Ligar TV".
 let mptvAccountPositionObserver = null;
 let mptvAccountPositionResizeObserver = null;
 let mptvAccountPositionFrame = 0;
 let mptvAccountPositionDoc = null;
 function positionMptvAccountControl() {
-  const frame = $('playerFrame');
   const account = $('mptvAccountControl');
   if (!account) return;
 
-  // Posição segura imediata: se o canal ainda não expôs a barra de reações,
-  // mantém a conta no canto direito do player, nunca em cima dos botões.
-  const pinToPlayerRight = () => {
-    account.style.position = 'fixed';
-    account.style.top = '14px';
-    account.style.left = 'auto';
-    account.style.right = '16px';
-    account.style.bottom = 'auto';
-    account.style.transform = 'none';
-    account.style.zIndex = '2147483004';
-  };
-  pinToPlayerRight();
-  if (!frame) return;
-
-  let doc, childWindow;
-  try { doc = frame.contentDocument; childWindow = frame.contentWindow; } catch (_) { return; }
-  if (!doc || !childWindow || !doc.body) return;
-
-  // Suporta as variações de nomes usadas nos HTMLs dos canais.
-  const likeBar = doc.querySelector(
-    '#likeDislikeContainer, .like-dislike-container, [id*="likeDislike" i], [class*="like-dislike" i], [id*="reaction" i], [class*="reaction" i], [id*="curtir" i], [class*="curtir" i]'
-  );
-  if (!likeBar) return;
-
-  // Restaura a transformação-base antes de medir, para não acumular
-  // deslocamentos em cada redimensionamento ou atualização do canal.
-  const baseKey = 'mptvAccountBaseTransform';
-  if (!likeBar.hasAttribute('data-mptv-account-base-transform')) {
-    likeBar.dataset[baseKey] = likeBar.style.transform || '';
-  }
-  const baseTransform = likeBar.dataset[baseKey] || '';
-  likeBar.style.transform = baseTransform;
-
-  const isVisible = el => {
-    const css = childWindow.getComputedStyle(el);
-    const r = el.getBoundingClientRect();
-    return css.display !== 'none' && css.visibility !== 'hidden' &&
-      Number(css.opacity || 1) > 0 && r.width > 0 && r.height > 0;
-  };
-  let actionsRect = likeBar.getBoundingClientRect();
-
-  // Se o canal usar um contêiner de largura total, mede os controles internos
-  // de reação (incluindo o botão de descurtir, que pode ser um DIV sem role).
-  if (actionsRect.width > 420 || actionsRect.height > 120) {
-    const actionNodes = Array.from(likeBar.querySelectorAll(
-      'button, [role="button"], a, [onclick], [tabindex], [id*="like" i], [class*="like" i], [id*="dislike" i], [class*="dislike" i], [id*="curtir" i], [class*="curtir" i], [id*="descurtir" i], [class*="descurtir" i]'
-    )).filter(el => el !== likeBar && isVisible(el)).map(el => el.getBoundingClientRect())
-      .filter(r => r.width <= 260 && r.height <= 110);
-    if (actionNodes.length) {
-      actionsRect = {
-        left: Math.min(...actionNodes.map(r => r.left)),
-        right: Math.max(...actionNodes.map(r => r.right)),
-        top: Math.min(...actionNodes.map(r => r.top)),
-        bottom: Math.max(...actionNodes.map(r => r.bottom))
-      };
-    }
-  }
-
-  const frameRect = frame.getBoundingClientRect();
-  const accountRect = account.getBoundingClientRect();
-  const accountWidth = Math.max(accountRect.width, 44);
-  const accountHeight = Math.max(accountRect.height, 44);
-  const gap = 16;
-  const safeRight = Math.min(window.innerWidth, frameRect.right) - 12;
-  const actionsRightInParent = frameRect.left + actionsRect.right;
-  const maxAccountLeft = Math.max(frameRect.left + 8, safeRight - accountWidth);
-  // A conta nunca acompanha uma barra de reações que esteja no lado esquerdo.
-  // O ponto mínimo de ancoragem fica no lado direito (55% da largura do player).
-  const rightSideStart = Math.min(frameRect.left + frameRect.width * 0.55, maxAccountLeft);
-
-  // Primeiro reserva espaço na borda direita. Depois, mesmo quando a barra de
-  // reações surge à esquerda antes de clicar em Ligar TV, mantém a conta na
-  // metade direita da tela, sem saltar para o canto esquerdo.
-  let shiftLeft = Math.max(0, actionsRightInParent + gap + accountWidth - safeRight);
-  let desiredLeft = Math.max(rightSideStart, actionsRightInParent - shiftLeft + gap);
-  desiredLeft = Math.min(desiredLeft, maxAccountLeft);
-  const actionsRightAfterShift = actionsRightInParent - shiftLeft;
-  if (actionsRightAfterShift + gap > desiredLeft) {
-    shiftLeft += actionsRightAfterShift + gap - desiredLeft;
-  }
-
-  if (shiftLeft > 0) {
-    likeBar.style.transform = `${baseTransform} translateX(${-shiftLeft}px)`.trim();
-  }
-
-  const desiredTop = frameRect.top + actionsRect.top +
-    ((actionsRect.bottom - actionsRect.top) - accountHeight) / 2;
-  account.style.position = 'fixed';
-  account.style.left = `${Math.round(desiredLeft)}px`;
-  account.style.top = `${Math.round(Math.max(frameRect.top + 8, desiredTop))}px`;
-  account.style.right = 'auto';
-  account.style.bottom = 'auto';
-  account.style.transform = 'none';
-  account.style.zIndex = '2147483004';
+  // Posição única e definitiva desde o primeiro frame: canto superior direito
+  // da moldura. Não mede o iframe, a barra de curtidas nem espera "Ligar TV".
+  // Assim, o controle não pode saltar para o centro/esquerda durante o arranque.
+  account.style.setProperty('display', 'flex', 'important');
+  account.style.setProperty('position', 'fixed', 'important');
+  account.style.setProperty('top', 'max(14px, env(safe-area-inset-top))', 'important');
+  account.style.setProperty('right', 'max(16px, env(safe-area-inset-right))', 'important');
+  account.style.setProperty('left', 'auto', 'important');
+  account.style.setProperty('bottom', 'auto', 'important');
+  account.style.setProperty('transform', 'none', 'important');
+  account.style.setProperty('z-index', '2147483004', 'important');
 }
 
 function scheduleMptvAccountPosition() {
@@ -519,21 +433,10 @@ function scheduleMptvAccountPosition() {
   });
 }
 function observeMptvAccountPosition(doc) {
-  if (!doc || !doc.defaultView || !doc.body) return;
-  if (mptvAccountPositionObserver) mptvAccountPositionObserver.disconnect();
-  if (mptvAccountPositionResizeObserver) mptvAccountPositionResizeObserver.disconnect();
-  mptvAccountPositionDoc = doc;
-  const childWindow = doc.defaultView;
-  const schedule = () => scheduleMptvAccountPosition();
-  mptvAccountPositionObserver = new childWindow.MutationObserver(schedule);
-  mptvAccountPositionObserver.observe(doc.body, { childList:true, subtree:true, attributes:true, attributeFilter:['class','hidden'] });
-  const likeBar = doc.getElementById('likeDislikeContainer') || doc.querySelector('.like-dislike-container');
-  if (likeBar && childWindow.ResizeObserver) {
-    mptvAccountPositionResizeObserver = new childWindow.ResizeObserver(schedule);
-    mptvAccountPositionResizeObserver.observe(likeBar);
-  }
-  childWindow.addEventListener('resize', schedule, { passive:true });
-  schedule();
+  // Mantido para compatibilidade com os chamadores antigos. A posição da
+  // conta é fixa na moldura principal e não acompanha elementos do iframe.
+  if (doc && doc.defaultView) doc.defaultView.addEventListener('resize', scheduleMptvAccountPosition, { passive:true });
+  scheduleMptvAccountPosition();
 }
 window.addEventListener('resize', scheduleMptvAccountPosition, { passive:true });
 
