@@ -1395,13 +1395,15 @@ function injectPlayerOnlyStyle() {
       style.textContent = `
         html,body{width:100%!important;height:100%!important;min-height:100%!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#000!important}
         body{display:block!important;background:#000!important}
-        body>*:not(#mainContent):not(#ageGateOverlay):not(#ageBlockOverlay):not(#loginOverlayChannel):not(script):not(style){display:none!important}
+        /* O relógio do canal é informação permanente: nunca deve ser removido pelo modo player-only. */
+        body>*:not(#mainContent):not(#ageGateOverlay):not(#ageBlockOverlay):not(#loginOverlayChannel):not(script):not(style):not(:is(#clock,.clock,[id*="clock" i],[class*="clock" i],[id*="relog" i],[class*="relog" i],[id*="hora" i],[class*="hora" i],time,[data-clock])){display:none!important}
+        :is(#clock,.clock,[id*="clock" i],[class*="clock" i],[id*="relog" i],[class*="relog" i],[id*="hora" i],[class*="hora" i],time,[data-clock]){display:block!important;visibility:visible!important;opacity:1!important;pointer-events:none!important;z-index:2147483647!important}
         /* O login nativo do canal fica oculto em todos os estados; a moldura
            MPTV mantém um único botão de conta no lado direito da tela. */
         #loginButtonChannel,.loginButtonChannel,[id="loginButtonChannel"],#mptvAccountControl,#mptvLoginButton,#mptvAvatarButton,#mptvAccountMenu,#mptvInlineAuthControl,#mptvInlineLogin,#mptvInlineAvatarButton{display:none!important;visibility:hidden!important;pointer-events:none!important}
         #mainContent{display:block!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important;background:#000!important}
         #mainContent>.container{display:block!important;width:100%!important;height:100%!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#000!important}
-        #mainContent .container>:not(.video-wrapper){display:none!important}
+        #mainContent .container>:not(.video-wrapper):not(:is(#clock,.clock,[id*="clock" i],[class*="clock" i],[id*="relog" i],[class*="relog" i],[id*="hora" i],[class*="hora" i],time,[data-clock])){display:none!important}
         #mainContent .video-wrapper{display:block!important;position:fixed!important;inset:0!important;left:0!important;top:0!important;transform:none!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;aspect-ratio:auto!important;background:#000!important;border:0!important;border-radius:0!important;overflow:hidden!important}
         #mainContent .video-wrapper video,#mainContent .video-wrapper iframe,#mainContent .video-wrapper .youtube-container{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important}
         #mainContent .video-wrapper .custom-controls{z-index:30!important}
