@@ -19,7 +19,7 @@
     #subscriptionGateButton:disabled{opacity:.65;cursor:wait}
 
     /* Conta MPTV: pertence à moldura principal, não ao iframe do canal. */
-    #mptvAccountControl{display:flex!important;position:fixed!important;z-index:2147483004!important;top:14px!important;left:auto!important;right:16px!important;bottom:auto!important;margin:0!important;align-items:center;justify-content:flex-end;gap:10px;pointer-events:auto;transform:none!important;translate:none!important;width:max-content!important;max-width:calc(100vw - 32px)!important}
+    #mptvAccountControl{display:flex!important;position:fixed!important;z-index:2147483004!important;top:14px!important;left:auto!important;right:16px!important;bottom:auto!important;margin:0!important;align-items:center;justify-content:flex-end;gap:10px;pointer-events:auto;transform:none!important;translate:none!important;width:max-content!important;max-width:calc(100vw - 32px)!important;opacity:0;transition:opacity .25s ease}
     #mptvLoginButton{border:1px solid rgba(255,255,255,.35);border-radius:9px;background:#176fc1;color:#fff;padding:10px 14px;min-height:42px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.45)}
     #mptvAvatarButton{display:none;width:44px;height:44px;padding:0;border:2px solid #55a3fc;border-radius:50%;overflow:hidden;background:#252d3a;color:#fff;font-size:17px;font-weight:800;cursor:pointer;align-items:center;justify-content:center;box-shadow:0 3px 14px rgba(0,0,0,.55)}
     #mptvAvatarButton img{display:none;width:100%;height:100%;object-fit:cover}
@@ -439,7 +439,7 @@ function positionMptvAccountControl() {
     setImportant('z-index', '2147483004');
     setImportant('width', 'max-content');
     setImportant('max-width', 'calc(100vw - 32px)');
-    setImportant('pointer-events', 'auto');
+    setImportant('pointer-events', document.body.classList.contains('hud-visible') ? 'auto' : 'none');
   };
 
   const frame = $('playerFrame');
@@ -564,7 +564,7 @@ function positionMptvAccountControl() {
   setImportant('z-index', '2147483004');
   setImportant('width', 'max-content');
   setImportant('max-width', 'calc(100vw - 32px)');
-  setImportant('pointer-events', 'auto');
+  setImportant('pointer-events', document.body.classList.contains('hud-visible') ? 'auto' : 'none');
 }
 
 function lockMptvAccountPosition() {
@@ -1242,17 +1242,31 @@ function syncBroadcastProgramInfo() {
 
 // Atualiza as legendas mesmo quando a programação muda durante a reprodução.
 setInterval(syncBroadcastProgramInfo, 800);
+function setMptvAccountHudVisibility(visible) {
+  const account = $('mptvAccountControl');
+  if (!account) return;
+  account.style.setProperty('opacity', visible ? '1' : '0', 'important');
+  account.style.setProperty('pointer-events', visible ? 'auto' : 'none', 'important');
+}
+
 function showHud() {
   document.body.classList.add('hud-visible');
+  setMptvAccountHudVisibility(true);
   clearTimeout(hudTimer);
   hudTimer = setTimeout(() => {
-    if (!$('tuneModal').classList.contains('open')) document.body.classList.remove('hud-visible');
+    if (!$('tuneModal').classList.contains('open')) {
+      document.body.classList.remove('hud-visible');
+      setMptvAccountHudVisibility(false);
+      const menu = $('mptvAccountMenu');
+      if (menu) menu.style.display = 'none';
+    }
   }, 3200);
 }
 
 function openTuneModal() {
   clearTimeout(hudTimer);
   document.body.classList.add('hud-visible');
+  setMptvAccountHudVisibility(true);
   $('tuneModal').classList.add('open');
   $('channelNumberInput').value = '';
   setTimeout(() => $('channelNumberInput').focus(), 60);
@@ -1615,7 +1629,7 @@ $('channelNumberInput').addEventListener('keydown', event => {
 $('channelNumberInput').addEventListener('input', event => { event.target.value = event.target.value.replace(/\D/g,'').slice(0,3); });
 $('retry').addEventListener('click', loadChannels);
 $('subscriptionGateButton').addEventListener('click', requestSubscriptionPurchase);
-['mousemove','pointerdown','touchstart','keydown'].forEach(type => document.addEventListener(type, event => { if ($('tuneModal').classList.contains('open')) return; if (event.target && event.target.closest && event.target.closest('#tuneModal')) return; showHud(); }, {passive:true}));
+['mousemove','pointermove','pointerdown','touchstart','click','keydown'].forEach(type => document.addEventListener(type, event => { if ($('tuneModal').classList.contains('open')) return; if (event.target && event.target.closest && event.target.closest('#tuneModal')) return; showHud(); }, {passive:true}));
 
 window.addEventListener('pagehide', () => {
   stopBroadcastPresence();
