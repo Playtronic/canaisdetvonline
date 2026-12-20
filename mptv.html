@@ -1244,9 +1244,25 @@ function syncBroadcastProgramInfo() {
 setInterval(syncBroadcastProgramInfo, 800);
 function setMptvAccountHudVisibility(visible) {
   const account = $('mptvAccountControl');
-  if (!account) return;
-  account.style.setProperty('opacity', visible ? '1' : '0', 'important');
-  account.style.setProperty('pointer-events', visible ? 'auto' : 'none', 'important');
+  if (account) {
+    // A conta precisa acompanhar o HUD também em visibilidade, não apenas
+    // em opacidade: isso impede que o avatar permaneça perceptível ou focável.
+    account.style.setProperty('opacity', visible ? '1' : '0', 'important');
+    account.style.setProperty('visibility', visible ? 'visible' : 'hidden', 'important');
+    account.style.setProperty('pointer-events', visible ? 'auto' : 'none', 'important');
+  }
+  // O controle de autenticação legado/interno do iframe também acompanha
+  // o mesmo estado, caso o canal o recrie durante a reprodução.
+  const frame = $('playerFrame');
+  try {
+    const doc = frame && frame.contentDocument;
+    const inlineAccount = doc && doc.getElementById('mptvInlineAuthControl');
+    if (inlineAccount) {
+      inlineAccount.style.setProperty('opacity', visible ? '1' : '0', 'important');
+      inlineAccount.style.setProperty('visibility', visible ? 'visible' : 'hidden', 'important');
+      inlineAccount.style.setProperty('pointer-events', visible ? 'auto' : 'none', 'important');
+    }
+  } catch (_) {}
 }
 
 function showHud() {
