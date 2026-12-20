@@ -1242,6 +1242,78 @@ function syncBroadcastProgramInfo() {
 
 // Atualiza as legendas mesmo quando a programação muda durante a reprodução.
 setInterval(syncBroadcastProgramInfo, 800);
+
+// Quando o canal é bloqueado pelo Premium, o gate cobre o iframe inteiro.
+// Espelha somente o relógio para a moldura externa, acima do gate, sem alterar
+// o relógio original nem interferir no player ou na autenticação.
+function syncClockAboveSubscriptionGate() {
+  const gate = $('subscriptionGate');
+  const frame = $('playerFrame');
+  if (!gate || !frame) return;
+
+  let mirror = $('mptvGateClockMirror');
+  if (!mirror) {
+    mirror = document.createElement('div');
+    mirror.id = 'mptvGateClockMirror';
+    mirror.setAttribute('aria-hidden', 'true');
+    mirror.style.setProperty('position', 'fixed', 'important');
+    mirror.style.setProperty('z-index', '2147483003', 'important');
+    mirror.style.setProperty('pointer-events', 'none', 'important');
+    mirror.style.setProperty('display', 'none', 'important');
+    document.body.appendChild(mirror);
+  }
+
+  if (!gate.classList.contains('visible')) {
+    mirror.style.setProperty('display', 'none', 'important');
+    return;
+  }
+
+  try {
+    const doc = frame.contentDocument;
+    if (!doc) return;
+    const clockSelector = '#clock,.clock,[id*="clock" i],[class*="clock" i],[id*="relog" i],[class*="relog" i],[id*="hora" i],[class*="hora" i],time,[data-clock]';
+    const source = doc.querySelector(clockSelector);
+    if (!source) {
+      mirror.style.setProperty('display', 'none', 'important');
+      return;
+    }
+
+    const frameRect = frame.getBoundingClientRect();
+    const clockRect = source.getBoundingClientRect();
+    const computed = doc.defaultView.getComputedStyle(source);
+    if (!clockRect.width || !clockRect.height || computed.display === 'none' || computed.visibility === 'hidden') {
+      mirror.style.setProperty('display', 'none', 'important');
+      return;
+    }
+
+    const copiedProperties = [
+      'color','background','backgroundColor','fontFamily','fontSize','fontWeight',
+      'fontStyle','lineHeight','letterSpacing','textAlign','textShadow','padding',
+      'border','borderRadius','boxShadow','opacity','textTransform'
+    ];
+    copiedProperties.forEach(property => {
+      const value = computed[property];
+      if (value) mirror.style[property] = value;
+    });
+    mirror.textContent = source.textContent || '';
+    mirror.style.setProperty('position', 'fixed', 'important');
+    mirror.style.setProperty('left', (frameRect.left + clockRect.left) + 'px', 'important');
+    mirror.style.setProperty('top', (frameRect.top + clockRect.top) + 'px', 'important');
+    mirror.style.setProperty('width', clockRect.width + 'px', 'important');
+    mirror.style.setProperty('height', clockRect.height + 'px', 'important');
+    mirror.style.setProperty('margin', '0', 'important');
+    mirror.style.setProperty('transform', 'none', 'important');
+    mirror.style.setProperty('z-index', '2147483003', 'important');
+    mirror.style.setProperty('pointer-events', 'none', 'important');
+    mirror.style.setProperty('display', 'block', 'important');
+    mirror.style.setProperty('visibility', 'visible', 'important');
+    mirror.style.setProperty('white-space', 'nowrap', 'important');
+    mirror.style.setProperty('overflow', 'visible', 'important');
+  } catch (_) {
+    // Se um canal não permitir leitura do DOM, o player continua funcionando.
+  }
+}
+setInterval(syncClockAboveSubscriptionGate, 250);
 function setMptvAccountHudVisibility(visible) {
   const account = $('mptvAccountControl');
   if (account) {
@@ -1536,6 +1608,7 @@ function openChannel(channelId) {
   $('playerFrame').dataset.autoStartPending = '';
   $('playerFrame').onload = function() {
     injectPlayerOnlyStyle();
+    syncClockAboveSubscriptionGate();
     attachMptvPlayerAuthenticationObserver();
     scheduleMptvAccountPosition();
     // Só agora a programação do iframe pertence ao canal recém-selecionado.
