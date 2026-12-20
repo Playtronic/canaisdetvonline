@@ -890,11 +890,52 @@ try {
   console.error('[MPTV PREMIUM] Não foi possível acompanhar a autenticação Firebase:', error);
 }
 
+async function saveMptvPurchase(data) {
+  const button = $('subscriptionGateButton');
+  try {
+    const user = getMptvAuthenticatedUser();
+    if (!user) throw new Error('Entre na sua conta antes de concluir a assinatura.');
+    const plans = {
+      '0101499': { key: '30d', days: 30 },
+      '0101500': { key: '90d', days: 90 },
+      '0101501': { key: '180d', days: 180 },
+      '0101502': { key: '365d', days: 365 }
+    };
+    const productId = String(data.productId || '').trim();
+    const plan = plans[productId];
+    if (!plan) throw new Error('O produto recebido não corresponde a um plano conhecido.');
+
+    if (button) { button.disabled = true; button.textContent = 'CONFIRMANDO...'; }
+    const idToken = await user.getIdToken(true);
+    const response = await fetch('https://us-central1-playtronic-tv.cloudfunctions.net/saveMptvPurchase', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
+      body: JSON.stringify({ productId, planKey: plan.key, transactionId: String(data.transactionId || '') })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success !== true) {
+      throw new Error(result.error || 'Não foi possível salvar a assinatura.');
+    }
+
+    mptvPremiumActive = true;
+    mptvPremiumExpiresAt = Number(result.expiresAt || 0);
+    applySubscriptionGate();
+    if (button) { button.disabled = false; button.textContent = 'ASSINATURA ATIVA'; }
+    console.log('[MPTV PREMIUM] Assinatura salva no Firebase:', plan.key, result.expiresAt);
+  } catch (error) {
+    console.error('[MPTV PREMIUM] Falha ao salvar compra:', error);
+    if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
+    alert(error.message || 'Não foi possível registrar sua compra.');
+  }
+}
+
 window.addEventListener('message', event => {
   // Só aceita comandos da janela pai real (o app Construct que contém o iframe).
   if (event.source !== window.parent || !event.data || event.data.source !== CONSTRUCT_BRIDGE_SOURCE) return;
   const data = event.data;
-  if (data.type === 'MPTV_SUBSCRIPTION_STATUS') {
+  if (data.type === 'MPTV_PURCHASE_CONFIRMED') {
+    saveMptvPurchase(data);
+  } else if (data.type === 'MPTV_SUBSCRIPTION_STATUS') {
     const expiry = Number(data.expiresAt || 0);
     mptvPremiumExpiresAt = Number.isFinite(expiry) ? expiry : 0;
     mptvPremiumActive = data.active === true && mptvPremiumExpiresAt > Date.now();
