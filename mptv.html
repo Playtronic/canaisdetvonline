@@ -1488,6 +1488,88 @@ function injectPlayerOnlyStyle() {
     const doc = frame.contentDocument;
     if (!doc || !doc.head || !doc.body) return;
 
+    // "Intervalo comercial" ocupa exatamente a posição visual usada por
+    // "Reprise", em vez de ficar solto sobre a barra Curtir/Descurtir.
+    // A busca é dinâmica porque os dois avisos podem surgir em momentos
+    // diferentes durante a reprodução.
+    let repriseLabelReference = null;
+    const alignCommercialBreakLabel = () => {
+      const normalizeLabel = value => (value || '').replace(/\\s+/g, ' ').trim();
+      const elements = Array.from(doc.body.querySelectorAll('*'));
+
+      const findLabel = (pattern) => elements
+        .filter(el => {
+          const text = normalizeLabel(el.textContent);
+          if (!text || text.length > 90) return false;
+          return pattern.test(text);
+        })
+        .sort((a, b) => {
+          const aSize = normalizeLabel(a.textContent).length + a.children.length * 100;
+          const bSize = normalizeLabel(b.textContent).length + b.children.length * 100;
+          return aSize - bSize;
+        })[0] || null;
+
+      const reprise = findLabel(/^reprise$/i) || findLabel(/\\breprise\\b/i);
+      const commercial = findLabel(/^intervalo comercial$/i) ||
+                         findLabel(/\\bintervalo comercial\\b/i);
+      if (reprise && reprise !== commercial) {
+        const rect = reprise.getBoundingClientRect();
+        if (rect.width || rect.height) {
+          const computed = doc.defaultView.getComputedStyle(reprise);
+          repriseLabelReference = {
+            left: Math.round(rect.left),
+            top: Math.round(rect.top),
+            zIndex: computed.zIndex === 'auto' ? '2147483000' : computed.zIndex,
+            styles: {}
+          };
+          ['font-family', 'font-size', 'font-weight', 'font-style', 'line-height',
+           'letter-spacing', 'text-align', 'text-shadow', 'color', 'background-color',
+           'padding', 'border-radius', 'white-space'].forEach(property => {
+            repriseLabelReference.styles[property] = computed.getPropertyValue(property);
+          });
+        }
+      }
+      if (!commercial || !repriseLabelReference) return;
+
+      const reference = repriseLabelReference;
+      const set = (name, value) => commercial.style.setProperty(name, value, 'important');
+      set('position', 'fixed');
+      set('left', `${reference.left}px`);
+      set('top', `${reference.top}px`);
+      set('right', 'auto');
+      set('bottom', 'auto');
+      set('margin', '0');
+      set('transform', 'none');
+      set('z-index', reference.zIndex);
+      set('width', 'max-content');
+      set('max-width', 'calc(100vw - 24px)');
+      set('pointer-events', 'none');
+
+      Object.entries(reference.styles).forEach(([property, value]) => {
+        if (value) set(property, value);
+      });
+    };
+
+    if (!doc.documentElement.dataset.playtronicCommercialLabelPosition) {
+      doc.documentElement.dataset.playtronicCommercialLabelPosition = '1';
+      let commercialAlignFrame = 0;
+      const scheduleCommercialLabelAlignment = () => {
+        if (commercialAlignFrame) return;
+        commercialAlignFrame = doc.defaultView.requestAnimationFrame(() => {
+          commercialAlignFrame = 0;
+          alignCommercialBreakLabel();
+        });
+      };
+      const commercialLabelObserver = new doc.defaultView.MutationObserver(scheduleCommercialLabelAlignment);
+      commercialLabelObserver.observe(doc.body, {
+        childList: true, subtree: true, characterData: true,
+        attributes: true, attributeFilter: ['class', 'style', 'hidden']
+      });
+      doc.defaultView.addEventListener('resize', scheduleCommercialLabelAlignment, { passive: true });
+      doc.defaultView.addEventListener('scroll', scheduleCommercialLabelAlignment, { passive: true, capture: true });
+      scheduleCommercialLabelAlignment();
+    }
+
     // Oculta o login nativo logo que o canal termina de carregar, antes de
     // retirar a camada de carregamento da moldura principal.
     suppressLegacyChannelLogin(doc);
