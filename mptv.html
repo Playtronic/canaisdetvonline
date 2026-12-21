@@ -123,25 +123,26 @@
     #channelControls{gap:13.5px}
     #channelControls button{width:58.5px;height:58.5px;font-size:34.875px}
     #openTuneModal{font-size:24.75px!important}
-    #broadcastInfo{left:0;right:0;width:100%;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right));font-size:clamp(13.5px,2.278125vw,43.875px)}
+    /* HUD de programação ampliado (correção: era pequeno demais). */
+    #broadcastInfo{left:0;right:0;width:100%;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right));font-size:clamp(20px,3.5vw,44px)}
     @media(max-width:760px){
       #channelLabel{font-size:clamp(20.25px,5.0625vw,24.75px)}
       #channelControls{gap:10.125px}
       #channelControls button{width:51.75px;height:51.75px;font-size:31.5px}
       #openTuneModal{font-size:21.375px!important}
-      #broadcastInfo{left:0;right:0;width:100%;font-size:clamp(10.96875px,2.7421875vw,21.09375px)}
+      #broadcastInfo{left:0;right:0;width:100%;font-size:clamp(20px,4.5vw,36px)}
     }
     @media(max-width:420px){
       #channelLabel{font-size:clamp(20.25px,5.0625vw,24.75px)}
       #channelControls{gap:10.125px}
       #channelControls button{width:51.75px;height:51.75px;font-size:31.5px}
-      #broadcastInfo{left:0;right:0;width:100%;font-size:clamp(9.28125px,2.6578125vw,12.65625px)}
+      #broadcastInfo{left:0;right:0;width:100%;font-size:clamp(18px,5.5vw,28px)}
     }
     @media(max-height:420px) and (orientation:landscape){
       #channelLabel{font-size:22.5px}
       #channelControls{gap:6.75px}
       #channelControls button{width:45px;height:45px;font-size:31.5px}
-      #broadcastInfo{left:0;right:0;width:100%;font-size:clamp(10.125px,1.6875vw,20.25px)}
+      #broadcastInfo{left:0;right:0;width:100%;font-size:clamp(18px,3.5vw,36px)}
     }
   </style>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -167,7 +168,9 @@
       </div>
     </div>
   </section>
-  <iframe id="playerFrame" title="Player Playtronic TV" allow="autoplay; picture-in-picture; encrypted-media"></iframe>
+
+  <!-- CORREÇÃO: allowfullscreen + allow="fullscreen" para o iframe do canal. -->
+  <iframe id="playerFrame" title="Player Playtronic TV" allow="autoplay; picture-in-picture; encrypted-media; fullscreen" allowfullscreen></iframe>
 
   <!-- Bloqueio visual Premium: o iframe continua reproduzindo por trás da cobertura. -->
   <section id="subscriptionGate" aria-live="polite" aria-label="Acesso Premium">
@@ -1623,6 +1626,47 @@ function injectPlayerOnlyStyle() {
         }
       }, 250);
     }
+
+    // CORREÇÃO: fullscreen do canal a partir de gestos DENTRO do iframe.
+    // Eventos de clique/toque dentro de um iframe não borbulham para o
+    // documento pai; sem este listener, o usuário pode tocar no vídeo e
+    // nenhuma tentativa de fullscreen é feita.
+    if (!doc.documentElement.dataset.mptvChannelFullscreen) {
+      doc.documentElement.dataset.mptvChannelFullscreen = '1';
+      let channelFsRequested = false;
+      const requestChannelFullscreen = () => {
+        if (channelFsRequested) return;
+        if (doc.fullscreenElement) return;
+        channelFsRequested = true;
+        const fail = () => { channelFsRequested = false; };
+        try {
+          const video = doc.querySelector('video');
+          // Ordem: <video> primeiro (mais confiável em WebView Android),
+          // depois documentElement do canal.
+          if (video) {
+            if (video.webkitEnterFullscreen) { video.webkitEnterFullscreen(); return; }
+            if (video.requestFullscreen) {
+              video.requestFullscreen().then(() => {}).catch(fail);
+              return;
+            }
+            if (video.webkitRequestFullscreen) { video.webkitRequestFullscreen(); return; }
+          }
+          const docEl = doc.documentElement;
+          if (docEl.requestFullscreen) {
+            docEl.requestFullscreen({navigationUI:'hide'}).then(() => {}).catch(fail);
+            return;
+          }
+          if (docEl.webkitRequestFullscreen) { docEl.webkitRequestFullscreen(); return; }
+          fail();
+        } catch (error) {
+          console.info('[MPTV] Fullscreen no canal falhou:', error);
+          fail();
+        }
+      };
+      ['pointerdown', 'touchend', 'keydown'].forEach(type => {
+        doc.addEventListener(type, requestChannelFullscreen, {capture: true, passive: true});
+      });
+    }
   } catch(error) {
     console.warn('[PLAYER MULTICANAL] Os canais precisam estar no mesmo domínio deste arquivo para que o player possa isolar e iniciar a reprodução automaticamente.', error);
   }
@@ -1759,28 +1803,48 @@ window.addEventListener('pagehide', () => {
   detachBroadcastOnlineListener();
 }, {once:true});
 
-// Navegadores bloqueiam tela cheia automática sem gesto explícito do usuário.
-// Na primeira interação, solicita tela cheia; se o navegador não oferecer suporte,
-// o player continua ocupando toda a área útil da janela via CSS responsivo.
+// CORREÇÃO: fullscreen acionado no primeiro gesto do usuário.
+// Estratégia em camadas: video primeiro (mais confiável em WebView Android),
+// depois documentElement. Se falhar, permite nova tentativa no próximo gesto.
 (function enableFullscreenOnFirstInteraction(){
   let requested = false;
   async function requestFullscreenOnce(){
     if (requested) return;
     requested = true;
-    const root = document.documentElement;
+    let success = false;
+
+    // 1) <video> do canal (acessível por ser same-origin) — melhor compatibilidade
     try {
-      if (!document.fullscreenElement && root.requestFullscreen) {
-        await root.requestFullscreen({navigationUI:'hide'});
-      } else if (!document.fullscreenElement && root.webkitRequestFullscreen) {
-        root.webkitRequestFullscreen();
+      const frame = document.getElementById('playerFrame');
+      const frameDoc = frame && frame.contentDocument;
+      const video = frameDoc && frameDoc.querySelector('video');
+      if (video) {
+        if (video.webkitEnterFullscreen) { video.webkitEnterFullscreen(); success = true; }
+        else if (video.requestFullscreen) { await video.requestFullscreen(); success = true; }
+        else if (video.webkitRequestFullscreen) { video.webkitRequestFullscreen(); success = true; }
       }
-    } catch (error) {
-      // A recusa é normal em navegadores que não permitem fullscreen neste contexto.
-      console.info('[MPTV] Tela cheia automática indisponível; mantendo modo de tela inteira adaptável.', error);
+    } catch (e) { console.info('[MPTV] Fullscreen via <video> falhou:', e); }
+
+    // 2) Fallback: documentElement da moldura
+    if (!success) {
+      try {
+        const root = document.documentElement;
+        if (!document.fullscreenElement && root.requestFullscreen) {
+          await root.requestFullscreen({navigationUI:'hide'}); success = true;
+        } else if (!document.fullscreenElement && root.webkitRequestFullscreen) {
+          root.webkitRequestFullscreen(); success = true;
+        }
+      } catch (e) { console.info('[MPTV] Fullscreen do documento falhou:', e); }
     }
-    document.removeEventListener('pointerdown', requestFullscreenOnce, true);
-    document.removeEventListener('touchend', requestFullscreenOnce, true);
-    document.removeEventListener('keydown', requestFullscreenOnce, true);
+
+    if (success) {
+      document.removeEventListener('pointerdown', requestFullscreenOnce, true);
+      document.removeEventListener('touchend', requestFullscreenOnce, true);
+      document.removeEventListener('keydown', requestFullscreenOnce, true);
+    } else {
+      // Permite nova tentativa no próximo gesto do usuário.
+      requested = false;
+    }
   }
   document.addEventListener('pointerdown', requestFullscreenOnce, true);
   document.addEventListener('touchend', requestFullscreenOnce, true);
