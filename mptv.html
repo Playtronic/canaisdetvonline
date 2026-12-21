@@ -277,6 +277,43 @@ function openExistingChannelLogin() {
   console.warn('[MPTV PREMIUM] Modal original de autenticação não encontrado no canal atual.');
   return false;
 }
+// Consulta a assinatura diretamente no servidor após a autenticação.
+// Isso evita depender de uma resposta do Construct para reconhecer o Premium.
+let mptvSubscriptionRefreshSequence = 0;
+async function refreshMptvSubscription(user) {
+  const sequence = ++mptvSubscriptionRefreshSequence;
+  if (!user) {
+    mptvPremiumActive = false;
+    mptvPremiumExpiresAt = 0;
+    updateMptvAccountPlan();
+    applySubscriptionGate();
+    return;
+  }
+  try {
+    const idToken = await user.getIdToken();
+    const response = await fetch('https://us-central1-playtronic-tv.cloudfunctions.net/getCatalogSubscription', {
+      method: 'GET',
+      headers: { 'Authorization': 'Bearer ' + idToken }
+    });
+    const result = await response.json().catch(() => ({}));
+    if (sequence !== mptvSubscriptionRefreshSequence) return;
+    if (!response.ok || result.success !== true) {
+      throw new Error(result.error || 'Não foi possível consultar a assinatura.');
+    }
+    const expiresAt = Number(result.expiresAt || 0);
+    mptvPremiumExpiresAt = Number.isFinite(expiresAt) ? expiresAt : 0;
+    mptvPremiumActive = result.active === true && mptvPremiumExpiresAt > Date.now();
+    updateMptvAccountPlan();
+    applySubscriptionGate();
+    console.log('[MPTV PREMIUM] Status consultado no Firebase:', {
+      active: mptvPremiumActive,
+      expiresAt: mptvPremiumExpiresAt
+    });
+  } catch (error) {
+    console.error('[MPTV PREMIUM] Falha ao consultar assinatura:', error);
+  }
+}
+
 function renderMptvAccount(user) {
   const login=$('mptvLoginButton'), avatar=$('mptvAvatarButton'), image=$('mptvAvatarImage'), fallback=$('mptvAvatarFallback'), menu=$('mptvAccountMenu');
   if (!login || !avatar) return;
@@ -405,13 +442,13 @@ function setupMptvInlineAuth(doc){
   }catch(error){console.warn('[MPTV AUTH] Não foi possível instalar o avatar de autenticação:',error);}
 }
 function closeMptvChannelLoginOverlay(){try{const doc=$('playerFrame')&&$('playerFrame').contentDocument,overlay=doc&&doc.getElementById('loginOverlayChannel');if(overlay){overlay.style.setProperty('display','none','important');overlay.setAttribute('aria-hidden','true');}}catch(error){console.warn('[MPTV AUTH] Não foi possível fechar o modal do canal:',error);}}
-function attachMptvPlayerAuthenticationObserver(){try{if(mptvPlayerAuthUnsubscribe)mptvPlayerAuthUnsubscribe();const frame=$('playerFrame'),frameWindow=frame&&frame.contentWindow,doc=frame&&frame.contentDocument;if(doc){suppressLegacyChannelLogin(doc);observeMptvAccountPosition(doc);}if(doc&&!doc.documentElement.dataset.mptvLoginCloseHandler){doc.documentElement.dataset.mptvLoginCloseHandler='1';doc.addEventListener('click',event=>{const target=event.target&&event.target.closest?event.target.closest('#closeLoginBtnChannel'):null;if(!target)return;event.preventDefault();event.stopPropagation();if(typeof event.stopImmediatePropagation==='function')event.stopImmediatePropagation();mptvPurchasePendingAuthentication=false;closeMptvChannelLoginOverlay();applySubscriptionGate();const button=$('subscriptionGateButton');if(button){button.disabled=false;button.textContent='ASSINAR';}},true);}if(frameWindow&&frameWindow.firebase&&frameWindow.firebase.auth){mptvPlayerAuthUnsubscribe=frameWindow.firebase.auth().onAuthStateChanged(user=>{renderMptvAccount(user);if(user){closeMptvChannelLoginOverlay();applySubscriptionGate();}checkPendingMptvPurchaseAfterLogin(user);});}}catch(error){console.warn('[MPTV PREMIUM] Não foi possível acompanhar o login do canal:',error);}}
+function attachMptvPlayerAuthenticationObserver(){try{if(mptvPlayerAuthUnsubscribe)mptvPlayerAuthUnsubscribe();const frame=$('playerFrame'),frameWindow=frame&&frame.contentWindow,doc=frame&&frame.contentDocument;if(doc){suppressLegacyChannelLogin(doc);observeMptvAccountPosition(doc);}if(doc&&!doc.documentElement.dataset.mptvLoginCloseHandler){doc.documentElement.dataset.mptvLoginCloseHandler='1';doc.addEventListener('click',event=>{const target=event.target&&event.target.closest?event.target.closest('#closeLoginBtnChannel'):null;if(!target)return;event.preventDefault();event.stopPropagation();if(typeof event.stopImmediatePropagation==='function')event.stopImmediatePropagation();mptvPurchasePendingAuthentication=false;closeMptvChannelLoginOverlay();applySubscriptionGate();const button=$('subscriptionGateButton');if(button){button.disabled=false;button.textContent='ASSINAR';}},true);}if(frameWindow&&frameWindow.firebase&&frameWindow.firebase.auth){mptvPlayerAuthUnsubscribe=frameWindow.firebase.auth().onAuthStateChanged(user=>{renderMptvAccount(user);if(user){closeMptvChannelLoginOverlay();refreshMptvSubscription(user);}else{refreshMptvSubscription(getMptvAuthenticatedUser());}checkPendingMptvPurchaseAfterLogin(user);});}}catch(error){console.warn('[MPTV PREMIUM] Não foi possível acompanhar o login do canal:',error);}}
 
 $('mptvLoginButton').addEventListener('click',openExistingChannelLogin);
 $('mptvAvatarButton').addEventListener('click',event=>{event.stopPropagation();const menu=$('mptvAccountMenu');menu.style.display=menu.style.display==='block'?'none':'block';});
 $('mptvLogoutButton').addEventListener('click',async()=>{$('mptvAccountMenu').style.display='none';try{await firebase.auth().signOut();}catch(error){console.error('[MPTV AUTH] Falha ao desconectar:',error);}});
 document.addEventListener('click',event=>{if(!event.target.closest('#mptvAccountControl'))$('mptvAccountMenu').style.display='none';});
-try{mptvParentAuthUnsubscribe=firebase.auth().onAuthStateChanged(user=>{renderMptvAccount(user);if(user){closeMptvChannelLoginOverlay();applySubscriptionGate();}checkPendingMptvPurchaseAfterLogin(user);},error=>console.error('[MPTV AUTH] Falha ao observar estado da conta:',error));renderMptvAccount(firebase.auth().currentUser);}catch(error){console.error('[MPTV PREMIUM] Não foi possível acompanhar a autenticação Firebase:',error);}
+try{mptvParentAuthUnsubscribe=firebase.auth().onAuthStateChanged(user=>{renderMptvAccount(user);if(user){closeMptvChannelLoginOverlay();refreshMptvSubscription(user);}else{refreshMptvSubscription(getMptvAuthenticatedUser());}checkPendingMptvPurchaseAfterLogin(user);},error=>console.error('[MPTV AUTH] Falha ao observar estado da conta:',error));renderMptvAccount(firebase.auth().currentUser);}catch(error){console.error('[MPTV PREMIUM] Não foi possível acompanhar a autenticação Firebase:',error);}
 
 async function saveMptvPurchase(data){const button=$('subscriptionGateButton');try{const user=getMptvAuthenticatedUser();if(!user)throw new Error('Entre na sua conta antes de concluir a assinatura.');const plans={'0101499':{key:'30d',days:30},'0101500':{key:'90d',days:90},'0101501':{key:'180d',days:180},'0101502':{key:'365d',days:365}},productId=String(data.productId||'').trim(),plan=plans[productId];if(!plan)throw new Error('O produto recebido não corresponde a um plano conhecido.');if(button){button.disabled=true;button.textContent='CONFIRMANDO...';}const idToken=await user.getIdToken(true);const response=await fetch('https://us-central1-playtronic-tv.cloudfunctions.net/saveMptvPurchase',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+idToken},body:JSON.stringify({productId,planKey:plan.key,transactionId:String(data.transactionId||'')})});const result=await response.json().catch(()=>({}));if(!response.ok||result.success!==true)throw new Error(result.error||'Não foi possível salvar a assinatura.');mptvPremiumActive=true;mptvPremiumExpiresAt=Number(result.expiresAt||0);updateMptvAccountPlan();applySubscriptionGate();if(button){button.disabled=false;button.textContent='ASSINATURA ATIVA';}console.log('[MPTV PREMIUM] Assinatura salva no Firebase:',plan.key,result.expiresAt);}catch(error){console.error('[MPTV PREMIUM] Falha ao salvar compra:',error);if(button){button.disabled=false;button.textContent='ASSINAR';}alert(error.message||'Não foi possível registrar sua compra.');}}
 window.addEventListener('message',event=>{if(event.source!==window.parent||!event.data||event.data.source!==CONSTRUCT_BRIDGE_SOURCE)return;const data=event.data;if(data.type==='MPTV_PURCHASE_CONFIRMED'){saveMptvPurchase(data);}else if(data.type==='MPTV_SUBSCRIPTION_STATUS'){const expiry=Number(data.expiresAt||0);mptvPremiumExpiresAt=Number.isFinite(expiry)?expiry:0;mptvPremiumActive=data.active===true&&mptvPremiumExpiresAt>Date.now();const button=$('subscriptionGateButton');if(button){button.disabled=false;button.textContent='ASSINAR';}updateMptvAccountPlan();applySubscriptionGate();}else if(data.type==='MPTV_PURCHASE_FLOW_CLOSED'||data.type==='MPTV_PURCHASE_FAILED'){const button=$('subscriptionGateButton');if(button){button.disabled=false;button.textContent='ASSINAR';}}});
