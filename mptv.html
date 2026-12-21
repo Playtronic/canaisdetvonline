@@ -340,6 +340,52 @@ function getMptvAuthenticatedUser() {
   return null;
 }
 
+function resizeOriginalLoginModal(doc) {
+  try {
+    const overlay = doc && doc.getElementById('loginOverlayChannel');
+    if (!overlay) return false;
+
+    // Reutiliza o modal que já existe no HTML do canal. O cartão é escolhido
+    // entre os descendentes visíveis, priorizando elementos com semântica de
+    // diálogo/login e evitando aplicar escala ao overlay de tela inteira.
+    const candidates = Array.from(overlay.querySelectorAll('*')).filter(el => {
+      if (el === overlay || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return false;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 240 || rect.height < 120) return false;
+      const style = doc.defaultView.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      return true;
+    });
+
+    if (!candidates.length) return false;
+
+    const score = el => {
+      const rect = el.getBoundingClientRect();
+      const identity = `${el.id || ''} ${el.className || ''} ${el.getAttribute('role') || ''}`;
+      let value = rect.width * rect.height;
+      if (/dialog|modal|login|auth|card|form/i.test(identity)) value -= 1e12;
+      // Favorece cartões centrados, não elementos de layout que ocupam a tela.
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const vw = doc.documentElement.clientWidth || doc.defaultView.innerWidth;
+      const vh = doc.documentElement.clientHeight || doc.defaultView.innerHeight;
+      value += Math.abs(cx - vw / 2) * 1000 + Math.abs(cy - vh / 2) * 1000;
+      return value;
+    };
+
+    candidates.sort((a, b) => score(a) - score(b));
+    const card = candidates[0];
+    card.style.setProperty('transform', 'scale(.5)', 'important');
+    card.style.setProperty('transform-origin', 'center center', 'important');
+    card.style.setProperty('max-width', 'none', 'important');
+    card.dataset.playtronicHalfSizeAuthModal = '1';
+    return true;
+  } catch (error) {
+    console.warn('[MPTV AUTH] Não foi possível ajustar o tamanho do modal:', error);
+    return false;
+  }
+}
+
 function openExistingChannelLogin() {
   const button = $('subscriptionGateButton');
   if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
@@ -348,35 +394,34 @@ function openExistingChannelLogin() {
     const frame = $('playerFrame');
     const doc = frame && frame.contentDocument;
     if (!doc) return false;
-    suppressLegacyChannelLogin(doc);
 
-    // Aciona o botão ORIGINAL do HTML do canal. É ele que abre o modal
-    // de autenticação já existente e executa o fluxo original de login.
-    const originalLoginButton = doc.getElementById('loginButtonChannel');
-    const originalLoginOverlay = doc.getElementById('loginOverlayChannel');
-    if (originalLoginButton) {
-      // O gate do Premium fica na moldura externa; escondê-lo temporariamente
-      // permite que o modal original, que está dentro do iframe, apareça.
-      const gate = $('subscriptionGate');
-      if (gate) gate.classList.remove('visible');
-      originalLoginButton.click();
-      return true;
+    const overlay = doc.getElementById('loginOverlayChannel');
+    if (!overlay) {
+      console.warn('[MPTV AUTH] Modal original de autenticação não encontrado no canal atual.');
+      return false;
     }
 
-    // Se o canal não tiver o botão visível no DOM, reutiliza o overlay ORIGINAL;
-    // não cria elementos nem instancia um segundo modal.
-    if (originalLoginOverlay) {
-      const gate = $('subscriptionGate');
-      if (gate) gate.classList.remove('visible');
-      originalLoginOverlay.style.setProperty('display', 'flex', 'important');
-      return true;
+    // Não simular o clique no botão interno: signInWithPopup do Google precisa
+    // ser iniciado por um gesto real do usuário dentro do próprio modal.
+    // Apenas revelar o overlay original; o usuário clica no botão Google real.
+    const gate = $('subscriptionGate');
+    if (gate) gate.classList.remove('visible');
+
+    overlay.removeAttribute('aria-hidden');
+    overlay.style.setProperty('display', 'flex', 'important');
+    overlay.style.setProperty('visibility', 'visible', 'important');
+    overlay.style.setProperty('opacity', '1', 'important');
+    overlay.style.setProperty('pointer-events', 'auto', 'important');
+
+    if (typeof resizeOriginalLoginModal === 'function') {
+      resizeOriginalLoginModal(doc);
     }
+
+    return true;
   } catch (error) {
-    console.warn('[MPTV PREMIUM] Não foi possível abrir a autenticação original do canal:', error);
+    console.warn('[MPTV AUTH] Não foi possível abrir o modal original de autenticação:', error);
+    return false;
   }
-
-  console.warn('[MPTV PREMIUM] Modal original de autenticação não encontrado no canal atual.');
-  return false;
 }
 
 function renderMptvAccount(user) {
@@ -1492,7 +1537,6 @@ function injectPlayerOnlyStyle() {
     // "Reprise", em vez de ficar solto sobre a barra Curtir/Descurtir.
     // A busca é dinâmica porque os dois avisos podem surgir em momentos
     // diferentes durante a reprodução.
-    let repriseLabelReference = null;
     const alignCommercialBreakLabel = () => {
       const normalizeLabel = value => (value || '').replace(/\\s+/g, ' ').trim();
       const elements = Array.from(doc.body.querySelectorAll('*'));
@@ -1512,40 +1556,30 @@ function injectPlayerOnlyStyle() {
       const reprise = findLabel(/^reprise$/i) || findLabel(/\\breprise\\b/i);
       const commercial = findLabel(/^intervalo comercial$/i) ||
                          findLabel(/\\bintervalo comercial\\b/i);
-      if (reprise && reprise !== commercial) {
-        const rect = reprise.getBoundingClientRect();
-        if (rect.width || rect.height) {
-          const computed = doc.defaultView.getComputedStyle(reprise);
-          repriseLabelReference = {
-            left: Math.round(rect.left),
-            top: Math.round(rect.top),
-            zIndex: computed.zIndex === 'auto' ? '2147483000' : computed.zIndex,
-            styles: {}
-          };
-          ['font-family', 'font-size', 'font-weight', 'font-style', 'line-height',
-           'letter-spacing', 'text-align', 'text-shadow', 'color', 'background-color',
-           'padding', 'border-radius', 'white-space'].forEach(property => {
-            repriseLabelReference.styles[property] = computed.getPropertyValue(property);
-          });
-        }
-      }
-      if (!commercial || !repriseLabelReference) return;
+      if (!reprise || !commercial || reprise === commercial) return;
 
-      const reference = repriseLabelReference;
+      const rect = reprise.getBoundingClientRect();
+      if (!rect.width && !rect.height) return;
+
+      const computed = doc.defaultView.getComputedStyle(reprise);
       const set = (name, value) => commercial.style.setProperty(name, value, 'important');
+
       set('position', 'fixed');
-      set('left', `${reference.left}px`);
-      set('top', `${reference.top}px`);
+      set('left', `${Math.round(rect.left)}px`);
+      set('top', `${Math.round(rect.top)}px`);
       set('right', 'auto');
       set('bottom', 'auto');
       set('margin', '0');
       set('transform', 'none');
-      set('z-index', reference.zIndex);
+      set('z-index', computed.zIndex === 'auto' ? '2147483000' : computed.zIndex);
       set('width', 'max-content');
       set('max-width', 'calc(100vw - 24px)');
       set('pointer-events', 'none');
 
-      Object.entries(reference.styles).forEach(([property, value]) => {
+      ['font-family', 'font-size', 'font-weight', 'font-style', 'line-height',
+       'letter-spacing', 'text-align', 'text-shadow', 'color', 'background-color',
+       'padding', 'border-radius', 'white-space'].forEach(property => {
+        const value = computed.getPropertyValue(property);
         if (value) set(property, value);
       });
     };
@@ -1573,6 +1607,21 @@ function injectPlayerOnlyStyle() {
     // Oculta o login nativo logo que o canal termina de carregar, antes de
     // retirar a camada de carregamento da moldura principal.
     suppressLegacyChannelLogin(doc);
+    resizeOriginalLoginModal(doc);
+
+    if (!doc.documentElement.dataset.playtronicAuthModalResizeObserver) {
+      doc.documentElement.dataset.playtronicAuthModalResizeObserver = '1';
+      const authModalObserver = new doc.defaultView.MutationObserver(() => {
+        const overlay = doc.getElementById('loginOverlayChannel');
+        if (overlay && doc.defaultView.getComputedStyle(overlay).display !== 'none') {
+          resizeOriginalLoginModal(doc);
+        }
+      });
+      authModalObserver.observe(doc.body, {
+        childList: true, subtree: true, attributes: true,
+        attributeFilter: ['style', 'class', 'hidden']
+      });
+    }
 
     let style = doc.getElementById('playtronic-player-only-style');
     if (!style) {
@@ -1847,69 +1896,60 @@ window.addEventListener('pagehide', () => {
 // não desiste: novas interações poderão tentar de novo.
 (function enableFullscreenAtStartup(){
   const root = document.documentElement;
-  let requesting = false;
+  let entered = false;
+  let attemptRunning = false;
 
-  function isFullscreen() {
-    return !!(document.fullscreenElement || document.webkitFullscreenElement);
-  }
+  const isFullscreen = () =>
+    !!(document.fullscreenElement || document.webkitFullscreenElement);
 
-  async function requestFullscreenFromGesture(event) {
-    if (requesting || isFullscreen()) return;
-    // Chamadas automáticas podem ser recusadas; somente um gesto confiável
-    // autoriza a tentativa compatível com as regras dos navegadores.
-    const trustedGesture = !!(event && event.isTrusted);
-    if (!trustedGesture) return;
-
-    requesting = true;
+  async function requestFullscreen() {
+    if (entered || attemptRunning || isFullscreen()) {
+      entered = isFullscreen();
+      return entered;
+    }
+    attemptRunning = true;
     try {
       if (root.requestFullscreen) {
         await root.requestFullscreen({ navigationUI: 'hide' });
       } else if (root.webkitRequestFullscreen) {
         root.webkitRequestFullscreen();
-      } else {
-        console.info('[MPTV] Este navegador não oferece a API de tela cheia.');
       }
+      entered = isFullscreen();
     } catch (error) {
-      console.info('[MPTV] O navegador bloqueou a tela cheia; uma nova interação tentará novamente.', error);
+      // Em iframe, o navegador exige permissão no iframe ancestral e,
+      // normalmente, um gesto real do usuário. Não marcar como concluído:
+      // manter as tentativas habilitadas para a primeira interação.
+      console.info('[MPTV] O navegador/iframe bloqueou a tentativa inicial de tela cheia.', error);
     } finally {
-      requesting = false;
+      attemptRunning = false;
     }
+    return entered;
   }
 
-  // Tentativa imediata no início. É normal que o navegador a rejeite sem gesto.
-  try {
-    const initialRequest = root.requestFullscreen
-      ? root.requestFullscreen({ navigationUI: 'hide' })
-      : (root.webkitRequestFullscreen ? root.webkitRequestFullscreen() : null);
-    if (initialRequest && typeof initialRequest.catch === 'function') {
-      initialRequest.catch(error => {
-        console.info('[MPTV] Tela cheia inicial aguardando interação do usuário.', error);
-      });
+  const onGesture = event => {
+    if (!event || event.isTrusted !== true) return;
+    requestFullscreen();
+  };
+  const onFullscreenChange = () => {
+    entered = isFullscreen();
+    if (entered) {
+      document.removeEventListener('pointerdown', onGesture, true);
+      document.removeEventListener('touchend', onGesture, true);
+      document.removeEventListener('keydown', onGesture, true);
+      document.removeEventListener('click', onGesture, true);
     }
-  } catch (error) {
-    console.info('[MPTV] Tela cheia inicial indisponível; aguardando interação.', error);
-  }
+  };
 
-  // Não remove os listeners após uma tentativa recusada: tenta novamente
-  // quando o usuário interagir com o player ou com a interface da TV.
-  ['pointerdown', 'touchend', 'keydown', 'click'].forEach(type => {
-    document.addEventListener(type, requestFullscreenFromGesture, true);
-  });
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+  document.addEventListener('pointerdown', onGesture, true);
+  document.addEventListener('touchend', onGesture, true);
+  document.addEventListener('keydown', onGesture, true);
+  document.addEventListener('click', onGesture, true);
 
-  document.addEventListener('fullscreenchange', () => {
-    if (isFullscreen()) {
-      ['pointerdown', 'touchend', 'keydown', 'click'].forEach(type => {
-        document.removeEventListener(type, requestFullscreenFromGesture, true);
-      });
-    }
-  });
-  document.addEventListener('webkitfullscreenchange', () => {
-    if (isFullscreen()) {
-      ['pointerdown', 'touchend', 'keydown', 'click'].forEach(type => {
-        document.removeEventListener(type, requestFullscreenFromGesture, true);
-      });
-    }
-  });
+  // Tentativa imediata ao abrir. Se o navegador negar (comportamento normal
+  // em iframes), o listener acima tenta novamente no primeiro gesto do usuário.
+  requestFullscreen();
 })();
 
 loadChannels();
