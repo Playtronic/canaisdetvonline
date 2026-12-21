@@ -49,6 +49,10 @@
 
     @media(max-width:560px){#subscriptionGate{padding:18px}#subscriptionGateMessage{font-size:clamp(20px,6vw,30px)}#subscriptionGateButton{min-width:170px;min-height:54px;font-size:19px}}
     #channelLabel{position:fixed;z-index:2147483001;top:14px;left:50%;transform:translateX(-50%);color:#ddc976;font-size:27px;font-weight:800;letter-spacing:.8px;text-align:center;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.95);opacity:0;pointer-events:none;transition:opacity .25s}
+    #channelCreatorEmail{position:fixed;z-index:2147483003;right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));max-width:min(48vw,420px);color:#f4d44d;font-size:12px;font-weight:500;letter-spacing:.15px;text-align:right;text-decoration:none;text-shadow:0 1px 4px rgba(0,0,0,.95);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility .25s ease;overflow-wrap:anywhere}
+    body.hud-visible #channelCreatorEmail{opacity:.88;visibility:visible;pointer-events:auto}
+    #channelCreatorEmail:hover{opacity:1}
+    @media(max-width:560px){#channelCreatorEmail{right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));max-width:58vw;font-size:10px}}
     #channelControls{position:fixed;z-index:2147483002;right:max(16px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;opacity:0;pointer-events:none;transition:opacity .25s}
     #channelControls button{width:52px;height:52px;border:1px solid rgba(255,255,255,.55);border-radius:50%;background:rgba(12,12,18,.76);backdrop-filter:blur(6px);color:#fff;font-size:31px;font-weight:400;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 14px rgba(0,0,0,.45);transition:background .18s,transform .18s}
     #channelControls button:hover{background:rgba(244,199,94,.95);color:#171717;transform:scale(1.07)}
@@ -179,6 +183,7 @@
     </div>
   </section>
   <iframe id="playerFrame" title="Player Playtronic TV" allow="autoplay; picture-in-picture; encrypted-media"></iframe>
+  <a id="channelCreatorEmail" href="" aria-label="E-mail de contato do criador do canal" target="_blank" rel="noopener" hidden></a>
 
   <!-- Bloqueio visual Premium: o iframe continua reproduzindo por trás da cobertura. -->
   <section id="subscriptionGate" aria-live="polite" aria-label="Acesso Premium">
@@ -1122,6 +1127,36 @@ function sortChannels(list) {
 }
 function renderChannelList() { updateNavigation(); }
 function currentIndex() { return zapChannels.findIndex(c => c.channelId === currentChannelId); }
+function updateChannelCreatorEmail(email) {
+  const element = $('channelCreatorEmail');
+  if (!element) return;
+  const value = String(email || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+    element.textContent = '';
+    element.removeAttribute('href');
+    element.hidden = true;
+    return;
+  }
+  element.textContent = 'Canal criado por ' + value;
+  element.href = 'mailto:' + value;
+  element.hidden = false;
+}
+
+function loadChannelCreatorEmailFromFrame() {
+  const frame = $('playerFrame');
+  try {
+    const doc = frame && frame.contentDocument;
+    if (!doc) return;
+    const contact = doc.querySelector('.contact-info');
+    const text = String(contact && contact.textContent || '').trim();
+    const match = text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+    updateChannelCreatorEmail(match ? match[0] : '');
+  } catch (error) {
+    console.warn('[MPTV] Não foi possível ler o e-mail de contato do canal:', error);
+    updateChannelCreatorEmail('');
+  }
+}
+
 function updateNavigation() {
   const channel = channels.find(c => c.channelId === currentChannelId);
   const number = channel ? channelNumberMap.get(channel.channelId) : null;
@@ -1771,12 +1806,14 @@ function openChannel(channelId) {
   const url = getChannelUrl(channel);
   currentChannelId = channel.channelId;
   updateNavigation();
+  updateChannelCreatorEmail('');
   applySubscriptionGate();
   setupBroadcastInfo(channel);
   setStatus('Abrindo ' + channel.name + '...');
   $('loading').style.display = 'flex';
   $('playerFrame').dataset.autoStartPending = '';
   $('playerFrame').onload = function() {
+    loadChannelCreatorEmailFromFrame();
     injectPlayerOnlyStyle();
     syncClockAboveSubscriptionGate();
     attachMptvPlayerAuthenticationObserver();
