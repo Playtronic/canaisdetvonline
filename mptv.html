@@ -10,10 +10,10 @@
     *{box-sizing:border-box}
     html,body{width:100%;height:100%;margin:0;background:#000;color:#fff;font-family:Arial,Helvetica,sans-serif;overflow:hidden}
     #playerFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;display:block}
-    #subscriptionGate{position:fixed;inset:0;z-index:2147482999;display:none;align-items:center;justify-content:center;padding:24px;background:#000;color:#fff;text-align:center;font-family:Arial,Helvetica,sans-serif}
+    #subscriptionGate{position:fixed;inset:0;z-index:2147483007;display:none;align-items:center;justify-content:center;padding:24px;background:#000;color:#fff;text-align:center;font-family:Arial,Helvetica,sans-serif}
     #subscriptionGate.visible{display:flex}
-    #subscriptionGateCard{width:min(760px,94vw);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}
-    #subscriptionGateMessage{margin:0;max-width:720px;font-size:clamp(22px,4.2vw,42px);font-weight:800;line-height:1.28;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+    #subscriptionGateCard{width:min(560px,92vw);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+    #subscriptionGateMessage{margin:0;max-width:520px;font-size:clamp(15px,2.2vw,23px);font-weight:800;line-height:1.3;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7)}
     #subscriptionGateButton{min-width:190px;min-height:58px;padding:14px 34px;border:0;border-radius:10px;background:#55a3fc;color:#fff;font-size:21px;font-weight:900;letter-spacing:.5px;cursor:pointer;box-shadow:0 5px 22px rgba(0,0,0,.35)}
     #subscriptionGateButton:active{transform:scale(.98)}
     #subscriptionGateButton:disabled{opacity:.65;cursor:wait}
@@ -47,7 +47,7 @@
     #mptvAdminSubmit:disabled{opacity:.6;cursor:wait}
     @media(max-width:560px){#mptvLoginButton{padding:9px 11px;font-size:12px}#mptvAvatarButton{width:40px;height:40px}}
 
-    @media(max-width:560px){#subscriptionGate{padding:18px}#subscriptionGateMessage{font-size:clamp(20px,6vw,30px)}#subscriptionGateButton{min-width:170px;min-height:54px;font-size:19px}}
+    @media(max-width:560px){#subscriptionGate{padding:18px}#subscriptionGateCard{width:min(440px,94vw);gap:12px}#subscriptionGateMessage{font-size:clamp(14px,4vw,18px);line-height:1.3}#subscriptionGateButton{min-width:160px;min-height:52px;padding:12px 24px;font-size:17px}}
     #channelLabel{position:fixed;z-index:2147483001;top:14px;left:50%;transform:translateX(-50%);color:#ddc976;font-size:27px;font-weight:800;letter-spacing:.8px;text-align:center;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.95);opacity:0;pointer-events:none;transition:opacity .25s}
     #channelCreatorEmail{position:fixed;z-index:2147483003;right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));max-width:min(48vw,420px);color:#f4d44d;font-size:12px;font-weight:500;letter-spacing:.15px;text-align:right;text-decoration:none;text-shadow:0 1px 4px rgba(0,0,0,.95);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility .25s ease;overflow-wrap:anywhere}
     body.hud-visible #channelCreatorEmail{opacity:.88;visibility:visible;pointer-events:auto}
@@ -158,6 +158,20 @@
       #channelControls button{width:45px;height:45px;font-size:31.5px}
       #broadcastInfo{left:0;right:0;width:100%;font-size:clamp(10.125px,1.6875vw,20.25px)}
     }
+
+    /* HUD de programação: tamanho legível sem ocupar a área dos controles do player. */
+    #broadcastInfo{font-size:clamp(15px,1.65vw,25px);line-height:1.18;gap:5px}
+    #broadcastOnline{font-size:.58em}
+    .broadcast-line{line-height:1.22;padding:.12em .22em}
+    @media(max-width:760px){
+      #broadcastInfo{font-size:clamp(13px,3.4vw,18px);left:0;right:0;width:100%;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right));gap:4px}
+      #broadcastOnline{font-size:.62em}
+      .broadcast-line{white-space:normal;overflow-wrap:anywhere;padding:.12em .2em}
+    }
+    @media(max-width:420px){#broadcastInfo{font-size:clamp(13px,3.6vw,15px)}}
+
+    /* O modal de login está dentro do iframe; o HUD externo cede espaço a ele. */
+    body.channel-auth-open #broadcastInfo{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
 
     /* Estado inicial: tela preta e somente o botão Ligar TV interativo. */
     body.tv-off > :not(#tvPowerGate){visibility:hidden!important;pointer-events:none!important}
@@ -327,8 +341,21 @@ let mptvParentAuthUnsubscribe = null;
 let mptvInlineAuthUnsubscribe = null;
 let mptvInlineAuthObserver = null;
 
+// Promoção temporária: os 15 canais abaixo permanecem gratuitos até o fim de 15/01/2027.
+// A partir de 16/01/2027, somente Manchete Play TV (canal 00) continua gratuito.
+const FREE_CHANNEL_PROMOTION_END = new Date('2027-01-16T00:00:00-03:00').getTime();
+const TEMPORARY_FREE_CHANNELS = new Set([
+  'manchete play tv', 'metal hero tv', 'power tv1', 'power tv2', 'showa tv',
+  'chaves', 'acme channel', 'tele-henshin', 'sentai tv1', 'sentai tv2',
+  'cine manchete', 'wdtv', 'vhs tv', 'animax', 'hentai tv'
+]);
+function isFreeChannel(channel) {
+  const name = normalizeText(channel && channel.name);
+  if (Date.now() < FREE_CHANNEL_PROMOTION_END) return TEMPORARY_FREE_CHANNELS.has(name);
+  return name === 'manchete play tv';
+}
 function premiumChannelCount() {
-  return channels.filter(channel => channelNumberMap.get(channel.channelId) !== 0).length; // Canal 00 permanece gratuito.
+  return channels.filter(channel => !isFreeChannel(channel)).length;
 }
 
 function sendMessageToConstruct(type, extra = {}) {
@@ -371,8 +398,7 @@ function applySubscriptionGate() {
   if (!gate) return;
   const channel = channels.find(item => item.channelId === currentChannelId);
   if (!channel) { gate.classList.remove('visible'); return; }
-  const channelNumber = channelNumberMap.get(channel.channelId);
-  const isFreeChannel = channelNumber === 0;
+  const channelIsFree = isFreeChannel(channel);
   const expiresStillValid = mptvPremiumLifetime || mptvPremiumExpiresAt > Date.now();
   if (mptvPremiumActive && !expiresStillValid) {
     mptvPremiumActive = false;
@@ -380,7 +406,7 @@ function applySubscriptionGate() {
     mptvPremiumExpiresAt = 0;
     sendMessageToConstruct('MPTV_SUBSCRIPTION_EXPIRED', {});
   }
-  const shouldBlock = !isFreeChannel && !mptvPremiumActive;
+  const shouldBlock = !channelIsFree && !mptvPremiumActive;
   const message = $('subscriptionGateMessage');
   if (message) {
     const count = premiumChannelCount();
@@ -423,6 +449,7 @@ function openExistingChannelLogin() {
       const gate = $('subscriptionGate');
       if (gate) gate.classList.remove('visible');
       originalLoginButton.click();
+      setTimeout(() => syncMptvAuthOverlayVisibility(doc), 0);
       return true;
     }
 
@@ -432,6 +459,7 @@ function openExistingChannelLogin() {
       const gate = $('subscriptionGate');
       if (gate) gate.classList.remove('visible');
       originalLoginOverlay.style.setProperty('display', 'flex', 'important');
+      syncMptvAuthOverlayVisibility(doc);
       return true;
     }
   } catch (error) {
@@ -947,6 +975,7 @@ function closeMptvChannelLoginOverlay() {
     if (overlay) {
       overlay.style.setProperty('display', 'none', 'important');
       overlay.setAttribute('aria-hidden', 'true');
+      syncMptvAuthOverlayVisibility(doc);
     }
   } catch (error) {
     console.warn('[MPTV AUTH] Não foi possível fechar o modal do canal:', error);
@@ -961,6 +990,7 @@ function attachMptvPlayerAuthenticationObserver() {
     const doc = frame && frame.contentDocument;
     if (doc) {
       suppressLegacyChannelLogin(doc);
+      observeMptvAuthOverlay(doc);
       observeMptvAccountPosition(doc);
     }
 
@@ -1560,6 +1590,7 @@ function setMptvTvOff() {
   clearTimeout(hudTimer);
   document.body.classList.remove('tv-on', 'hud-visible');
   document.body.classList.add('tv-off');
+  document.body.classList.remove('channel-auth-open');
   setMptvAccountHudVisibility(false);
   const menu = $('mptvAccountMenu');
   if (menu) menu.style.display = 'none';
@@ -1588,24 +1619,72 @@ function setMptvTvOn() {
   showHud();
 }
 
+function startMptvChannelPlaybackWhenReady() {
+  const frame = $('playerFrame');
+  let attempts = 0;
+  let timer = null;
+  const attemptStart = () => {
+    if (!tvIsOn || !isMptvFullscreen()) {
+      if (timer) clearInterval(timer);
+      return true;
+    }
+    let doc = null;
+    try { doc = frame && frame.contentDocument; } catch (_) {}
+    if (!doc) return false;
+
+    const smartlink = doc.getElementById('smartlinkOverlay');
+    if (smartlink) smartlink.style.setProperty('display', 'none', 'important');
+    const main = doc.getElementById('mainContent');
+    if (main) main.style.setProperty('display', 'block', 'important');
+
+    const playButton = doc.getElementById('autoplayButton');
+    if (playButton && !playButton.dataset.multichannelStarted) {
+      playButton.dataset.multichannelStarted = '1';
+      try { playButton.click(); } catch (error) { console.warn('[MPTV] Não foi possível iniciar o canal:', error); }
+      return true;
+    }
+
+    // Em uma reativação da TV, o botão original já pode ter sido usado.
+    // Nesse caso, retoma os vídeos pausados diretamente.
+    const videos = Array.from(doc.querySelectorAll('video'));
+    if (videos.length) {
+      let requested = false;
+      videos.forEach(video => {
+        if (video.paused) {
+          requested = true;
+          try {
+            const result = video.play();
+            if (result && typeof result.catch === 'function') result.catch(error => console.warn('[MPTV] Reprodução bloqueada:', error));
+          } catch (error) { console.warn('[MPTV] Falha ao retomar vídeo:', error); }
+        }
+      });
+      if (requested || videos.some(video => !video.paused)) return true;
+    }
+    return false;
+  };
+
+  if (attemptStart()) return;
+  timer = setInterval(() => {
+    attempts++;
+    if (attemptStart() || attempts >= 120) clearInterval(timer);
+  }, 100);
+}
+
 async function turnOnMptvTv(event) {
   if (!event || !event.isTrusted || tvIsOn) return;
 
   const button = $('tvPowerButton');
-  const frame = $('playerFrame');
-  const channelDoc = frame && frame.contentDocument;
-  // Não entra em fullscreen antes de o primeiro canal estar pronto.
-  if (!channelDoc || !channelDoc.getElementById('mainContent')) return;
+  const root = document.documentElement;
   button.disabled = true;
-  const startedKey = 'playtronic_tv_started_v1';
   let fullscreenRequest;
 
-  // A chamada de fullscreen ocorre diretamente no gesto real do usuário.
+  // Não exigir que o iframe já tenha terminado de carregar: esse era o motivo
+  // de o primeiro toque ser ignorado em algumas inicializações do Android.
   try {
-    if (document.documentElement.requestFullscreen) {
-      fullscreenRequest = document.documentElement.requestFullscreen();
-    } else if (document.documentElement.webkitRequestFullscreen) {
-      document.documentElement.webkitRequestFullscreen();
+    if (root.requestFullscreen) {
+      fullscreenRequest = root.requestFullscreen();
+    } else if (root.webkitRequestFullscreen) {
+      root.webkitRequestFullscreen();
       fullscreenRequest = Promise.resolve();
     } else {
       throw new Error('Este navegador não oferece suporte à tela cheia.');
@@ -1614,30 +1693,6 @@ async function turnOnMptvTv(event) {
     console.warn('[MPTV] Não foi possível solicitar tela cheia:', error);
     button.disabled = false;
     return;
-  }
-
-  // Aciona o botão original do canal ainda dentro do gesto do usuário,
-  // preservando a autorização de reprodução exigida pelo navegador.
-  try {
-    sessionStorage.setItem(startedKey, '1');
-    const doc = channelDoc;
-    const originalPlayButton = doc && doc.getElementById('autoplayButton');
-    if (originalPlayButton) originalPlayButton.click();
-
-    // Alguns canais já expõem diretamente o elemento <video>.
-    // O play() é chamado sincronicamente, antes de aguardar a Promise de fullscreen.
-    if (doc) {
-      doc.querySelectorAll('video').forEach(video => {
-        if (video.paused) {
-          const playPromise = video.play();
-          if (playPromise && typeof playPromise.catch === 'function') {
-            playPromise.catch(error => console.warn('[MPTV] Reprodução bloqueada pelo navegador:', error));
-          }
-        }
-      });
-    }
-  } catch (error) {
-    console.warn('[MPTV] Não foi possível iniciar o canal:', error);
   }
 
   try {
@@ -1657,7 +1712,11 @@ async function turnOnMptvTv(event) {
     return;
   }
 
+  // Só libera o início da reprodução depois da confirmação real do fullscreen.
+  tvIsOn = true;
+  try { sessionStorage.setItem('playtronic_tv_started_v1', '1'); } catch (_) {}
   setMptvTvOn();
+  startMptvChannelPlaybackWhenReady();
   button.disabled = false;
 }
 
@@ -1717,6 +1776,28 @@ function tuneToNumber() {
 // Alguns canais recriam o botão nativo de login depois de "Ligar TV"; por isso,
 // além do CSS inicial, observamos novas inserções e mudanças de atributos no iframe.
 const mptvLegacyLoginObservers = new WeakMap();
+const mptvAuthOverlayObservers = new WeakMap();
+function syncMptvAuthOverlayVisibility(doc) {
+  let visible = false;
+  try {
+    const overlay = doc && doc.getElementById('loginOverlayChannel');
+    if (overlay && doc.defaultView) {
+      const style = doc.defaultView.getComputedStyle(overlay);
+      visible = style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity || 1) > 0 && overlay.getBoundingClientRect().width > 0;
+    }
+  } catch (_) {}
+  document.body.classList.toggle('channel-auth-open', visible);
+}
+function observeMptvAuthOverlay(doc) {
+  if (!doc || !doc.documentElement) return;
+  syncMptvAuthOverlayVisibility(doc);
+  if (mptvAuthOverlayObservers.has(doc)) return;
+  const Observer = doc.defaultView && doc.defaultView.MutationObserver;
+  if (!Observer) return;
+  const observer = new Observer(() => syncMptvAuthOverlayVisibility(doc));
+  observer.observe(doc.documentElement, {childList:true,subtree:true,attributes:true,attributeFilter:['style','class','hidden','aria-hidden']});
+  mptvAuthOverlayObservers.set(doc, observer);
+}
 function suppressLegacyChannelLogin(doc) {
   if (!doc || !doc.body || !doc.defaultView) return;
 
@@ -1789,6 +1870,7 @@ function injectPlayerOnlyStyle() {
     // Oculta o login nativo logo que o canal termina de carregar, antes de
     // retirar a camada de carregamento da moldura principal.
     suppressLegacyChannelLogin(doc);
+    observeMptvAuthOverlay(doc);
 
     let style = doc.getElementById('playtronic-player-only-style');
     if (!style) {
