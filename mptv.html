@@ -252,6 +252,15 @@
 
   
 
+    /* O modal de sintonia deve ficar acima de todo o HUD. */
+    #tuneModal{
+      position:fixed!important;
+      z-index:2147483020!important;
+    }
+    #tuneModal.open{
+      z-index:2147483020!important;
+    }
+
     /* Hierarquia definitiva do HUD: programação < navegação < conta/menu. */
     #broadcastInfo{
       z-index:2147483010!important;
