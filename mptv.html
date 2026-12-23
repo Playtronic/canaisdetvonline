@@ -250,7 +250,29 @@
       #tvPowerButton{min-width:170px;min-height:56px;font-size:19px}
     }
 
-  </style>
+  
+
+    /* Hierarquia definitiva do HUD: programação < navegação < conta/menu. */
+    #broadcastInfo{
+      z-index:2147483010!important;
+    }
+    #channelControls{
+      position:fixed!important;
+      z-index:2147483012!important;
+    }
+    #mptvAccountControl{
+      position:fixed!important;
+      z-index:2147483015!important;
+    }
+    #mptvAccountMenu{
+      z-index:2147483016!important;
+    }
+    body.premium-blocked #broadcastInfo{z-index:2147483010!important}
+    body.premium-blocked #channelControls{z-index:2147483012!important}
+    body.premium-blocked #mptvAccountControl{z-index:2147483015!important}
+    body.premium-blocked #mptvAccountMenu{z-index:2147483016!important}
+    body.account-menu-open #channelControls{z-index:2147483012!important}
+</style>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
