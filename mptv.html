@@ -73,7 +73,7 @@
     body.premium-blocked #channelLabel,
     body.premium-blocked #channelControls,
     body.premium-blocked #channelCreatorEmail{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
-    body.premium-blocked #mptvAccountControl{z-index:2147483015!important}
+    body.premium-blocked #mptvAccountControl{z-index:2147483015!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important}
     body.premium-blocked #channelCreatorEmail{z-index:2147483014!important}
     /* O teclado virtual reduz a viewport visual; os modais acompanham essa área. */
     body.virtual-keyboard-open #mptvAuthModal,
@@ -128,7 +128,7 @@
 
     /* Legendas da transmissão: camada independente, sincronizada com o HUD. */
     #broadcastInfo{
-      position:fixed;z-index:2147483000;left:10.2%;right:25%;
+      position:fixed;z-index:2147483010;left:10.2%;right:25%;
       /* Reserva a faixa inferior para -10s, Início e Ao Vivo do player. */
       bottom:max(88px,calc(env(safe-area-inset-bottom) + 80px));
       display:flex;flex-direction:column;align-items:flex-start;gap:5px;
@@ -137,6 +137,8 @@
       text-shadow:0 1px 3px rgba(0,0,0,.72);
     }
     body.hud-visible #broadcastInfo{opacity:1}
+    /* Em canais bloqueados, a programação permanece sobre o gate Premium. */
+    body.premium-blocked #broadcastInfo{z-index:2147483010!important;opacity:1!important;visibility:visible!important;display:flex!important;pointer-events:none!important}
     #broadcastOnline{
       display:inline-block;max-width:100%;padding:.08em .34em;
       color:#efff00;background:rgba(0,0,0,.65);font-size:.52em;
@@ -1950,7 +1952,7 @@ function syncClockAboveSubscriptionGate() {
     mirror.id = 'mptvGateClockMirror';
     mirror.setAttribute('aria-hidden', 'true');
     mirror.style.setProperty('position', 'fixed', 'important');
-    mirror.style.setProperty('z-index', '2147483003', 'important');
+    mirror.style.setProperty('z-index', '2147483011', 'important');
     mirror.style.setProperty('pointer-events', 'none', 'important');
     mirror.style.setProperty('display', 'none', 'important');
     document.body.appendChild(mirror);
@@ -2021,7 +2023,7 @@ function syncClockAboveSubscriptionGate() {
     mirror.style.setProperty('height', clockRect.height + 'px', 'important');
     mirror.style.setProperty('margin', '0', 'important');
     mirror.style.setProperty('transform', 'none', 'important');
-    mirror.style.setProperty('z-index', '2147483003', 'important');
+    mirror.style.setProperty('z-index', '2147483011', 'important');
     mirror.style.setProperty('pointer-events', 'none', 'important');
     mirror.style.setProperty('display', 'block', 'important');
     mirror.style.setProperty('visibility', 'visible', 'important');
