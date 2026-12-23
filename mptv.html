@@ -338,6 +338,13 @@ let mptvConstructReadySent = false;
 let mptvPurchasePendingAuthentication = false;
 let mptvPlayerAuthUnsubscribe = null;
 let mptvParentAuthUnsubscribe = null;
+let mptvExternalGoogleAuthAvailable = false;
+let mptvExternalGoogleLoginBusy = false;
+let mptvExternalGoogleLoginSequence = 0;
+const MPTV_GOOGLE_LOGIN_BEGIN_URL = 'https://us-central1-playtronic-tv.cloudfunctions.net/beginMptvGoogleLogin';
+const MPTV_GOOGLE_LOGIN_FINISH_POLL_URL = 'https://us-central1-playtronic-tv.cloudfunctions.net/pollMptvGoogleLogin';
+const MPTV_GOOGLE_LOGIN_PAGE_URL = 'https://playtronic.github.io/canaisdetvonline/google-login.html';
+
 let mptvInlineAuthUnsubscribe = null;
 let mptvInlineAuthObserver = null;
 
@@ -429,7 +436,89 @@ function getMptvAuthenticatedUser() {
   return null;
 }
 
+async function startMptvExternalGoogleLogin() {
+  if (mptvExternalGoogleLoginBusy) return true;
+  mptvExternalGoogleLoginBusy = true;
+  const sequence = ++mptvExternalGoogleLoginSequence;
+  const loginButton = $('mptvLoginButton');
+  if (loginButton) { loginButton.disabled = true; loginButton.textContent = 'ABRINDO GOOGLE...'; }
+  const gateButton = $('subscriptionGateButton');
+  if (gateButton) { gateButton.disabled = true; gateButton.textContent = 'AGUARDE...'; }
+
+  try {
+    const beginResponse = await fetch(MPTV_GOOGLE_LOGIN_BEGIN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}'
+    });
+    const beginData = await beginResponse.json().catch(() => ({}));
+    if (!beginResponse.ok || beginData.success !== true || !beginData.sessionId || !beginData.secret) {
+      throw new Error(beginData.error || 'Não foi possível iniciar a autenticação Google.');
+    }
+
+    const loginUrl = new URL(MPTV_GOOGLE_LOGIN_PAGE_URL);
+    loginUrl.searchParams.set('sessionId', beginData.sessionId);
+    loginUrl.searchParams.set('secret', beginData.secret);
+
+    // O Construct pai recebe o pedido e abre a URL em _system (Chrome/navegador externo).
+    window.parent.postMessage({
+      source: MPTV_BRIDGE_SOURCE,
+      version: MPTV_BRIDGE_VERSION,
+      type: 'MPTV_OPEN_GOOGLE_AUTH_BROWSER',
+      url: loginUrl.toString()
+    }, '*');
+
+    console.log('[MPTV AUTH] Navegador externo solicitado; aguardando confirmação Firebase.');
+    await pollMptvExternalGoogleLogin(beginData.sessionId, beginData.secret, sequence);
+    return true;
+  } catch (error) {
+    console.error('[MPTV AUTH] Falha no login Google externo:', error);
+    if (sequence === mptvExternalGoogleLoginSequence) {
+      mptvExternalGoogleLoginBusy = false;
+      if (loginButton) { loginButton.disabled = false; loginButton.textContent = 'FAZER LOGIN'; }
+      if (gateButton) { gateButton.disabled = false; gateButton.textContent = 'ASSINAR'; }
+      alert('Não foi possível entrar com o Google: ' + (error.message || 'Erro desconhecido.'));
+    }
+    return false;
+  }
+}
+
+async function pollMptvExternalGoogleLogin(sessionId, secret, sequence) {
+  const expiresAt = Date.now() + 10 * 60 * 1000;
+  while (Date.now() < expiresAt && sequence === mptvExternalGoogleLoginSequence) {
+    await new Promise(resolve => setTimeout(resolve, 1800));
+    if (sequence !== mptvExternalGoogleLoginSequence) return;
+
+    const response = await fetch(MPTV_GOOGLE_LOGIN_FINISH_POLL_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId, secret })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 404 || response.status === 410) {
+      throw new Error(data.error || 'A sessão de login expirou. Tente novamente.');
+    }
+    if (!response.ok || data.success !== true) {
+      throw new Error(data.error || 'Não foi possível confirmar o login Google.');
+    }
+
+    if (data.status === 'pending') continue;
+    if (data.status === 'ready' && data.customToken) {
+      await firebase.auth().signInWithCustomToken(data.customToken);
+      console.log('[MPTV AUTH] Login Google concluído no Firebase do MPTV.');
+      mptvExternalGoogleLoginBusy = false;
+      const loginButton = $('mptvLoginButton');
+      const gateButton = $('subscriptionGateButton');
+      if (loginButton) { loginButton.disabled = false; loginButton.textContent = 'FAZER LOGIN'; }
+      if (gateButton) { gateButton.disabled = false; gateButton.textContent = 'ASSINAR'; }
+      return;
+    }
+  }
+  throw new Error('Tempo limite de autenticação excedido. Abra o login novamente.');
+}
+
 function openExistingChannelLogin() {
+  if (mptvExternalGoogleAuthAvailable) { startMptvExternalGoogleLogin(); return true; }
   const button = $('subscriptionGateButton');
   if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
 
@@ -880,6 +969,12 @@ function setupMptvInlineAuth(doc) {
       const menu = doc.getElementById('mptvInlineAccountMenu');
       loginButton.addEventListener('click', event => {
         event.preventDefault(); event.stopPropagation();
+        // No aplicativo Android, todos os botões de login passam pelo navegador externo.
+        // No navegador desktop, mantém o botão original do canal.
+        if (mptvExternalGoogleAuthAvailable) {
+          openExistingChannelLogin();
+          return;
+        }
         const originalLogin = doc.getElementById('loginButtonChannel');
         if (originalLogin) originalLogin.click();
         else console.warn('[MPTV AUTH] Botão original de login não encontrado no canal.');
@@ -1068,7 +1163,18 @@ window.addEventListener('message', event => {
   // Só aceita comandos da janela pai real (o app Construct que contém o iframe).
   if (event.source !== window.parent || !event.data || event.data.source !== CONSTRUCT_BRIDGE_SOURCE) return;
   const data = event.data;
-  if (data.type === 'MPTV_SUBSCRIPTION_STATUS') {
+  if (data.type === 'MPTV_EXTERNAL_GOOGLE_AUTH_AVAILABLE') {
+    mptvExternalGoogleAuthAvailable = true;
+    console.log('[MPTV AUTH] Login Google via navegador externo habilitado pelo Construct.');
+  } else if (data.type === 'MPTV_EXTERNAL_GOOGLE_AUTH_ERROR') {
+    mptvExternalGoogleLoginSequence++;
+    mptvExternalGoogleLoginBusy = false;
+    const loginButton = $('mptvLoginButton');
+    const gateButton = $('subscriptionGateButton');
+    if (loginButton) { loginButton.disabled = false; loginButton.textContent = 'FAZER LOGIN'; }
+    if (gateButton) { gateButton.disabled = false; gateButton.textContent = 'ASSINAR'; }
+    alert(data.message || 'Não foi possível abrir o navegador externo do aparelho.');
+  } else if (data.type === 'MPTV_SUBSCRIPTION_STATUS') {
     const expiry = Number(data.expiresAt || 0);
     mptvPremiumExpiresAt = Number.isFinite(expiry) ? expiry : 0;
     if (isMptvAdmin(getMptvAuthenticatedUser())) { mptvPremiumLifetime = true; mptvPremiumActive = true; mptvPremiumExpiresAt = 0; }
