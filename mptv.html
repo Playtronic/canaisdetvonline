@@ -45,6 +45,24 @@
     #mptvAdminCancel{background:#34343e;color:#fff}
     #mptvAdminSubmit{background:#b58a19;color:#171717}
     #mptvAdminSubmit:disabled{opacity:.6;cursor:wait}
+
+    #mptvAuthModal{position:fixed;inset:0;z-index:2147483012;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.82);backdrop-filter:blur(7px);overflow:auto}
+    #mptvAuthModal.open{display:flex}
+    #mptvAuthCard{width:min(440px,100%);max-height:94vh;overflow:auto;padding:24px;border:1px solid rgba(85,163,252,.65);border-radius:17px;background:#171b24;color:#fff;box-shadow:0 18px 60px #000b}
+    #mptvAuthCard h2{margin:0 0 8px;color:#fff;font-size:23px}
+    #mptvAuthCard p{margin:0 0 16px;color:#c7ced9;font-size:13px;line-height:1.45}
+    #mptvAuthCard label{display:block;margin:12px 0 6px;font-size:12px;font-weight:800;color:#dce5f2}
+    #mptvAuthCard input{display:block;width:100%;height:44px;padding:0 12px;border:1px solid #475365;border-radius:8px;background:#0b1018;color:#fff;font-size:14px;outline:none}
+    #mptvAuthCard input:focus{border-color:#55a3fc}
+    #mptvAuthActions{display:flex;gap:9px;margin-top:17px;flex-wrap:wrap}
+    #mptvAuthActions button{flex:1;min-height:44px;padding:9px;border:0;border-radius:8px;background:#176fc1;color:#fff;font-weight:800;cursor:pointer}
+    #mptvAuthActions button.secondary{background:#343c49}
+    #mptvAuthActions button.danger{background:#b83232}
+    #mptvAuthMessage{min-height:20px;margin-top:12px;color:#f4c75e;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+    #mptvAuthClose{float:right;width:34px;height:34px;border:1px solid #586273;border-radius:8px;background:#2b3340;color:#fff;font-size:22px;cursor:pointer}
+    #mptvAvatarPreview{display:block;width:76px;height:76px;margin:8px auto;border:2px solid #55a3fc;border-radius:50%;object-fit:cover;background:#252d3a}
+    #mptvAccountSettingsButton{width:100%;margin:0 0 8px;padding:9px;border:1px solid #59677a;border-radius:7px;background:#283342;color:#fff;font-size:12px;font-weight:800;cursor:pointer}
+
     @media(max-width:560px){#mptvLoginButton{padding:9px 11px;font-size:12px}#mptvAvatarButton{width:40px;height:40px}}
 
     @media(max-width:560px){#subscriptionGate{padding:18px}#subscriptionGateCard{width:min(440px,94vw);gap:12px}#subscriptionGateMessage{font-size:clamp(14px,4vw,18px);line-height:1.3}#subscriptionGateButton{min-width:160px;min-height:52px;padding:12px 24px;font-size:17px}}
@@ -245,16 +263,47 @@
       <div id="mptvAccountEmail"></div>
       <div id="mptvAccountPlan">Plano Gratuito</div>
       <button id="mptvAdminButton" type="button">Add Premium</button>
+      <button id="mptvAccountSettingsButton" type="button">CONFIGURAR CONTA</button>
       <button id="mptvLogoutButton" type="button">DESCONECTAR</button>
     </div>
   </div>
 
 
+
+  <section id="mptvAuthModal" role="dialog" aria-modal="true" aria-labelledby="mptvAuthTitle">
+    <div id="mptvAuthCard">
+      <button id="mptvAuthClose" type="button" aria-label="Fechar">×</button>
+      <h2 id="mptvAuthTitle">Conta Playtronic</h2>
+      <p id="mptvAuthIntro">Entre ou crie sua conta com e-mail e senha.</p>
+      <div id="mptvAuthLoginFields">
+        <label for="mptvAuthEmail">E-mail</label><input id="mptvAuthEmail" type="email" autocomplete="email" maxlength="254" placeholder="seuemail@exemplo.com">
+        <label for="mptvAuthPassword">Senha</label><input id="mptvAuthPassword" type="password" autocomplete="current-password" minlength="6" placeholder="Mínimo de 6 caracteres">
+      </div>
+      <div id="mptvAuthRegisterFields" style="display:none">
+        <label for="mptvAuthNickname">Apelido</label><input id="mptvAuthNickname" type="text" maxlength="30" autocomplete="nickname" placeholder="Como quer aparecer">
+        <label for="mptvAuthAvatarFile">Foto de perfil (opcional, salva neste dispositivo)</label><input id="mptvAuthAvatarFile" type="file" accept="image/*">
+        <img id="mptvAvatarPreview" alt="Prévia do avatar" style="display:none">
+      </div>
+      <div id="mptvAuthProfileFields" style="display:none">
+        <label for="mptvProfileNickname">Apelido</label><input id="mptvProfileNickname" type="text" maxlength="30">
+        <label for="mptvProfileAvatarFile">Alterar foto (armazenada neste dispositivo)</label><input id="mptvProfileAvatarFile" type="file" accept="image/*">
+        <img id="mptvProfileAvatarPreview" alt="Prévia do avatar" style="display:none;width:76px;height:76px;margin:8px auto;border-radius:50%;object-fit:cover">
+        <label for="mptvNewPassword">Nova senha (opcional)</label><input id="mptvNewPassword" type="password" autocomplete="new-password" minlength="6" placeholder="Deixe vazio para não alterar">
+        <label for="mptvDeleteConfirmPassword">Senha atual para excluir a conta</label><input id="mptvDeleteConfirmPassword" type="password" autocomplete="current-password" placeholder="Confirme sua senha">
+      </div>
+      <div id="mptvAuthActions">
+        <button id="mptvAuthPrimary" type="button">ENTRAR</button>
+        <button id="mptvAuthSecondary" class="secondary" type="button">CRIAR CONTA</button>
+      </div>
+      <div id="mptvAuthMessage" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
   <section id="mptvAdminModal" role="dialog" aria-modal="true" aria-labelledby="mptvAdminTitle">
     <div id="mptvAdminDialog">
       <div id="mptvAdminHeader"><h2 id="mptvAdminTitle">Adicionar Premium</h2><button id="mptvAdminClose" type="button" aria-label="Fechar modal" title="Fechar">×</button></div>
-      <p>Conceda uma assinatura manual a uma conta Google. O novo prazo substituirá qualquer assinatura anterior.</p>
-      <label for="mptvAdminTargetEmail">E-mail da conta Google do usuário</label>
+      <p>Conceda uma assinatura manual a uma conta Playtronic. O novo prazo substituirá qualquer assinatura anterior.</p>
+      <label for="mptvAdminTargetEmail">E-mail da conta do usuário</label>
       <input id="mptvAdminTargetEmail" type="email" autocomplete="off" maxlength="254" placeholder="usuario@gmail.com" required>
       <label for="mptvAdminPlan">Plano a conceder</label>
       <select id="mptvAdminPlan"><option value="30d">Premium · 30 dias</option><option value="90d">Premium · 90 dias</option><option value="180d">Premium · 180 dias</option><option value="365d">Premium · 365 dias</option></select>
@@ -295,6 +344,8 @@ const firebaseConfig = {
 };
 
 if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+// A sessão permanece neste dispositivo até o usuário escolher DESCONECTAR.
+firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(error => console.error('[MPTV AUTH] Falha ao definir persistência LOCAL:', error));
 const hubDb = firebase.firestore();
 try { hubDb.settings({experimentalForceLongPolling:true}); } catch(e) {}
 
@@ -343,6 +394,26 @@ let mptvExternalGoogleLoginBusy = false;
 let mptvExternalGoogleLoginSequence = 0;
 let mptvExternalGooglePollWake = null;
 let mptvExternalGooglePollController = null;
+// O evento Cordova pause/resume é emitido no documento principal do Construct,
+// não necessariamente no iframe MPTV. O Construct encaminha esse estado por postMessage.
+let mptvExternalGoogleAppForeground = document.visibilityState !== 'hidden';
+const MPTV_GOOGLE_LOGIN_STORAGE_KEY = 'mptv_google_login_pending_v1';
+
+function setMptvExternalGoogleForeground(isForeground) {
+  mptvExternalGoogleAppForeground = !!isForeground;
+  if (mptvExternalGoogleAppForeground) wakeMptvExternalGooglePoll();
+}
+
+function saveMptvExternalGoogleSession(sessionId, secret, expiresAt) {
+  try {
+    localStorage.setItem(MPTV_GOOGLE_LOGIN_STORAGE_KEY, JSON.stringify({ sessionId, secret, expiresAt }));
+  } catch (error) {
+    console.warn('[MPTV AUTH] Não foi possível persistir a sessão temporária:', error);
+  }
+}
+function clearMptvExternalGoogleSession() {
+  try { localStorage.removeItem(MPTV_GOOGLE_LOGIN_STORAGE_KEY); } catch (_) {}
+}
 
 // A WebView can pause timers while Android opens the external browser.
 // Wake the polling loop immediately when the app/page becomes active again.
@@ -387,14 +458,16 @@ function waitForMptvExternalGooglePoll(ms) {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
+    mptvExternalGoogleAppForeground = false;
     if (mptvExternalGooglePollController) mptvExternalGooglePollController.abort();
   } else {
+    mptvExternalGoogleAppForeground = true;
     wakeMptvExternalGooglePoll();
   }
 });
-window.addEventListener('focus', wakeMptvExternalGooglePoll);
-window.addEventListener('pageshow', wakeMptvExternalGooglePoll);
-document.addEventListener('resume', wakeMptvExternalGooglePoll);
+window.addEventListener('focus', () => setMptvExternalGoogleForeground(true));
+window.addEventListener('pageshow', () => setMptvExternalGoogleForeground(true));
+document.addEventListener('resume', () => setMptvExternalGoogleForeground(true));
 
 const MPTV_GOOGLE_LOGIN_BEGIN_URL = 'https://us-central1-playtronic-tv.cloudfunctions.net/beginMptvGoogleLogin';
 const MPTV_GOOGLE_LOGIN_FINISH_POLL_URL = 'https://us-central1-playtronic-tv.cloudfunctions.net/pollMptvGoogleLogin';
@@ -517,6 +590,8 @@ async function startMptvExternalGoogleLogin() {
     const loginUrl = new URL(MPTV_GOOGLE_LOGIN_PAGE_URL);
     loginUrl.searchParams.set('sessionId', beginData.sessionId);
     loginUrl.searchParams.set('secret', beginData.secret);
+    const sessionExpiresAt = Number(beginData.expiresAtMs) || (Date.now() + 10 * 60 * 1000);
+    saveMptvExternalGoogleSession(beginData.sessionId, beginData.secret, sessionExpiresAt);
 
     // Start polling before asking Construct to launch Chrome. Android may
     // background/suspend this WebView immediately after the native call.
@@ -524,7 +599,7 @@ async function startMptvExternalGoogleLogin() {
       beginData.sessionId,
       beginData.secret,
       sequence,
-      Number(beginData.expiresAtMs) || (Date.now() + 10 * 60 * 1000)
+      sessionExpiresAt
     );
 
     window.parent.postMessage({
@@ -540,6 +615,7 @@ async function startMptvExternalGoogleLogin() {
   } catch (error) {
     console.error('[MPTV AUTH] Falha no login Google externo:', error);
     if (sequence === mptvExternalGoogleLoginSequence) {
+      clearMptvExternalGoogleSession();
       mptvExternalGoogleLoginBusy = false;
       wakeMptvExternalGooglePoll();
       if (loginButton) { loginButton.disabled = false; loginButton.textContent = 'FAZER LOGIN'; }
@@ -558,7 +634,7 @@ async function pollMptvExternalGoogleLogin(sessionId, secret, sequence, expiresA
   while (Date.now() < expiresAt && sequence === mptvExternalGoogleLoginSequence) {
     // Do not burn requests while Android keeps the app in background.
     // visibility/focus/resume wakes this wait as soon as the user returns.
-    if (document.visibilityState === 'hidden') {
+    if (!mptvExternalGoogleAppForeground) {
       await waitForMptvExternalGooglePoll(30000);
       continue;
     }
@@ -631,6 +707,7 @@ async function pollMptvExternalGoogleLogin(sessionId, secret, sequence, expiresA
       }
 
       if (successfulTokenExchange) {
+        clearMptvExternalGoogleSession();
         console.log('[MPTV AUTH] Login Google aplicado ao Firebase do aplicativo.');
         mptvExternalGoogleLoginBusy = false;
         const loginButton = $('mptvLoginButton');
@@ -651,6 +728,35 @@ async function pollMptvExternalGoogleLogin(sessionId, secret, sequence, expiresA
   throw new Error('O navegador concluiu ou não confirmou a autenticação, mas o aplicativo não recebeu a confirmação dentro do prazo. ' +
     (lastNetworkError ? 'Última falha: ' + lastNetworkError : 'A sessão ainda aparece como pendente no servidor.'));
 }
+// Se o Android recriar a página enquanto o Chrome estava aberto, recupera
+// sessionId/secret e retoma o polling sem abrir o navegador uma segunda vez.
+function resumeMptvExternalGoogleLoginFromStorage() {
+  if (mptvExternalGoogleLoginBusy) return;
+  let pending = null;
+  try { pending = JSON.parse(localStorage.getItem(MPTV_GOOGLE_LOGIN_STORAGE_KEY) || 'null'); } catch (_) {}
+  if (!pending || !pending.sessionId || !pending.secret) return;
+  if (!Number.isFinite(Number(pending.expiresAt)) || Number(pending.expiresAt) <= Date.now()) {
+    clearMptvExternalGoogleSession();
+    return;
+  }
+  mptvExternalGoogleLoginBusy = true;
+  const sequence = ++mptvExternalGoogleLoginSequence;
+  const loginButton = $('mptvLoginButton');
+  const gateButton = $('subscriptionGateButton');
+  if (loginButton) { loginButton.disabled = true; loginButton.textContent = 'RETOMANDO LOGIN...'; }
+  if (gateButton) { gateButton.disabled = true; gateButton.textContent = 'AGUARDE...'; }
+  pollMptvExternalGoogleLogin(pending.sessionId, pending.secret, sequence, Number(pending.expiresAt))
+    .catch(error => {
+      clearMptvExternalGoogleSession();
+      console.error('[MPTV AUTH] Não foi possível retomar a sessão Google:', error);
+      if (sequence !== mptvExternalGoogleLoginSequence) return;
+      mptvExternalGoogleLoginBusy = false;
+      if (loginButton) { loginButton.disabled = false; loginButton.textContent = 'FAZER LOGIN'; }
+      if (gateButton) { gateButton.disabled = false; gateButton.textContent = 'ASSINAR'; }
+      alert('Não foi possível concluir o login Google: ' + (error.message || 'Falha ao recuperar a sessão.'));
+    });
+}
+
 function openExistingChannelLogin() {
   if (mptvExternalGoogleAuthAvailable) { startMptvExternalGoogleLogin(); return true; }
   const button = $('subscriptionGateButton');
@@ -754,6 +860,69 @@ async function grantMptvManualPremium() {
   } catch(error){console.error('[MPTV ADMIN] Falha ao conceder Premium:',error);message.textContent=error.message||'Erro ao conceder Premium.';button.disabled=false;button.textContent='TENTAR NOVAMENTE';}
 }
 
+
+const MPTV_LOCAL_AVATAR_PREFIX = 'mptv_local_avatar_';
+let mptvAuthMode = 'login';
+let mptvPendingAvatarData = '';
+function mptvAuthMessage(message, isError=false){ const el=$('mptvAuthMessage'); if(el){el.textContent=message||'';el.style.color=isError?'#ff8b8b':'#f4c75e';} }
+function openMptvAuthModal(mode='login'){
+  mptvAuthMode=mode; const modal=$('mptvAuthModal'); if(!modal)return;
+  $('mptvAuthLoginFields').style.display=mode==='profile'?'none':'block';
+  $('mptvAuthRegisterFields').style.display=mode==='register'?'block':'none';
+  $('mptvAuthProfileFields').style.display=mode==='profile'?'block':'none';
+  $('mptvAuthTitle').textContent=mode==='register'?'Criar conta':mode==='profile'?'Configurar conta':'Entrar na Playtronic';
+  $('mptvAuthIntro').textContent=mode==='register'?'Crie sua conta com e-mail, senha, apelido e uma foto opcional.':mode==='profile'?'Atualize seu apelido, avatar ou senha.':'Entre com seu e-mail e senha.';
+  $('mptvAuthPrimary').textContent=mode==='register'?'CRIAR CONTA':mode==='profile'?'SALVAR ALTERAÇÕES':'ENTRAR';
+  $('mptvAuthSecondary').style.display=mode==='profile'?'none':'inline-block';
+  $('mptvAuthSecondary').textContent=mode==='register'?'JÁ TENHO CONTA':'CRIAR CONTA';
+  $('mptvAuthActions').insertAdjacentHTML('beforeend','');
+  if(mode==='profile'){
+    const u=firebase.auth().currentUser; $('mptvProfileNickname').value=(u&&u.displayName)||'';
+    $('mptvDeleteConfirmPassword').value=''; $('mptvNewPassword').value='';
+    const av=localStorage.getItem(MPTV_LOCAL_AVATAR_PREFIX+(u&&u.uid||''))||'';
+    $('mptvProfileAvatarPreview').src=av; $('mptvProfileAvatarPreview').style.display=av?'block':'none';
+    if(!$('mptvDeleteAccountButton')){const b=document.createElement('button');b.id='mptvDeleteAccountButton';b.type='button';b.className='danger';b.textContent='EXCLUIR CONTA';$('mptvAuthActions').appendChild(b);b.addEventListener('click',deleteMptvOwnAccount);}
+    $('mptvDeleteAccountButton').style.display='block';
+  } else if($('mptvDeleteAccountButton')) $('mptvDeleteAccountButton').style.display='none';
+  mptvPendingAvatarData=''; mptvAuthMessage(''); modal.classList.add('open');
+}
+function closeMptvAuthModal(){ $('mptvAuthModal').classList.remove('open'); }
+function readMptvAvatar(file, previewId){
+  return new Promise((resolve,reject)=>{if(!file){resolve('');return;} if(!file.type.startsWith('image/')){reject(new Error('Selecione um arquivo de imagem.'));return;} const reader=new FileReader();reader.onerror=()=>reject(new Error('Não foi possível ler a imagem.'));reader.onload=()=>{const img=new Image();img.onerror=()=>reject(new Error('Imagem inválida.'));img.onload=()=>{const c=document.createElement('canvas'),max=256,scale=Math.min(1,max/Math.max(img.width,img.height));c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));c.getContext('2d').drawImage(img,0,0,c.width,c.height);const data=c.toDataURL('image/jpeg',.82);if(previewId){$(previewId).src=data;$(previewId).style.display='block';}resolve(data);};img.src=reader.result;};reader.readAsDataURL(file);});
+}
+async function performMptvAuthPrimary(){
+ const auth=firebase.auth(),email=String($('mptvAuthEmail').value||'').trim().toLowerCase(),password=$('mptvAuthPassword').value;
+ const btn=$('mptvAuthPrimary');btn.disabled=true;
+ try{
+  if(mptvAuthMode==='register'){
+   const nickname=String($('mptvAuthNickname').value||'').trim();if(nickname.length<2)throw new Error('Informe um apelido com pelo menos 2 caracteres.');
+   if(password.length<6)throw new Error('A senha precisa ter pelo menos 6 caracteres.');
+   const avatar=await readMptvAvatar($('mptvAuthAvatarFile').files[0],'mptvAvatarPreview');
+   const cred=await auth.createUserWithEmailAndPassword(email,password);await cred.user.updateProfile({displayName:nickname});
+   if(avatar)localStorage.setItem(MPTV_LOCAL_AVATAR_PREFIX+cred.user.uid,avatar);
+   await firebase.database().ref('users/'+cred.user.uid+'/profile').set({nickname,createdAt:firebase.database.ServerValue.TIMESTAMP,email:cred.user.email});
+   await cred.user.sendEmailVerification();await auth.signOut();openMptvAuthModal('login');
+   mptvAuthMessage('Conta criada. Enviamos um e-mail de confirmação. Confirme seu endereço antes de entrar.');return;
+  }
+  if(mptvAuthMode==='profile'){
+   const user=auth.currentUser;if(!user)throw new Error('Entre novamente para configurar sua conta.');
+   const nickname=String($('mptvProfileNickname').value||'').trim();if(nickname.length<2)throw new Error('O apelido precisa ter pelo menos 2 caracteres.');
+   await user.updateProfile({displayName:nickname});
+   const file=$('mptvProfileAvatarFile').files[0];if(file){const avatar=await readMptvAvatar(file,'mptvProfileAvatarPreview');localStorage.setItem(MPTV_LOCAL_AVATAR_PREFIX+user.uid,avatar);}
+   const newPass=$('mptvNewPassword').value;if(newPass){if(newPass.length<6)throw new Error('A nova senha precisa ter pelo menos 6 caracteres.');await user.updatePassword(newPass);}
+   await firebase.database().ref('users/'+user.uid+'/profile').update({nickname,updatedAt:firebase.database.ServerValue.TIMESTAMP});renderMptvAccount(user);mptvAuthMessage('Configurações atualizadas.');return;
+  }
+  if(!email||!password)throw new Error('Informe e-mail e senha.');
+  const cred=await auth.signInWithEmailAndPassword(email,password);await cred.user.reload();
+  if(!cred.user.emailVerified){await auth.signOut();throw new Error('Seu e-mail ainda não foi confirmado. Verifique sua caixa de entrada ou solicite novo e-mail de confirmação.');}
+  renderMptvAccount(cred.user);closeMptvAuthModal();
+ }catch(e){console.error('[MPTV CONTA]',e);mptvAuthMessage(mptvFriendlyAuthError(e),true);}finally{btn.disabled=false;}
+}
+function mptvFriendlyAuthError(e){const map={'auth/email-already-in-use':'Este e-mail já possui uma conta Firebase.','auth/invalid-email':'O endereço de e-mail é inválido.','auth/weak-password':'A senha é muito fraca.','auth/wrong-password':'E-mail ou senha incorretos.','auth/user-not-found':'E-mail ou senha incorretos.','auth/invalid-credential':'E-mail ou senha incorretos.','auth/requires-recent-login':'Por segurança, saia e entre novamente antes de realizar esta alteração.','auth/too-many-requests':'Muitas tentativas. Aguarde um pouco e tente novamente.'};return map[e&&e.code]||e.message||'Não foi possível concluir a operação.';}
+async function resendMptvVerification(){try{const u=firebase.auth().currentUser;if(!u)throw new Error('Entre na conta primeiro.');await u.sendEmailVerification();mptvAuthMessage('Novo e-mail de confirmação enviado.');}catch(e){mptvAuthMessage(mptvFriendlyAuthError(e),true);}}
+async function requestMptvPasswordReset(){const email=String($('mptvAuthEmail').value||'').trim().toLowerCase();if(!email){mptvAuthMessage('Informe seu e-mail no campo acima.',true);return;}try{await firebase.auth().sendPasswordResetEmail(email);mptvAuthMessage('Se o endereço estiver cadastrado, você receberá um e-mail para redefinir a senha.');}catch(e){mptvAuthMessage(mptvFriendlyAuthError(e),true);}}
+async function deleteMptvOwnAccount(){const user=firebase.auth().currentUser;if(!user)return;const password=$('mptvDeleteConfirmPassword').value;if(!password){mptvAuthMessage('Informe sua senha atual para confirmar a exclusão.',true);return;}if(!confirm('Excluir definitivamente sua conta Playtronic? Esta ação não pode ser desfeita.'))return;try{const credential=firebase.auth.EmailAuthProvider.credential(user.email,password);await user.reauthenticateWithCredential(credential);await firebase.database().ref('users/'+user.uid).remove();localStorage.removeItem(MPTV_LOCAL_AVATAR_PREFIX+user.uid);await user.delete();closeMptvAuthModal();renderMptvAccount(null);alert('Conta excluída.');}catch(e){mptvAuthMessage(mptvFriendlyAuthError(e),true);}}
+
 function renderMptvAccount(user) {
   const login = $('mptvLoginButton');
   const avatar = $('mptvAvatarButton');
@@ -771,7 +940,7 @@ function renderMptvAccount(user) {
   }
   login.style.display = 'none';
   avatar.style.display = 'inline-flex';
-  const photo = user.photoURL || '';
+  const photo = localStorage.getItem(MPTV_LOCAL_AVATAR_PREFIX + user.uid) || user.photoURL || '';
   if (photo && image) {
     image.src = photo; image.style.display = 'block';
     if (fallback) fallback.style.display = 'none';
@@ -780,7 +949,7 @@ function renderMptvAccount(user) {
     if (image) { image.removeAttribute('src'); image.style.display = 'none'; }
     if (fallback) { fallback.textContent = String(user.displayName || user.email || 'G').trim().charAt(0).toUpperCase(); fallback.style.display = 'inline'; }
   }
-  $('mptvAccountName').textContent = user.displayName || 'Conta Google';
+  $('mptvAccountName').textContent = user.displayName || 'Conta Playtronic';
   $('mptvAccountEmail').textContent = user.email || '';
   updateMptvAdminVisibility(user); updateMptvAccountPlan();
   requestAnimationFrame(positionMptvAccountControl);
@@ -1257,7 +1426,17 @@ function attachMptvPlayerAuthenticationObserver() {
 
 // O controle de conta é da moldura principal: permanece visível em todos os canais,
 // inclusive quando #subscriptionGate cobre o iframe.
-$('mptvLoginButton').addEventListener('click', openExistingChannelLogin);
+$('mptvLoginButton').addEventListener('click', () => openMptvAuthModal('login'));
+$('mptvAuthClose').addEventListener('click', closeMptvAuthModal);
+$('mptvAuthModal').addEventListener('click', e => { if(e.target === $('mptvAuthModal')) closeMptvAuthModal(); });
+$('mptvAuthPrimary').addEventListener('click', performMptvAuthPrimary);
+$('mptvAuthSecondary').addEventListener('click', () => { if(mptvAuthMode==='register') openMptvAuthModal('login'); else openMptvAuthModal('register'); });
+$('mptvAccountSettingsButton').addEventListener('click', () => { $('mptvAccountMenu').style.display='none'; openMptvAuthModal('profile'); });
+$('mptvAuthPassword').insertAdjacentHTML('afterend','<button id="mptvForgotPassword" type="button" style="margin-top:8px;border:0;background:none;color:#8fc4ff;text-decoration:underline;cursor:pointer;font-size:12px">Esqueci minha senha</button>');
+$('mptvForgotPassword').addEventListener('click', requestMptvPasswordReset);
+$('mptvAuthAvatarFile').addEventListener('change', async e => { try { mptvPendingAvatarData=await readMptvAvatar(e.target.files[0],'mptvAvatarPreview'); } catch(err){mptvAuthMessage(err.message,true);} });
+$('mptvProfileAvatarFile').addEventListener('change', async e => { try { await readMptvAvatar(e.target.files[0],'mptvProfileAvatarPreview'); } catch(err){mptvAuthMessage(err.message,true);} });
+document.addEventListener('keydown',e=>{if(e.key==='Escape' && $('mptvAuthModal').classList.contains('open'))closeMptvAuthModal();});
 $('mptvAvatarButton').addEventListener('click', event => {
   event.stopPropagation();
   const menu = $('mptvAccountMenu');
@@ -1297,7 +1476,12 @@ window.addEventListener('message', event => {
   // Só aceita comandos da janela pai real (o app Construct que contém o iframe).
   if (event.source !== window.parent || !event.data || event.data.source !== CONSTRUCT_BRIDGE_SOURCE) return;
   const data = event.data;
-  if (data.type === 'MPTV_EXTERNAL_GOOGLE_AUTH_AVAILABLE') {
+  if (data.type === 'MPTV_APP_PAUSED') {
+    setMptvExternalGoogleForeground(false);
+    if (mptvExternalGooglePollController) mptvExternalGooglePollController.abort();
+  } else if (data.type === 'MPTV_APP_RESUMED') {
+    setMptvExternalGoogleForeground(true);
+  } else if (data.type === 'MPTV_EXTERNAL_GOOGLE_AUTH_AVAILABLE') {
     mptvExternalGoogleAuthAvailable = true;
     console.log('[MPTV AUTH] Login Google via navegador externo habilitado pelo Construct.');
   } else if (data.type === 'MPTV_EXTERNAL_GOOGLE_AUTH_ERROR') {
@@ -2437,8 +2621,9 @@ window.addEventListener('pagehide', () => {
   detachBroadcastOnlineListener();
 }, {once:true});
 
+// Retoma sessão pendente se o WebView tiver sido recriado pelo Android.
+setTimeout(resumeMptvExternalGoogleLoginFromStorage, 0);
 loadChannels();
 </script>
 </body>
 </html>
-
