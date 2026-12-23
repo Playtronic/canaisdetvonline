@@ -416,60 +416,58 @@ function applySubscriptionGate() {
 }
 
 function getMptvAuthenticatedUser() {
-  // A autenticação pertence exclusivamente à página principal do MPTV.
-  // Não consultar Firebase dentro do iframe do canal: ele pode estar em
-  // outra origem e seu sessionStorage é particionado pelo Android WebView.
-  try { return firebase.auth().currentUser || null; }
-  catch (_) { return null; }
+  try {
+    const user = firebase.auth().currentUser;
+    if (user) return user;
+  } catch (_) {}
+  try {
+    const frameWindow = $('playerFrame').contentWindow;
+    if (frameWindow && frameWindow.firebase && frameWindow.firebase.auth) {
+      return frameWindow.firebase.auth().currentUser || null;
+    }
+  } catch (_) {}
+  return null;
 }
 
-let mptvGoogleLoginInProgress = false;
-async function openExistingChannelLogin() {
+function openExistingChannelLogin() {
   const button = $('subscriptionGateButton');
-  const loginButton = $('mptvLoginButton');
-  if (mptvGoogleLoginInProgress) return false;
-
-  const auth = firebase.auth();
-  if (auth.currentUser) {
-    renderMptvAccount(auth.currentUser);
-    checkPendingMptvPurchaseAfterLogin(auth.currentUser);
-    return true;
-  }
-
-  mptvGoogleLoginInProgress = true;
-  if (button) { button.disabled = true; button.textContent = 'CONECTANDO...'; }
-  if (loginButton) { loginButton.disabled = true; loginButton.textContent = 'CONECTANDO...'; }
+  if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
 
   try {
-    // O clique parte da página principal do MPTV, nunca do iframe do canal.
-    // signInWithPopup evita o estado temporário de redirect/sessionStorage
-    // que provocava a tela branca e "missing initial state" no Android.
-    const provider = new firebase.auth.GoogleAuthProvider();
-    provider.addScope('email');
-    provider.setCustomParameters({ prompt: 'select_account' });
-    const result = await auth.signInWithPopup(provider);
-    const user = result && result.user ? result.user : auth.currentUser;
-    if (!user) throw new Error('O Google não retornou uma conta autenticada.');
+    const frame = $('playerFrame');
+    const doc = frame && frame.contentDocument;
+    if (!doc) return false;
+    suppressLegacyChannelLogin(doc);
 
-    renderMptvAccount(user);
-    refreshMptvSubscription(user);
-    checkPendingMptvPurchaseAfterLogin(user);
-    closeMptvChannelLoginOverlay();
-    return true;
+    // Aciona o botão ORIGINAL do HTML do canal. É ele que abre o modal
+    // de autenticação já existente e executa o fluxo original de login.
+    const originalLoginButton = doc.getElementById('loginButtonChannel');
+    const originalLoginOverlay = doc.getElementById('loginOverlayChannel');
+    if (originalLoginButton) {
+      // O gate do Premium fica na moldura externa; escondê-lo temporariamente
+      // permite que o modal original, que está dentro do iframe, apareça.
+      const gate = $('subscriptionGate');
+      if (gate) gate.classList.remove('visible');
+      originalLoginButton.click();
+      setTimeout(() => syncMptvAuthOverlayVisibility(doc), 0);
+      return true;
+    }
+
+    // Se o canal não tiver o botão visível no DOM, reutiliza o overlay ORIGINAL;
+    // não cria elementos nem instancia um segundo modal.
+    if (originalLoginOverlay) {
+      const gate = $('subscriptionGate');
+      if (gate) gate.classList.remove('visible');
+      originalLoginOverlay.style.setProperty('display', 'flex', 'important');
+      syncMptvAuthOverlayVisibility(doc);
+      return true;
+    }
   } catch (error) {
-    console.error('[MPTV AUTH] Falha no login Google iniciado pela página principal:', error);
-    let message = 'Não foi possível entrar com o Google.';
-    if (error && error.code === 'auth/popup-blocked') message = 'O Android bloqueou a janela de autenticação. Permita a abertura de janelas para o MPTV e tente novamente.';
-    else if (error && error.code === 'auth/popup-closed-by-user') message = 'A janela de autenticação foi fechada antes da conclusão.';
-    else if (error && error.code === 'auth/unauthorized-domain') message = 'O domínio/origem desta página ainda não está autorizado no Firebase Authentication.';
-    else if (error && error.message) message += '\n' + error.message;
-    window.alert(message);
-    return false;
-  } finally {
-    mptvGoogleLoginInProgress = false;
-    if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
-    if (loginButton) { loginButton.disabled = false; loginButton.textContent = 'FAZER LOGIN'; }
+    console.warn('[MPTV PREMIUM] Não foi possível abrir a autenticação original do canal:', error);
   }
+
+  console.warn('[MPTV PREMIUM] Modal original de autenticação não encontrado no canal atual.');
+  return false;
 }
 
 
@@ -1015,8 +1013,14 @@ function attachMptvPlayerAuthenticationObserver() {
       }, true);
     }
 
-    // O estado de login agora é observado somente pelo Firebase da página
-    // principal (mptvParentAuthUnsubscribe), não pela instância do iframe.
+    if (frameWindow && frameWindow.firebase && frameWindow.firebase.auth) {
+      mptvPlayerAuthUnsubscribe = frameWindow.firebase.auth().onAuthStateChanged(user => {
+        renderMptvAccount(user);
+        if (user) { closeMptvChannelLoginOverlay(); refreshMptvSubscription(user); }
+        else { refreshMptvSubscription(getMptvAuthenticatedUser()); }
+        checkPendingMptvPurchaseAfterLogin(user);
+      });
+    }
   } catch (error) {
     console.warn('[MPTV PREMIUM] Não foi possível acompanhar o login do canal:', error);
   }
