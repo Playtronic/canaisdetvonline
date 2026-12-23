@@ -8,11 +8,8 @@
   <link rel="icon" href="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/favicon.png" type="image/png">
   <style>
     *{box-sizing:border-box}
-    html,body{width:100%;height:100%;min-height:100%;margin:0;background:#000;color:#fff;font-family:Arial,Helvetica,sans-serif;overflow:hidden}
-    /* Usa toda a área disponível e acompanha a altura dinâmica dos navegadores móveis. */
-    html{height:100%;height:100dvh;background:#000}
-    body{height:100%;height:100dvh;min-height:100svh;min-height:100dvh;position:relative;overscroll-behavior:none;touch-action:manipulation}
-    #playerFrame{position:fixed;inset:0;width:100vw;height:100%;height:100dvh;min-height:100svh;border:0;background:#000;display:block}
+    html,body{width:100%;height:100%;margin:0;background:#000;color:#fff;font-family:Arial,Helvetica,sans-serif;overflow:hidden}
+    #playerFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;display:block}
     #subscriptionGate{position:fixed;inset:0;z-index:2147482999;display:none;align-items:center;justify-content:center;padding:24px;background:#000;color:#fff;text-align:center;font-family:Arial,Helvetica,sans-serif}
     #subscriptionGate.visible{display:flex}
     #subscriptionGateCard{width:min(760px,94vw);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}
@@ -30,14 +27,32 @@
     #mptvAccountName{font-size:13px;font-weight:800;overflow-wrap:anywhere;margin-bottom:4px}
     #mptvAccountEmail{font-size:11px;color:#c5cbd5;overflow-wrap:anywhere;margin-bottom:12px}
     #mptvLogoutButton{width:100%;border:0;border-radius:7px;background:#c0392b;color:#fff;padding:10px;font-size:13px;font-weight:800;cursor:pointer}
-    @media(max-width:560px){
-      #mptvAccountControl{top:max(8px,env(safe-area-inset-top))!important;right:max(8px,env(safe-area-inset-right))!important;max-width:calc(100vw - 16px)!important;gap:7px}
-      #mptvLoginButton{padding:8px 10px;min-height:38px;font-size:11px}
-      #mptvAvatarButton{width:38px;height:38px}
-    }
+
+    #mptvAccountPlan{margin:0 0 12px;padding:8px 9px;border:1px solid rgba(255,255,255,.25);border-radius:7px;background:rgba(255,255,255,.06);color:#fff;font-size:12px;line-height:1.4;font-weight:800}
+    #mptvAdminButton{display:none;width:100%;margin:0 0 9px;padding:10px;border:1px solid rgba(221,201,118,.65);border-radius:7px;background:#8b6500;color:#fff;font-size:12px;font-weight:900;cursor:pointer}
+    #mptvAdminModal{position:fixed;inset:0;z-index:2147483010;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.78);backdrop-filter:blur(6px)}
+    #mptvAdminModal.open{display:flex}
+    #mptvAdminDialog{width:min(430px,100%);padding:24px 22px 20px;border:1px solid rgba(221,201,118,.8);border-radius:16px;background:#17171d;box-shadow:0 18px 60px rgba(0,0,0,.7);color:#fff;text-align:left}
+    #mptvAdminHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 8px}
+    #mptvAdminDialog h2{margin:0;color:#ddc976;font-size:22px}
+    #mptvAdminClose{flex:0 0 36px;width:36px;height:36px;border:1px solid #555;border-radius:9px;background:#292932;color:#fff;font-size:24px;line-height:1;cursor:pointer}
+    #mptvAdminDialog p{margin:0 0 18px;color:#c9c9ce;font-size:13px;line-height:1.45}
+    #mptvAdminDialog label{display:block;margin:13px 0 6px;font-size:12px;font-weight:800;color:#ddd}
+    #mptvAdminDialog input,#mptvAdminDialog select{display:block;width:100%;height:46px;padding:0 12px;border:1px solid #555;border-radius:9px;background:#09090d;color:#fff;font-size:15px;outline:none}
+    #mptvAdminMessage{min-height:18px;margin:12px 0;color:#f4c75e;font-size:12px;overflow-wrap:anywhere}
+    #mptvAdminActions{display:flex;gap:10px;margin-top:12px}
+    #mptvAdminActions button{flex:1;min-height:45px;border:0;border-radius:9px;font-size:13px;font-weight:900;cursor:pointer}
+    #mptvAdminCancel{background:#34343e;color:#fff}
+    #mptvAdminSubmit{background:#b58a19;color:#171717}
+    #mptvAdminSubmit:disabled{opacity:.6;cursor:wait}
+    @media(max-width:560px){#mptvLoginButton{padding:9px 11px;font-size:12px}#mptvAvatarButton{width:40px;height:40px}}
 
     @media(max-width:560px){#subscriptionGate{padding:18px}#subscriptionGateMessage{font-size:clamp(20px,6vw,30px)}#subscriptionGateButton{min-width:170px;min-height:54px;font-size:19px}}
     #channelLabel{position:fixed;z-index:2147483001;top:14px;left:50%;transform:translateX(-50%);color:#ddc976;font-size:27px;font-weight:800;letter-spacing:.8px;text-align:center;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.95);opacity:0;pointer-events:none;transition:opacity .25s}
+    #channelCreatorEmail{position:fixed;z-index:2147483003;right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));max-width:min(48vw,420px);color:#f4d44d;font-size:12px;font-weight:500;letter-spacing:.15px;text-align:right;text-decoration:none;text-shadow:0 1px 4px rgba(0,0,0,.95);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility .25s ease;overflow-wrap:anywhere}
+    body.hud-visible #channelCreatorEmail{opacity:.88;visibility:visible;pointer-events:auto}
+    #channelCreatorEmail:hover{opacity:1}
+    @media(max-width:560px){#channelCreatorEmail{right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));max-width:58vw;font-size:10px}}
     #channelControls{position:fixed;z-index:2147483002;right:max(16px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;opacity:0;pointer-events:none;transition:opacity .25s}
     #channelControls button{width:52px;height:52px;border:1px solid rgba(255,255,255,.55);border-radius:50%;background:rgba(12,12,18,.76);backdrop-filter:blur(6px);color:#fff;font-size:31px;font-weight:400;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 14px rgba(0,0,0,.45);transition:background .18s,transform .18s}
     #channelControls button:hover{background:rgba(244,199,94,.95);color:#171717;transform:scale(1.07)}
@@ -143,13 +158,39 @@
       #channelControls button{width:45px;height:45px;font-size:31.5px}
       #broadcastInfo{left:0;right:0;width:100%;font-size:clamp(10.125px,1.6875vw,20.25px)}
     }
+
+    /* Estado inicial: tela preta e somente o botão Ligar TV interativo. */
+    body.tv-off > :not(#tvPowerGate){visibility:hidden!important;pointer-events:none!important}
+    body.tv-off #playerFrame{visibility:hidden!important;pointer-events:none!important}
+    #tvPowerGate{
+      position:fixed;inset:0;z-index:2147483647;display:none;align-items:center;
+      justify-content:center;background:#000;color:#fff;pointer-events:auto;
+      padding:24px;touch-action:manipulation
+    }
+    body.tv-off #tvPowerGate{display:flex}
+    #tvPowerButton{
+      min-width:190px;min-height:60px;padding:15px 34px;border:0;border-radius:12px;
+      background:#d4ad45;color:#171717;font-size:21px;font-weight:900;
+      letter-spacing:.4px;cursor:pointer;box-shadow:0 5px 24px rgba(0,0,0,.55)
+    }
+    #tvPowerButton:active{transform:scale(.98)}
+    #tvPowerButton:disabled{opacity:.65;cursor:wait}
+    body.tv-on #tvPowerGate{display:none}
+    body.tv-on #playerFrame{visibility:visible!important;pointer-events:auto!important}
+    @media(max-width:560px){
+      #tvPowerButton{min-width:170px;min-height:56px;font-size:19px}
+    }
+
   </style>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 </head>
-<body>
+<body class="tv-off">
+  <section id="tvPowerGate" aria-label="TV desligada">
+    <button id="tvPowerButton" type="button">Ligar TV</button>
+  </section>
   <div id="channelLabel" aria-live="polite">CANAL: --</div>
   <nav id="channelControls" aria-label="Controles de troca de canal">
     <button id="nextChannel" type="button" title="Próximo canal" aria-label="Próximo canal">+</button>
@@ -167,7 +208,8 @@
       </div>
     </div>
   </section>
-  <iframe id="playerFrame" title="Player Playtronic TV" allow="autoplay; picture-in-picture; encrypted-media; fullscreen" allowfullscreen webkitallowfullscreen></iframe>
+  <iframe id="playerFrame" title="Player Playtronic TV" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>
+  <a id="channelCreatorEmail" href="" aria-label="E-mail de contato do criador do canal" target="_blank" rel="noopener" hidden></a>
 
   <!-- Bloqueio visual Premium: o iframe continua reproduzindo por trás da cobertura. -->
   <section id="subscriptionGate" aria-live="polite" aria-label="Acesso Premium">
@@ -187,10 +229,25 @@
     <div id="mptvAccountMenu">
       <div id="mptvAccountName"></div>
       <div id="mptvAccountEmail"></div>
+      <div id="mptvAccountPlan">Plano Gratuito</div>
+      <button id="mptvAdminButton" type="button">Add Premium</button>
       <button id="mptvLogoutButton" type="button">DESCONECTAR</button>
     </div>
   </div>
 
+
+  <section id="mptvAdminModal" role="dialog" aria-modal="true" aria-labelledby="mptvAdminTitle">
+    <div id="mptvAdminDialog">
+      <div id="mptvAdminHeader"><h2 id="mptvAdminTitle">Adicionar Premium</h2><button id="mptvAdminClose" type="button" aria-label="Fechar modal" title="Fechar">×</button></div>
+      <p>Conceda uma assinatura manual a uma conta Google. O novo prazo substituirá qualquer assinatura anterior.</p>
+      <label for="mptvAdminTargetEmail">E-mail da conta Google do usuário</label>
+      <input id="mptvAdminTargetEmail" type="email" autocomplete="off" maxlength="254" placeholder="usuario@gmail.com" required>
+      <label for="mptvAdminPlan">Plano a conceder</label>
+      <select id="mptvAdminPlan"><option value="30d">Premium · 30 dias</option><option value="90d">Premium · 90 dias</option><option value="180d">Premium · 180 dias</option><option value="365d">Premium · 365 dias</option></select>
+      <div id="mptvAdminMessage" role="status" aria-live="polite"></div>
+      <div id="mptvAdminActions"><button id="mptvAdminCancel" type="button">CANCELAR</button><button id="mptvAdminSubmit" type="button">CONCEDER PREMIUM</button></div>
+    </div>
+  </section>
   <section id="broadcastInfo" aria-live="polite" aria-label="Informações da transmissão">
     <div id="broadcastOnline">ONLINE: <span id="broadcastOnlineCount">0</span></div>
     <div id="broadcastChannelName">Canal</div>
@@ -231,6 +288,9 @@ let channels = [];
 let currentChannelId = null;
 let channelSnapshotUnsubscribe = null;
 const $ = id => document.getElementById(id);
+// Cada carregamento exige uma nova interação explícita em Ligar TV.
+try { sessionStorage.removeItem('playtronic_tv_started_v1'); } catch (_) {}
+
 let broadcastOnlineRef = null;
 let broadcastOnlineHandler = null;
 let broadcastAuthUnsubscribe = null;
@@ -258,6 +318,8 @@ const CONSTRUCT_BRIDGE_SOURCE = 'PLAYTRONIC_CONSTRUCT';
 const MPTV_BRIDGE_VERSION = 1;
 let mptvPremiumActive = false;
 let mptvPremiumExpiresAt = 0;
+let mptvPremiumLifetime = false;
+let mptvSubscriptionRefreshSequence = 0;
 let mptvConstructReadySent = false;
 let mptvPurchasePendingAuthentication = false;
 let mptvPlayerAuthUnsubscribe = null;
@@ -311,9 +373,10 @@ function applySubscriptionGate() {
   if (!channel) { gate.classList.remove('visible'); return; }
   const channelNumber = channelNumberMap.get(channel.channelId);
   const isFreeChannel = channelNumber === 0;
-  const expiresStillValid = mptvPremiumExpiresAt > Date.now();
+  const expiresStillValid = mptvPremiumLifetime || mptvPremiumExpiresAt > Date.now();
   if (mptvPremiumActive && !expiresStillValid) {
     mptvPremiumActive = false;
+    mptvPremiumLifetime = false;
     mptvPremiumExpiresAt = 0;
     sendMessageToConstruct('MPTV_SUBSCRIPTION_EXPIRED', {});
   }
@@ -340,52 +403,6 @@ function getMptvAuthenticatedUser() {
   return null;
 }
 
-function resizeOriginalLoginModal(doc) {
-  try {
-    const overlay = doc && doc.getElementById('loginOverlayChannel');
-    if (!overlay) return false;
-
-    // Reutiliza o modal que já existe no HTML do canal. O cartão é escolhido
-    // entre os descendentes visíveis, priorizando elementos com semântica de
-    // diálogo/login e evitando aplicar escala ao overlay de tela inteira.
-    const candidates = Array.from(overlay.querySelectorAll('*')).filter(el => {
-      if (el === overlay || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return false;
-      const rect = el.getBoundingClientRect();
-      if (rect.width < 240 || rect.height < 120) return false;
-      const style = doc.defaultView.getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden') return false;
-      return true;
-    });
-
-    if (!candidates.length) return false;
-
-    const score = el => {
-      const rect = el.getBoundingClientRect();
-      const identity = `${el.id || ''} ${el.className || ''} ${el.getAttribute('role') || ''}`;
-      let value = rect.width * rect.height;
-      if (/dialog|modal|login|auth|card|form/i.test(identity)) value -= 1e12;
-      // Favorece cartões centrados, não elementos de layout que ocupam a tela.
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const vw = doc.documentElement.clientWidth || doc.defaultView.innerWidth;
-      const vh = doc.documentElement.clientHeight || doc.defaultView.innerHeight;
-      value += Math.abs(cx - vw / 2) * 1000 + Math.abs(cy - vh / 2) * 1000;
-      return value;
-    };
-
-    candidates.sort((a, b) => score(a) - score(b));
-    const card = candidates[0];
-    card.style.setProperty('transform', 'scale(.5)', 'important');
-    card.style.setProperty('transform-origin', 'center center', 'important');
-    card.style.setProperty('max-width', 'none', 'important');
-    card.dataset.playtronicHalfSizeAuthModal = '1';
-    return true;
-  } catch (error) {
-    console.warn('[MPTV AUTH] Não foi possível ajustar o tamanho do modal:', error);
-    return false;
-  }
-}
-
 function openExistingChannelLogin() {
   const button = $('subscriptionGateButton');
   if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
@@ -394,34 +411,96 @@ function openExistingChannelLogin() {
     const frame = $('playerFrame');
     const doc = frame && frame.contentDocument;
     if (!doc) return false;
+    suppressLegacyChannelLogin(doc);
 
-    const overlay = doc.getElementById('loginOverlayChannel');
-    if (!overlay) {
-      console.warn('[MPTV AUTH] Modal original de autenticação não encontrado no canal atual.');
-      return false;
+    // Aciona o botão ORIGINAL do HTML do canal. É ele que abre o modal
+    // de autenticação já existente e executa o fluxo original de login.
+    const originalLoginButton = doc.getElementById('loginButtonChannel');
+    const originalLoginOverlay = doc.getElementById('loginOverlayChannel');
+    if (originalLoginButton) {
+      // O gate do Premium fica na moldura externa; escondê-lo temporariamente
+      // permite que o modal original, que está dentro do iframe, apareça.
+      const gate = $('subscriptionGate');
+      if (gate) gate.classList.remove('visible');
+      originalLoginButton.click();
+      return true;
     }
 
-    // Não simular o clique no botão interno: signInWithPopup do Google precisa
-    // ser iniciado por um gesto real do usuário dentro do próprio modal.
-    // Apenas revelar o overlay original; o usuário clica no botão Google real.
-    const gate = $('subscriptionGate');
-    if (gate) gate.classList.remove('visible');
-
-    overlay.removeAttribute('aria-hidden');
-    overlay.style.setProperty('display', 'flex', 'important');
-    overlay.style.setProperty('visibility', 'visible', 'important');
-    overlay.style.setProperty('opacity', '1', 'important');
-    overlay.style.setProperty('pointer-events', 'auto', 'important');
-
-    if (typeof resizeOriginalLoginModal === 'function') {
-      resizeOriginalLoginModal(doc);
+    // Se o canal não tiver o botão visível no DOM, reutiliza o overlay ORIGINAL;
+    // não cria elementos nem instancia um segundo modal.
+    if (originalLoginOverlay) {
+      const gate = $('subscriptionGate');
+      if (gate) gate.classList.remove('visible');
+      originalLoginOverlay.style.setProperty('display', 'flex', 'important');
+      return true;
     }
-
-    return true;
   } catch (error) {
-    console.warn('[MPTV AUTH] Não foi possível abrir o modal original de autenticação:', error);
-    return false;
+    console.warn('[MPTV PREMIUM] Não foi possível abrir a autenticação original do canal:', error);
   }
+
+  console.warn('[MPTV PREMIUM] Modal original de autenticação não encontrado no canal atual.');
+  return false;
+}
+
+
+function updateMptvAccountPlan() {
+  const plan = $('mptvAccountPlan');
+  if (!plan) return;
+  if (mptvPremiumActive && (mptvPremiumLifetime || mptvPremiumExpiresAt > Date.now())) {
+    if (mptvPremiumLifetime) plan.textContent = 'Premium vitalício';
+    else { const days = Math.ceil((mptvPremiumExpiresAt - Date.now()) / 86400000); plan.textContent = 'Plano Premium · ' + days + (days === 1 ? ' dia restante' : ' dias restantes'); }
+    plan.style.borderColor = 'rgba(85,163,252,.75)'; plan.style.background = 'rgba(85,163,252,.12)';
+  } else {
+    plan.textContent = 'Plano Gratuito'; plan.style.borderColor = 'rgba(255,255,255,.25)'; plan.style.background = 'rgba(255,255,255,.06)';
+  }
+}
+
+async function refreshMptvSubscription(user) {
+  const sequence = ++mptvSubscriptionRefreshSequence;
+  if (!user) { mptvPremiumActive = false; mptvPremiumExpiresAt = 0; mptvPremiumLifetime = false; updateMptvAccountPlan(); applySubscriptionGate(); return; }
+  if (isMptvAdmin(user)) { mptvPremiumActive = true; mptvPremiumLifetime = true; mptvPremiumExpiresAt = 0; updateMptvAccountPlan(); applySubscriptionGate(); return; }
+  try {
+    const token = await user.getIdToken();
+    const response = await fetch('https://us-central1-playtronic-tv.cloudfunctions.net/getCatalogSubscription', {method:'GET',headers:{'Authorization':'Bearer '+token}});
+    const result = await response.json().catch(() => ({}));
+    if (sequence !== mptvSubscriptionRefreshSequence) return;
+    if (!response.ok || result.success !== true) throw new Error(result.error || 'Não foi possível consultar a assinatura.');
+    const expiry = Number(result.expiresAt || 0);
+    mptvPremiumLifetime = result.lifetime === true;
+    mptvPremiumExpiresAt = Number.isFinite(expiry) ? expiry : 0;
+    mptvPremiumActive = result.active === true && (mptvPremiumLifetime || mptvPremiumExpiresAt > Date.now());
+    updateMptvAccountPlan(); applySubscriptionGate();
+    console.log('[MPTV PREMIUM] Status consultado no Firebase:', {active:mptvPremiumActive,lifetime:mptvPremiumLifetime,expiresAt:mptvPremiumExpiresAt});
+  } catch (error) { console.error('[MPTV PREMIUM] Falha ao consultar assinatura:', error); }
+}
+
+const MPTV_ADMIN_EMAILS = new Set(['playtronicpublisher@mail.com','playtronic@mail.com']);
+const MPTV_ADMIN_GRANT_URL = 'https://us-central1-playtronic-tv.cloudfunctions.net/grantManualPremium';
+function isMptvAdmin(user) { return !!(user && user.email && user.emailVerified && MPTV_ADMIN_EMAILS.has(String(user.email).trim().toLowerCase())); }
+function updateMptvAdminVisibility(user) { const button = $('mptvAdminButton'); if (button) button.style.display = isMptvAdmin(user) ? 'block' : 'none'; }
+function openMptvAdminModal() {
+  const user = getMptvAuthenticatedUser(); if (!isMptvAdmin(user)) { alert('Acesso administrativo não autorizado.'); return; }
+  $('mptvAccountMenu').style.display='none'; $('mptvAdminTargetEmail').value=''; $('mptvAdminPlan').value='30d'; $('mptvAdminMessage').textContent='';
+  $('mptvAdminSubmit').disabled=false; $('mptvAdminSubmit').textContent='CONCEDER PREMIUM'; $('mptvAdminModal').classList.add('open'); setTimeout(()=>$('mptvAdminTargetEmail').focus(),30);
+}
+function closeMptvAdminModal() { $('mptvAdminModal').classList.remove('open'); }
+async function grantMptvManualPremium() {
+  const button=$('mptvAdminSubmit'), message=$('mptvAdminMessage'), user=getMptvAuthenticatedUser();
+  const targetEmail=String($('mptvAdminTargetEmail').value||'').trim().toLowerCase(), planKey=String($('mptvAdminPlan').value||'');
+  const plans={'30d':30,'90d':90,'180d':180,'365d':365};
+  if(!isMptvAdmin(user)){message.textContent='Sua conta não possui autorização administrativa.';return;}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)){message.textContent='Informe um e-mail válido.';$('mptvAdminTargetEmail').focus();return;}
+  if(!plans[planKey]){message.textContent='Selecione um plano válido.';return;}
+  button.disabled=true;button.textContent='PROCESSANDO...';message.textContent='Validando autorização e localizando a conta...';
+  try {
+    const token=await user.getIdToken(true);
+    const response=await fetch(MPTV_ADMIN_GRANT_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({targetEmail,planKey})});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||result.success!==true)throw new Error(result.error||'Não foi possível conceder o Premium.');
+    message.textContent=result.lifetime===true?'Premium vitalício ativo para '+targetEmail+'.':'Premium concedido a '+targetEmail+' por '+plans[planKey]+' dias. Novo vencimento: '+new Date(Number(result.expiresAt)).toLocaleString('pt-BR')+'.';
+    button.textContent='CONCLUÍDO';
+    if(String(user.email||'').trim().toLowerCase()===targetEmail){mptvPremiumActive=true;mptvPremiumLifetime=result.lifetime===true;mptvPremiumExpiresAt=Number(result.expiresAt||0);updateMptvAccountPlan();applySubscriptionGate();}
+  } catch(error){console.error('[MPTV ADMIN] Falha ao conceder Premium:',error);message.textContent=error.message||'Erro ao conceder Premium.';button.disabled=false;button.textContent='TENTAR NOVAMENTE';}
 }
 
 function renderMptvAccount(user) {
@@ -435,6 +514,7 @@ function renderMptvAccount(user) {
     login.style.display = 'inline-flex';
     avatar.style.display = 'none';
     if (menu) menu.style.display = 'none';
+    updateMptvAdminVisibility(null); updateMptvAccountPlan();
     requestAnimationFrame(positionMptvAccountControl);
     return;
   }
@@ -451,6 +531,7 @@ function renderMptvAccount(user) {
   }
   $('mptvAccountName').textContent = user.displayName || 'Conta Google';
   $('mptvAccountEmail').textContent = user.email || '';
+  updateMptvAdminVisibility(user); updateMptvAccountPlan();
   requestAnimationFrame(positionMptvAccountControl);
 }
 
@@ -905,7 +986,8 @@ function attachMptvPlayerAuthenticationObserver() {
     if (frameWindow && frameWindow.firebase && frameWindow.firebase.auth) {
       mptvPlayerAuthUnsubscribe = frameWindow.firebase.auth().onAuthStateChanged(user => {
         renderMptvAccount(user);
-        if (user) { closeMptvChannelLoginOverlay(); applySubscriptionGate(); }
+        if (user) { closeMptvChannelLoginOverlay(); refreshMptvSubscription(user); }
+        else { refreshMptvSubscription(getMptvAuthenticatedUser()); }
         checkPendingMptvPurchaseAfterLogin(user);
       });
     }
@@ -922,6 +1004,15 @@ $('mptvAvatarButton').addEventListener('click', event => {
   const menu = $('mptvAccountMenu');
   menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
 });
+
+$('mptvAdminButton').addEventListener('click', openMptvAdminModal);
+$('mptvAdminCancel').addEventListener('click', closeMptvAdminModal);
+$('mptvAdminClose').addEventListener('click', closeMptvAdminModal);
+$('mptvAdminModal').addEventListener('click', event => { if (event.target === $('mptvAdminModal')) closeMptvAdminModal(); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && $('mptvAdminModal').classList.contains('open')) closeMptvAdminModal(); });
+$('mptvAdminSubmit').addEventListener('click', grantMptvManualPremium);
+$('mptvAdminTargetEmail').addEventListener('keydown', event => { if (event.key === 'Enter') grantMptvManualPremium(); });
+
 $('mptvLogoutButton').addEventListener('click', async () => {
   $('mptvAccountMenu').style.display = 'none';
   try { await firebase.auth().signOut(); }
@@ -934,7 +1025,8 @@ document.addEventListener('click', event => {
 try {
   mptvParentAuthUnsubscribe = firebase.auth().onAuthStateChanged(user => {
     renderMptvAccount(user);
-    if (user) { closeMptvChannelLoginOverlay(); applySubscriptionGate(); }
+    if (user) { closeMptvChannelLoginOverlay(); refreshMptvSubscription(user); }
+    else { refreshMptvSubscription(getMptvAuthenticatedUser()); }
     checkPendingMptvPurchaseAfterLogin(user);
   }, error => console.error('[MPTV AUTH] Falha ao observar estado da conta:', error));
   renderMptvAccount(firebase.auth().currentUser);
@@ -949,7 +1041,9 @@ window.addEventListener('message', event => {
   if (data.type === 'MPTV_SUBSCRIPTION_STATUS') {
     const expiry = Number(data.expiresAt || 0);
     mptvPremiumExpiresAt = Number.isFinite(expiry) ? expiry : 0;
-    mptvPremiumActive = data.active === true && mptvPremiumExpiresAt > Date.now();
+    if (isMptvAdmin(getMptvAuthenticatedUser())) { mptvPremiumLifetime = true; mptvPremiumActive = true; mptvPremiumExpiresAt = 0; }
+    else { mptvPremiumLifetime = data.lifetime === true; mptvPremiumActive = data.active === true && (mptvPremiumLifetime || mptvPremiumExpiresAt > Date.now()); }
+    updateMptvAccountPlan();
     const button = $('subscriptionGateButton');
     if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
     applySubscriptionGate();
@@ -985,6 +1079,7 @@ let channelNumberMap = new Map();
 let channelByNumber = new Map();
 let zapChannels = [];
 let hudTimer = null;
+let tvIsOn = false;
 function normalizeText(value) {
   return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g,' ');
 }
@@ -1062,6 +1157,36 @@ function sortChannels(list) {
 }
 function renderChannelList() { updateNavigation(); }
 function currentIndex() { return zapChannels.findIndex(c => c.channelId === currentChannelId); }
+function updateChannelCreatorEmail(email) {
+  const element = $('channelCreatorEmail');
+  if (!element) return;
+  const value = String(email || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+    element.textContent = '';
+    element.removeAttribute('href');
+    element.hidden = true;
+    return;
+  }
+  element.textContent = 'Canal criado por ' + value;
+  element.href = 'mailto:' + value;
+  element.hidden = false;
+}
+
+function loadChannelCreatorEmailFromFrame() {
+  const frame = $('playerFrame');
+  try {
+    const doc = frame && frame.contentDocument;
+    if (!doc) return;
+    const contact = doc.querySelector('.contact-info');
+    const text = String(contact && contact.textContent || '').trim();
+    const match = text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+    updateChannelCreatorEmail(match ? match[0] : '');
+  } catch (error) {
+    console.warn('[MPTV] Não foi possível ler o e-mail de contato do canal:', error);
+    updateChannelCreatorEmail('');
+  }
+}
+
 function updateNavigation() {
   const channel = channels.find(c => c.channelId === currentChannelId);
   const number = channel ? channelNumberMap.get(channel.channelId) : null;
@@ -1392,6 +1517,7 @@ function syncClockAboveSubscriptionGate() {
 }
 setInterval(syncClockAboveSubscriptionGate, 250);
 function setMptvAccountHudVisibility(visible) {
+  visible = !!visible && tvIsOn && isMptvFullscreen();
   const account = $('mptvAccountControl');
   if (account) {
     // A conta precisa acompanhar o HUD também em visibilidade, não apenas
@@ -1414,7 +1540,133 @@ function setMptvAccountHudVisibility(visible) {
   } catch (_) {}
 }
 
+
+function isMptvFullscreen() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+function pauseMptvChannelMedia() {
+  try {
+    const doc = $('playerFrame') && $('playerFrame').contentDocument;
+    if (!doc) return;
+    doc.querySelectorAll('video').forEach(video => {
+      try { video.pause(); } catch (_) {}
+    });
+  } catch (_) {}
+}
+
+function setMptvTvOff() {
+  tvIsOn = false;
+  clearTimeout(hudTimer);
+  document.body.classList.remove('tv-on', 'hud-visible');
+  document.body.classList.add('tv-off');
+  setMptvAccountHudVisibility(false);
+  const menu = $('mptvAccountMenu');
+  if (menu) menu.style.display = 'none';
+  const tune = $('tuneModal');
+  if (tune) tune.classList.remove('open');
+  const gate = $('subscriptionGate');
+  if (gate) gate.classList.remove('visible');
+  try {
+    const doc = $('playerFrame') && $('playerFrame').contentDocument;
+    const inlineAccount = doc && doc.getElementById('mptvInlineAuthControl');
+    if (inlineAccount) {
+      inlineAccount.style.setProperty('opacity', '0', 'important');
+      inlineAccount.style.setProperty('visibility', 'hidden', 'important');
+      inlineAccount.style.setProperty('pointer-events', 'none', 'important');
+    }
+  } catch (_) {}
+  pauseMptvChannelMedia();
+}
+
+function setMptvTvOn() {
+  if (!isMptvFullscreen()) return;
+  tvIsOn = true;
+  document.body.classList.remove('tv-off');
+  document.body.classList.add('tv-on');
+  applySubscriptionGate();
+  showHud();
+}
+
+async function turnOnMptvTv(event) {
+  if (!event || !event.isTrusted || tvIsOn) return;
+
+  const button = $('tvPowerButton');
+  const frame = $('playerFrame');
+  const channelDoc = frame && frame.contentDocument;
+  // Não entra em fullscreen antes de o primeiro canal estar pronto.
+  if (!channelDoc || !channelDoc.getElementById('mainContent')) return;
+  button.disabled = true;
+  const startedKey = 'playtronic_tv_started_v1';
+  let fullscreenRequest;
+
+  // A chamada de fullscreen ocorre diretamente no gesto real do usuário.
+  try {
+    if (document.documentElement.requestFullscreen) {
+      fullscreenRequest = document.documentElement.requestFullscreen();
+    } else if (document.documentElement.webkitRequestFullscreen) {
+      document.documentElement.webkitRequestFullscreen();
+      fullscreenRequest = Promise.resolve();
+    } else {
+      throw new Error('Este navegador não oferece suporte à tela cheia.');
+    }
+  } catch (error) {
+    console.warn('[MPTV] Não foi possível solicitar tela cheia:', error);
+    button.disabled = false;
+    return;
+  }
+
+  // Aciona o botão original do canal ainda dentro do gesto do usuário,
+  // preservando a autorização de reprodução exigida pelo navegador.
+  try {
+    sessionStorage.setItem(startedKey, '1');
+    const doc = channelDoc;
+    const originalPlayButton = doc && doc.getElementById('autoplayButton');
+    if (originalPlayButton) originalPlayButton.click();
+
+    // Alguns canais já expõem diretamente o elemento <video>.
+    // O play() é chamado sincronicamente, antes de aguardar a Promise de fullscreen.
+    if (doc) {
+      doc.querySelectorAll('video').forEach(video => {
+        if (video.paused) {
+          const playPromise = video.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(error => console.warn('[MPTV] Reprodução bloqueada pelo navegador:', error));
+          }
+        }
+      });
+    }
+  } catch (error) {
+    console.warn('[MPTV] Não foi possível iniciar o canal:', error);
+  }
+
+  try {
+    await Promise.resolve(fullscreenRequest);
+  } catch (error) {
+    console.warn('[MPTV] O navegador recusou a tela cheia:', error);
+    pauseMptvChannelMedia();
+    setMptvTvOff();
+    button.disabled = false;
+    return;
+  }
+
+  if (!isMptvFullscreen()) {
+    pauseMptvChannelMedia();
+    setMptvTvOff();
+    button.disabled = false;
+    return;
+  }
+
+  setMptvTvOn();
+  button.disabled = false;
+}
+
 function showHud() {
+  if (!tvIsOn || !isMptvFullscreen()) {
+    document.body.classList.remove('hud-visible');
+    setMptvAccountHudVisibility(false);
+    return;
+  }
   document.body.classList.add('hud-visible');
   setMptvAccountHudVisibility(true);
   clearTimeout(hudTimer);
@@ -1429,6 +1681,7 @@ function showHud() {
 }
 
 function openTuneModal() {
+  if (!tvIsOn || !isMptvFullscreen()) return;
   clearTimeout(hudTimer);
   document.body.classList.add('hud-visible');
   setMptvAccountHudVisibility(true);
@@ -1533,95 +1786,9 @@ function injectPlayerOnlyStyle() {
     const doc = frame.contentDocument;
     if (!doc || !doc.head || !doc.body) return;
 
-    // "Intervalo comercial" ocupa exatamente a posição visual usada por
-    // "Reprise", em vez de ficar solto sobre a barra Curtir/Descurtir.
-    // A busca é dinâmica porque os dois avisos podem surgir em momentos
-    // diferentes durante a reprodução.
-    const alignCommercialBreakLabel = () => {
-      const normalizeLabel = value => (value || '').replace(/\\s+/g, ' ').trim();
-      const elements = Array.from(doc.body.querySelectorAll('*'));
-
-      const findLabel = (pattern) => elements
-        .filter(el => {
-          const text = normalizeLabel(el.textContent);
-          if (!text || text.length > 90) return false;
-          return pattern.test(text);
-        })
-        .sort((a, b) => {
-          const aSize = normalizeLabel(a.textContent).length + a.children.length * 100;
-          const bSize = normalizeLabel(b.textContent).length + b.children.length * 100;
-          return aSize - bSize;
-        })[0] || null;
-
-      const reprise = findLabel(/^reprise$/i) || findLabel(/\\breprise\\b/i);
-      const commercial = findLabel(/^intervalo comercial$/i) ||
-                         findLabel(/\\bintervalo comercial\\b/i);
-      if (!reprise || !commercial || reprise === commercial) return;
-
-      const rect = reprise.getBoundingClientRect();
-      if (!rect.width && !rect.height) return;
-
-      const computed = doc.defaultView.getComputedStyle(reprise);
-      const set = (name, value) => commercial.style.setProperty(name, value, 'important');
-
-      set('position', 'fixed');
-      set('left', `${Math.round(rect.left)}px`);
-      set('top', `${Math.round(rect.top)}px`);
-      set('right', 'auto');
-      set('bottom', 'auto');
-      set('margin', '0');
-      set('transform', 'none');
-      set('z-index', computed.zIndex === 'auto' ? '2147483000' : computed.zIndex);
-      set('width', 'max-content');
-      set('max-width', 'calc(100vw - 24px)');
-      set('pointer-events', 'none');
-
-      ['font-family', 'font-size', 'font-weight', 'font-style', 'line-height',
-       'letter-spacing', 'text-align', 'text-shadow', 'color', 'background-color',
-       'padding', 'border-radius', 'white-space'].forEach(property => {
-        const value = computed.getPropertyValue(property);
-        if (value) set(property, value);
-      });
-    };
-
-    if (!doc.documentElement.dataset.playtronicCommercialLabelPosition) {
-      doc.documentElement.dataset.playtronicCommercialLabelPosition = '1';
-      let commercialAlignFrame = 0;
-      const scheduleCommercialLabelAlignment = () => {
-        if (commercialAlignFrame) return;
-        commercialAlignFrame = doc.defaultView.requestAnimationFrame(() => {
-          commercialAlignFrame = 0;
-          alignCommercialBreakLabel();
-        });
-      };
-      const commercialLabelObserver = new doc.defaultView.MutationObserver(scheduleCommercialLabelAlignment);
-      commercialLabelObserver.observe(doc.body, {
-        childList: true, subtree: true, characterData: true,
-        attributes: true, attributeFilter: ['class', 'style', 'hidden']
-      });
-      doc.defaultView.addEventListener('resize', scheduleCommercialLabelAlignment, { passive: true });
-      doc.defaultView.addEventListener('scroll', scheduleCommercialLabelAlignment, { passive: true, capture: true });
-      scheduleCommercialLabelAlignment();
-    }
-
     // Oculta o login nativo logo que o canal termina de carregar, antes de
     // retirar a camada de carregamento da moldura principal.
     suppressLegacyChannelLogin(doc);
-    resizeOriginalLoginModal(doc);
-
-    if (!doc.documentElement.dataset.playtronicAuthModalResizeObserver) {
-      doc.documentElement.dataset.playtronicAuthModalResizeObserver = '1';
-      const authModalObserver = new doc.defaultView.MutationObserver(() => {
-        const overlay = doc.getElementById('loginOverlayChannel');
-        if (overlay && doc.defaultView.getComputedStyle(overlay).display !== 'none') {
-          resizeOriginalLoginModal(doc);
-        }
-      });
-      authModalObserver.observe(doc.body, {
-        childList: true, subtree: true, attributes: true,
-        attributeFilter: ['style', 'class', 'hidden']
-      });
-    }
 
     let style = doc.getElementById('playtronic-player-only-style');
     if (!style) {
@@ -1758,22 +1925,61 @@ function injectPlayerOnlyStyle() {
     console.warn('[PLAYER MULTICANAL] Os canais precisam estar no mesmo domínio deste arquivo para que o player possa isolar e iniciar a reprodução automaticamente.', error);
   }
 }
+let mptvCommercialPositionTimer = null;
+
+// Mantém o indicador de intervalo comercial na mesma âncora visual do selo REPRISE:
+// logo abaixo do relógio e alinhado à esquerda dele.
+function positionMptvCommercialIndicator() {
+  try {
+    const frame = $('playerFrame');
+    const doc = frame && frame.contentDocument;
+    if (!doc) return;
+    const wrapper = doc.querySelector('.video-wrapper');
+    const badge = doc.getElementById('commercialIndicator') || doc.querySelector('.commercial-indicator');
+    const clock = doc.getElementById('timeDisplay');
+    if (!wrapper || !badge) return;
+
+    let top = 10;
+    let left = 10;
+    if (clock && clock.offsetHeight > 0 && clock.closest('.video-wrapper') === wrapper) {
+      const wrapperRect = wrapper.getBoundingClientRect();
+      const clockRect = clock.getBoundingClientRect();
+      top = Math.max(0, clockRect.bottom - wrapperRect.top + 3);
+      left = Math.max(0, clockRect.left - wrapperRect.left);
+    }
+
+    badge.style.setProperty('position', 'absolute', 'important');
+    badge.style.setProperty('top', top + 'px', 'important');
+    badge.style.setProperty('left', left + 'px', 'important');
+    badge.style.setProperty('right', 'auto', 'important');
+    badge.style.setProperty('bottom', 'auto', 'important');
+  } catch (error) {
+    console.warn('[MPTV] Não foi possível posicionar o indicador comercial:', error);
+  }
+}
+
 function openChannel(channelId) {
   const channel = channels.find(c => c.channelId === channelId);
   if (!channel) return;
   const url = getChannelUrl(channel);
   currentChannelId = channel.channelId;
   updateNavigation();
+  updateChannelCreatorEmail('');
   applySubscriptionGate();
   setupBroadcastInfo(channel);
   setStatus('Abrindo ' + channel.name + '...');
   $('loading').style.display = 'flex';
   $('playerFrame').dataset.autoStartPending = '';
   $('playerFrame').onload = function() {
+    loadChannelCreatorEmailFromFrame();
     injectPlayerOnlyStyle();
+    if (!tvIsOn || !isMptvFullscreen()) pauseMptvChannelMedia();
     syncClockAboveSubscriptionGate();
     attachMptvPlayerAuthenticationObserver();
     scheduleMptvAccountPosition();
+    positionMptvCommercialIndicator();
+    if (mptvCommercialPositionTimer) clearInterval(mptvCommercialPositionTimer);
+    mptvCommercialPositionTimer = setInterval(positionMptvCommercialIndicator, 500);
     // Só agora a programação do iframe pertence ao canal recém-selecionado.
     broadcastProgramSyncEnabled = true;
     $('loading').style.display = 'none';
@@ -1883,74 +2089,31 @@ $('channelNumberInput').addEventListener('keydown', event => {
 $('channelNumberInput').addEventListener('input', event => { event.target.value = event.target.value.replace(/\D/g,'').slice(0,3); });
 $('retry').addEventListener('click', loadChannels);
 $('subscriptionGateButton').addEventListener('click', requestSubscriptionPurchase);
+
+$('tvPowerButton').addEventListener('click', turnOnMptvTv);
+
+function handleMptvFullscreenChange() {
+  if (isMptvFullscreen()) {
+    setMptvTvOn();
+  } else if (tvIsOn || !document.body.classList.contains('tv-off')) {
+    // Sair da tela cheia desliga a TV, pausa o vídeo e bloqueia novamente o HUD.
+    setMptvTvOff();
+  }
+}
+document.addEventListener('fullscreenchange', handleMptvFullscreenChange);
+document.addEventListener('webkitfullscreenchange', handleMptvFullscreenChange);
+
+// Reforço: ao abrir ou recarregar a página, nenhum HUD pode aparecer antes
+// da ativação explícita e da confirmação real do modo fullscreen.
+setMptvTvOff();
+
+
 ['mousemove','pointermove','pointerdown','touchstart','click','keydown'].forEach(type => document.addEventListener(type, event => { if ($('tuneModal').classList.contains('open')) return; if (event.target && event.target.closest && event.target.closest('#tuneModal')) return; showHud(); }, {passive:true}));
 
 window.addEventListener('pagehide', () => {
   stopBroadcastPresence();
   detachBroadcastOnlineListener();
 }, {once:true});
-
-// Tela cheia: tenta entrar assim que o documento inicia. Como os navegadores
-// bloqueiam fullscreen sem gesto do usuário, mantém a solicitação pendente e
-// tenta novamente no primeiro toque/clique/tecla REAL. Se o navegador negar,
-// não desiste: novas interações poderão tentar de novo.
-(function enableFullscreenAtStartup(){
-  const root = document.documentElement;
-  let entered = false;
-  let attemptRunning = false;
-
-  const isFullscreen = () =>
-    !!(document.fullscreenElement || document.webkitFullscreenElement);
-
-  async function requestFullscreen() {
-    if (entered || attemptRunning || isFullscreen()) {
-      entered = isFullscreen();
-      return entered;
-    }
-    attemptRunning = true;
-    try {
-      if (root.requestFullscreen) {
-        await root.requestFullscreen({ navigationUI: 'hide' });
-      } else if (root.webkitRequestFullscreen) {
-        root.webkitRequestFullscreen();
-      }
-      entered = isFullscreen();
-    } catch (error) {
-      // Em iframe, o navegador exige permissão no iframe ancestral e,
-      // normalmente, um gesto real do usuário. Não marcar como concluído:
-      // manter as tentativas habilitadas para a primeira interação.
-      console.info('[MPTV] O navegador/iframe bloqueou a tentativa inicial de tela cheia.', error);
-    } finally {
-      attemptRunning = false;
-    }
-    return entered;
-  }
-
-  const onGesture = event => {
-    if (!event || event.isTrusted !== true) return;
-    requestFullscreen();
-  };
-  const onFullscreenChange = () => {
-    entered = isFullscreen();
-    if (entered) {
-      document.removeEventListener('pointerdown', onGesture, true);
-      document.removeEventListener('touchend', onGesture, true);
-      document.removeEventListener('keydown', onGesture, true);
-      document.removeEventListener('click', onGesture, true);
-    }
-  };
-
-  document.addEventListener('fullscreenchange', onFullscreenChange);
-  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
-  document.addEventListener('pointerdown', onGesture, true);
-  document.addEventListener('touchend', onGesture, true);
-  document.addEventListener('keydown', onGesture, true);
-  document.addEventListener('click', onGesture, true);
-
-  // Tentativa imediata ao abrir. Se o navegador negar (comportamento normal
-  // em iframes), o listener acima tenta novamente no primeiro gesto do usuário.
-  requestFullscreen();
-})();
 
 loadChannels();
 </script>
