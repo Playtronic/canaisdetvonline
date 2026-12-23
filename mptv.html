@@ -73,7 +73,14 @@
     body.premium-blocked #channelLabel,
     body.premium-blocked #channelControls,
     body.premium-blocked #channelCreatorEmail{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
-    body.premium-blocked #mptvAccountControl{z-index:2147483015!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+    body.premium-blocked #mptvAccountControl{
+      display:flex!important;position:fixed!important;z-index:2147483015!important;
+      opacity:1!important;visibility:visible!important;pointer-events:auto!important
+    }
+    body.premium-blocked #mptvLoginButton{
+      display:inline-flex!important;visibility:visible!important;pointer-events:auto!important
+    }
+    body.premium-blocked #mptvAvatarButton{visibility:visible!important;pointer-events:auto!important}
     body.premium-blocked #channelCreatorEmail{z-index:2147483014!important}
     /* O teclado virtual reduz a viewport visual; os modais acompanham essa área. */
     body.virtual-keyboard-open #mptvAuthModal,
@@ -1006,10 +1013,10 @@ function positionMptvAccountControl() {
     setImportant('margin', '0');
     setImportant('transform', 'none');
     setImportant('translate', 'none');
-    setImportant('z-index', '2147483004');
+    setImportant('z-index', '2147483015');
     setImportant('width', 'max-content');
     setImportant('max-width', 'calc(100vw - 32px)');
-    setImportant('pointer-events', document.body.classList.contains('hud-visible') ? 'auto' : 'none');
+    setImportant('pointer-events', (document.body.classList.contains('hud-visible') || document.body.classList.contains('premium-blocked')) ? 'auto' : 'none');
   };
 
   const frame = $('playerFrame');
@@ -1131,10 +1138,10 @@ function positionMptvAccountControl() {
   setImportant('margin', '0');
   setImportant('transform', 'none');
   setImportant('translate', 'none');
-  setImportant('z-index', '2147483004');
+  setImportant('z-index', '2147483015');
   setImportant('width', 'max-content');
   setImportant('max-width', 'calc(100vw - 32px)');
-  setImportant('pointer-events', document.body.classList.contains('hud-visible') ? 'auto' : 'none');
+  setImportant('pointer-events', (document.body.classList.contains('hud-visible') || document.body.classList.contains('premium-blocked')) ? 'auto' : 'none');
 }
 
 function lockMptvAccountPosition() {
@@ -2035,7 +2042,10 @@ function syncClockAboveSubscriptionGate() {
 }
 setInterval(syncClockAboveSubscriptionGate, 250);
 function setMptvAccountHudVisibility(visible) {
-  visible = !!visible && tvIsOn && isMptvFullscreen();
+  const premiumBlocked = document.body.classList.contains('premium-blocked');
+  // O botão de login/avatar é parte do HUD obrigatório nos canais bloqueados.
+  // Não o condicionar à detecção de fullscreen nem ao temporizador de auto-hide.
+  visible = premiumBlocked ? !!tvIsOn : (!!visible && tvIsOn && isMptvFullscreen());
   const account = $('mptvAccountControl');
   if (account) {
     // A conta precisa acompanhar o HUD também em visibilidade, não apenas
