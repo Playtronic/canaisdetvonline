@@ -900,9 +900,12 @@ async function performMptvAuthPrimary(){
    const avatar=await readMptvAvatar($('mptvAuthAvatarFile').files[0],'mptvAvatarPreview');
    const cred=await auth.createUserWithEmailAndPassword(email,password);await cred.user.updateProfile({displayName:nickname});
    if(avatar)localStorage.setItem(MPTV_LOCAL_AVATAR_PREFIX+cred.user.uid,avatar);
+   // Envia a confirmação imediatamente após criar a conta, antes de qualquer gravação no banco.
+   // Assim, um eventual erro de permissão no perfil não impede o envio do e-mail.
+   await cred.user.sendEmailVerification();
    await firebase.database().ref('users/'+cred.user.uid+'/profile').set({nickname,createdAt:firebase.database.ServerValue.TIMESTAMP,email:cred.user.email});
-   await cred.user.sendEmailVerification();await auth.signOut();openMptvAuthModal('login');
-   mptvAuthMessage('Conta criada. Enviamos um e-mail de confirmação. Confirme seu endereço antes de entrar.');return;
+   await auth.signOut();openMptvAuthModal('login');
+   mptvAuthMessage('Conta criada. Enviamos um e-mail de confirmação. Confira também Spam e Promoções.');return;
   }
   if(mptvAuthMode==='profile'){
    const user=auth.currentUser;if(!user)throw new Error('Entre novamente para configurar sua conta.');
@@ -914,12 +917,30 @@ async function performMptvAuthPrimary(){
   }
   if(!email||!password)throw new Error('Informe e-mail e senha.');
   const cred=await auth.signInWithEmailAndPassword(email,password);await cred.user.reload();
-  if(!cred.user.emailVerified){await auth.signOut();throw new Error('Seu e-mail ainda não foi confirmado. Verifique sua caixa de entrada ou solicite novo e-mail de confirmação.');}
+  if(!cred.user.emailVerified){
+   let resendInfo='';
+   try{await cred.user.sendEmailVerification();resendInfo=' Acabamos de solicitar o envio de um novo link de confirmação.';}
+   catch(sendError){console.error('[MPTV CONTA] Falha ao reenviar confirmação:',sendError);resendInfo=' Não foi possível reenviar automaticamente: '+mptvFriendlyAuthError(sendError);}
+   await auth.signOut();
+   throw new Error('Seu e-mail ainda não foi confirmado.'+resendInfo+' Confira também Spam e Promoções.');
+  }
   renderMptvAccount(cred.user);closeMptvAuthModal();
  }catch(e){console.error('[MPTV CONTA]',e);mptvAuthMessage(mptvFriendlyAuthError(e),true);}finally{btn.disabled=false;}
 }
 function mptvFriendlyAuthError(e){const map={'auth/email-already-in-use':'Este e-mail já possui uma conta Firebase.','auth/invalid-email':'O endereço de e-mail é inválido.','auth/weak-password':'A senha é muito fraca.','auth/wrong-password':'E-mail ou senha incorretos.','auth/user-not-found':'E-mail ou senha incorretos.','auth/invalid-credential':'E-mail ou senha incorretos.','auth/requires-recent-login':'Por segurança, saia e entre novamente antes de realizar esta alteração.','auth/too-many-requests':'Muitas tentativas. Aguarde um pouco e tente novamente.'};return map[e&&e.code]||e.message||'Não foi possível concluir a operação.';}
-async function resendMptvVerification(){try{const u=firebase.auth().currentUser;if(!u)throw new Error('Entre na conta primeiro.');await u.sendEmailVerification();mptvAuthMessage('Novo e-mail de confirmação enviado.');}catch(e){mptvAuthMessage(mptvFriendlyAuthError(e),true);}}
+async function resendMptvVerification(){
+ const auth=firebase.auth(),email=String($('mptvAuthEmail').value||'').trim().toLowerCase(),password=$('mptvAuthPassword').value;
+ if(!email||!password){mptvAuthMessage('Informe seu e-mail e sua senha para reenviar a confirmação.',true);return;}
+ try{
+  let user=auth.currentUser;
+  if(!user||String(user.email||'').toLowerCase()!==email){if(user)await auth.signOut();user=(await auth.signInWithEmailAndPassword(email,password)).user;}
+  await user.reload();
+  if(user.emailVerified){mptvAuthMessage('Este endereço já está confirmado. Faça login normalmente.');return;}
+  await user.sendEmailVerification();
+  await auth.signOut();
+  mptvAuthMessage('Novo e-mail de confirmação solicitado. Confira Caixa de entrada, Spam e Promoções.');
+ }catch(e){if(auth.currentUser&&!auth.currentUser.emailVerified){try{await auth.signOut();}catch(_){}}mptvAuthMessage(mptvFriendlyAuthError(e),true);}
+}
 async function requestMptvPasswordReset(){const email=String($('mptvAuthEmail').value||'').trim().toLowerCase();if(!email){mptvAuthMessage('Informe seu e-mail no campo acima.',true);return;}try{await firebase.auth().sendPasswordResetEmail(email);mptvAuthMessage('Se o endereço estiver cadastrado, você receberá um e-mail para redefinir a senha.');}catch(e){mptvAuthMessage(mptvFriendlyAuthError(e),true);}}
 async function deleteMptvOwnAccount(){const user=firebase.auth().currentUser;if(!user)return;const password=$('mptvDeleteConfirmPassword').value;if(!password){mptvAuthMessage('Informe sua senha atual para confirmar a exclusão.',true);return;}if(!confirm('Excluir definitivamente sua conta Playtronic? Esta ação não pode ser desfeita.'))return;try{const credential=firebase.auth.EmailAuthProvider.credential(user.email,password);await user.reauthenticateWithCredential(credential);await firebase.database().ref('users/'+user.uid).remove();localStorage.removeItem(MPTV_LOCAL_AVATAR_PREFIX+user.uid);await user.delete();closeMptvAuthModal();renderMptvAccount(null);alert('Conta excluída.');}catch(e){mptvAuthMessage(mptvFriendlyAuthError(e),true);}}
 
@@ -1434,6 +1455,8 @@ $('mptvAuthSecondary').addEventListener('click', () => { if(mptvAuthMode==='regi
 $('mptvAccountSettingsButton').addEventListener('click', () => { $('mptvAccountMenu').style.display='none'; openMptvAuthModal('profile'); });
 $('mptvAuthPassword').insertAdjacentHTML('afterend','<button id="mptvForgotPassword" type="button" style="margin-top:8px;border:0;background:none;color:#8fc4ff;text-decoration:underline;cursor:pointer;font-size:12px">Esqueci minha senha</button>');
 $('mptvForgotPassword').addEventListener('click', requestMptvPasswordReset);
+$('mptvForgotPassword').insertAdjacentHTML('afterend','<button id="mptvResendVerification" type="button" style="display:block;margin:7px auto 0;border:0;background:none;color:#8fc4ff;text-decoration:underline;cursor:pointer;font-size:12px">Reenviar e-mail de confirmação</button>');
+$('mptvResendVerification').addEventListener('click', resendMptvVerification);
 $('mptvAuthAvatarFile').addEventListener('change', async e => { try { mptvPendingAvatarData=await readMptvAvatar(e.target.files[0],'mptvAvatarPreview'); } catch(err){mptvAuthMessage(err.message,true);} });
 $('mptvProfileAvatarFile').addEventListener('change', async e => { try { await readMptvAvatar(e.target.files[0],'mptvProfileAvatarPreview'); } catch(err){mptvAuthMessage(err.message,true);} });
 document.addEventListener('keydown',e=>{if(e.key==='Escape' && $('mptvAuthModal').classList.contains('open'))closeMptvAuthModal();});
