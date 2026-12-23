@@ -46,16 +46,16 @@
     #mptvAdminSubmit{background:#b58a19;color:#171717}
     #mptvAdminSubmit:disabled{opacity:.6;cursor:wait}
 
-    #mptvAuthModal{position:fixed;inset:0;z-index:2147483012;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.82);backdrop-filter:blur(7px);overflow:auto}
+    #mptvAuthModal{position:fixed;inset:0;z-index:2147483012;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.78);backdrop-filter:blur(5px);overflow:auto}
     #mptvAuthModal.open{display:flex}
-    #mptvAuthCard{width:min(440px,100%);max-height:94vh;overflow:auto;padding:24px;border:1px solid rgba(85,163,252,.65);border-radius:17px;background:#171b24;color:#fff;box-shadow:0 18px 60px #000b}
+    #mptvAuthCard{width:min(440px,100%);max-height:94vh;overflow:auto;padding:24px;border:1px solid #3c4656;border-radius:14px;background:#202631;color:#fff;box-shadow:0 12px 36px rgba(0,0,0,.55)}
     #mptvAuthCard h2{margin:0 0 8px;color:#fff;font-size:23px}
     #mptvAuthCard p{margin:0 0 16px;color:#c7ced9;font-size:13px;line-height:1.45}
     #mptvAuthCard label{display:block;margin:12px 0 6px;font-size:12px;font-weight:800;color:#dce5f2}
     #mptvAuthCard input{display:block;width:100%;height:44px;padding:0 12px;border:1px solid #475365;border-radius:8px;background:#0b1018;color:#fff;font-size:14px;outline:none}
     #mptvAuthCard input:focus{border-color:#55a3fc}
     #mptvAuthActions{display:flex;flex-direction:column;gap:9px;margin-top:17px;flex-wrap:nowrap}
-    #mptvAuthActions button{flex:1;min-height:44px;padding:9px;border:0;border-radius:8px;background:#176fc1;color:#fff;font-weight:800;cursor:pointer}
+    #mptvAuthActions button{flex:1;min-height:44px;padding:9px;border:0;border-radius:8px;background:#4285f4;color:#fff;font-weight:800;cursor:pointer}
     #mptvAuthActions button.secondary{background:transparent;color:#d7e6ff;text-decoration:underline;min-height:30px;padding:4px;border-radius:0;font-weight:600}
     #mptvAuthActions button.danger{background:#b83232}
     #mptvAuthMessage{min-height:20px;margin-top:12px;color:#f4c75e;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
@@ -765,47 +765,11 @@ function resumeMptvExternalGoogleLoginFromStorage() {
 }
 
 function openExistingChannelLogin() {
-  if (mptvExternalGoogleAuthAvailable) { startMptvExternalGoogleLogin(); return true; }
-  const button = $('subscriptionGateButton');
-  if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
-
-  try {
-    const frame = $('playerFrame');
-    const doc = frame && frame.contentDocument;
-    if (!doc) return false;
-    suppressLegacyChannelLogin(doc);
-
-    // Aciona o botão ORIGINAL do HTML do canal. É ele que abre o modal
-    // de autenticação já existente e executa o fluxo original de login.
-    const originalLoginButton = doc.getElementById('loginButtonChannel');
-    const originalLoginOverlay = doc.getElementById('loginOverlayChannel');
-    if (originalLoginButton) {
-      // O gate do Premium fica na moldura externa; escondê-lo temporariamente
-      // permite que o modal original, que está dentro do iframe, apareça.
-      const gate = $('subscriptionGate');
-      if (gate) gate.classList.remove('visible');
-      originalLoginButton.click();
-      setTimeout(() => syncMptvAuthOverlayVisibility(doc), 0);
-      return true;
-    }
-
-    // Se o canal não tiver o botão visível no DOM, reutiliza o overlay ORIGINAL;
-    // não cria elementos nem instancia um segundo modal.
-    if (originalLoginOverlay) {
-      const gate = $('subscriptionGate');
-      if (gate) gate.classList.remove('visible');
-      originalLoginOverlay.style.setProperty('display', 'flex', 'important');
-      syncMptvAuthOverlayVisibility(doc);
-      return true;
-    }
-  } catch (error) {
-    console.warn('[MPTV PREMIUM] Não foi possível abrir a autenticação original do canal:', error);
-  }
-
-  console.warn('[MPTV PREMIUM] Modal original de autenticação não encontrado no canal atual.');
-  return false;
+  // Um único fluxo de autenticação: o modal atual de e-mail e senha.
+  // Não abrir o overlay legado do Google que pertence ao HTML do canal.
+  openMptvAuthModal('login');
+  return true;
 }
-
 
 function updateMptvAccountPlan() {
   const plan = $('mptvAccountPlan');
@@ -1294,15 +1258,7 @@ function setupMptvInlineAuth(doc) {
       const menu = doc.getElementById('mptvInlineAccountMenu');
       loginButton.addEventListener('click', event => {
         event.preventDefault(); event.stopPropagation();
-        // No aplicativo Android, todos os botões de login passam pelo navegador externo.
-        // No navegador desktop, mantém o botão original do canal.
-        if (mptvExternalGoogleAuthAvailable) {
-          openExistingChannelLogin();
-          return;
-        }
-        const originalLogin = doc.getElementById('loginButtonChannel');
-        if (originalLogin) originalLogin.click();
-        else console.warn('[MPTV AUTH] Botão original de login não encontrado no canal.');
+        openMptvAuthModal('login');
       });
       avatarButton.addEventListener('click', event => {
         event.preventDefault(); event.stopPropagation();
@@ -1457,8 +1413,8 @@ $('mptvResendVerificationButton').addEventListener('click', resendMptvVerificati
 $('mptvAccountSettingsButton').addEventListener('click', () => { $('mptvAccountMenu').style.display='none'; openMptvAuthModal('profile'); });
 $('mptvAuthPassword').insertAdjacentHTML('afterend','<button id="mptvForgotPassword" type="button" style="margin-top:8px;border:0;background:none;color:#8fc4ff;text-decoration:underline;cursor:pointer;font-size:12px">Esqueci minha senha</button>');
 $('mptvForgotPassword').addEventListener('click', requestMptvPasswordReset);
-$('mptvForgotPassword').insertAdjacentHTML('afterend','<button id="mptvResendVerification" type="button" style="display:block;margin:7px auto 0;border:0;background:none;color:#8fc4ff;text-decoration:underline;cursor:pointer;font-size:12px">Reenviar e-mail de confirmação</button>');
-$('mptvResendVerification').addEventListener('click', resendMptvVerification);
+// O botão de reenvio já existe no modal e permanece oculto até a tentativa de login
+// retornar especificamente o erro de e-mail ainda não confirmado.
 $('mptvAuthAvatarFile').addEventListener('click', () => pauseMptvChannelMedia());
 $('mptvAuthAvatarFile').addEventListener('change', async e => { try { mptvPendingAvatarData=await readMptvAvatar(e.target.files[0],'mptvAvatarPreview'); } catch(err){mptvAuthMessage(err.message,true);} });
 $('mptvProfileAvatarFile').addEventListener('click', () => pauseMptvChannelMedia());
@@ -2046,21 +2002,41 @@ function isMptvElementVisible(element) {
 function isAnyMptvModalVisible() {
   const selectors = ['#mptvAuthModal.open', '#mptvAdminModal.open', '#tuneModal.open'];
   if (selectors.some(selector => { const el=document.querySelector(selector); return isMptvElementVisible(el); })) return true;
-  // Modal de autenticação do canal pode existir dentro do iframe.
-  try {
-    const doc=$('playerFrame') && $('playerFrame').contentDocument;
-    if (doc) {
-      const candidates=doc.querySelectorAll('[role="dialog"], .modal, .modal-overlay, #loginModal, #authModal');
-      for (const el of candidates) if (isMptvElementVisible(el)) return true;
-    }
-  } catch (_) {}
   return false;
 }
+let mptvOverlayWasVisible = false;
+let mptvTvWasOnBeforeOverlay = false;
 function enforceMptvPauseForOverlays() {
-  const powerButtonVisible=isMptvElementVisible($('tvPowerGate')) || isMptvElementVisible($('tvPowerButton'));
-  if (powerButtonVisible || isAnyMptvModalVisible()) pauseMptvChannelMedia();
+  const modalVisible = isAnyMptvModalVisible();
+  const powerButtonVisible = isMptvElementVisible($('tvPowerGate')) || isMptvElementVisible($('tvPowerButton'));
+  if (modalVisible) {
+    if (!mptvOverlayWasVisible) mptvTvWasOnBeforeOverlay = tvIsOn;
+    mptvOverlayWasVisible = true;
+    pauseMptvChannelMedia();
+    return;
+  }
+  if (mptvOverlayWasVisible) {
+    mptvOverlayWasVisible = false;
+    if (mptvTvWasOnBeforeOverlay) {
+      mptvTvWasOnBeforeOverlay = false;
+      if (isMptvFullscreen()) {
+        setMptvTvOn();
+        // O fechamento do modal é uma interação do usuário; tenta retomar o canal.
+        setTimeout(() => {
+          if (!isAnyMptvModalVisible() && !isMptvElementVisible($('tvPowerGate')) && tvIsOn && isMptvFullscreen()) {
+            startMptvChannelPlaybackWhenReady();
+          }
+        }, 80);
+      } else {
+        // O seletor de arquivos pode encerrar o fullscreen. Nesse caso,
+        // restaura a tela de espera com o botão Ligar TV.
+        setMptvTvOff();
+      }
+    }
+  }
+  if (powerButtonVisible || !tvIsOn || !isMptvFullscreen()) pauseMptvChannelMedia();
 }
-setInterval(enforceMptvPauseForOverlays, 250);
+setInterval(enforceMptvPauseForOverlays, 180);
 document.addEventListener('visibilitychange', enforceMptvPauseForOverlays);
 window.addEventListener('focus', enforceMptvPauseForOverlays);
 
@@ -2231,6 +2207,7 @@ function closeTuneModal() {
   $('tuneModal').classList.remove('open');
   $('channelNumberInput').blur();
   showHud();
+  setTimeout(enforceMptvPauseForOverlays, 0);
 }
 
 function findChannelByNumber(value) {
@@ -2282,6 +2259,11 @@ function suppressLegacyChannelLogin(doc) {
 
   const hideLegacyLoginElements = () => {
     const modal = doc.getElementById('loginOverlayChannel');
+    if (modal) {
+      modal.style.setProperty('display', 'none', 'important');
+      modal.style.setProperty('visibility', 'hidden', 'important');
+      modal.style.setProperty('pointer-events', 'none', 'important');
+    }
     const selector = [
       '#loginButtonChannel', '.loginButtonChannel',
       '[id*="login" i]', '[class*="login" i]',
@@ -2302,8 +2284,13 @@ function suppressLegacyChannelLogin(doc) {
     ].join(',');
 
     doc.querySelectorAll(selector).forEach(el => {
-      // O modal original de autenticação continua funcionando.
-      if (modal && (el === modal || modal.contains(el))) return;
+      // Nenhum controle do modal legado do canal deve permanecer acessível.
+      if (modal && (el === modal || modal.contains(el))) {
+        el.style.setProperty('display', 'none', 'important');
+        el.style.setProperty('visibility', 'hidden', 'important');
+        el.style.setProperty('pointer-events', 'none', 'important');
+        return;
+      }
       const idClass = `${el.id || ''} ${typeof el.className === 'string' ? el.className : ''} ${el.getAttribute('data-auth') || ''} ${el.getAttribute('data-account') || ''}`;
       const labelParts = [
         el.getAttribute('aria-label'), el.getAttribute('title'),
@@ -2657,7 +2644,9 @@ function handleMptvFullscreenChange() {
   if (isMptvFullscreen()) {
     setMptvTvOn();
   } else if (tvIsOn || !document.body.classList.contains('tv-off')) {
-    // Sair da tela cheia desliga a TV, pausa o vídeo e bloqueia novamente o HUD.
+    // Se o seletor de arquivos/modal encerrou o fullscreen, preserva a intenção
+    // de retomar a TV ao fechar o modal; sem fullscreen, o botão Ligar TV reaparece.
+    if (tvIsOn && isAnyMptvModalVisible()) mptvTvWasOnBeforeOverlay = true;
     setMptvTvOff();
   }
 }
