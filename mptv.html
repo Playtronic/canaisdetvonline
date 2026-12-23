@@ -194,6 +194,13 @@
     /* Estado inicial: tela preta e somente o botão Ligar TV interativo. */
     body.tv-off > :not(#tvPowerGate){visibility:hidden!important;pointer-events:none!important}
     body.tv-off #playerFrame{visibility:hidden!important;pointer-events:none!important}
+    /* Modais continuam acessíveis mesmo quando selecionar uma foto encerra o fullscreen. */
+    body.tv-off:has(#mptvAuthModal.open) #mptvAuthModal,
+    body.tv-off:has(#mptvAdminModal.open) #mptvAdminModal,
+    body.tv-off:has(#tuneModal.open) #tuneModal{visibility:visible!important;pointer-events:auto!important}
+    body.tv-off:has(#mptvAuthModal.open) #tvPowerGate,
+    body.tv-off:has(#mptvAdminModal.open) #tvPowerGate,
+    body.tv-off:has(#tuneModal.open) #tvPowerGate{display:none!important}
     #tvPowerGate{
       position:fixed;inset:0;z-index:2147483647;display:none;align-items:center;
       justify-content:center;background:#000;color:#fff;pointer-events:auto;
@@ -289,7 +296,6 @@
         <label for="mptvProfileAvatarFile">Alterar foto (armazenada neste dispositivo)</label><input id="mptvProfileAvatarFile" type="file" accept="image/*">
         <img id="mptvProfileAvatarPreview" alt="Prévia do avatar" style="display:none;width:76px;height:76px;margin:8px auto;border-radius:50%;object-fit:cover">
         <label for="mptvNewPassword">Nova senha (opcional)</label><input id="mptvNewPassword" type="password" autocomplete="new-password" minlength="6" placeholder="Deixe vazio para não alterar">
-        <label for="mptvDeleteConfirmPassword">Senha atual para excluir a conta</label><input id="mptvDeleteConfirmPassword" type="password" autocomplete="current-password" placeholder="Confirme sua senha">
       </div>
       <div id="mptvAuthActions">
         <button id="mptvAuthPrimary" type="button">ENTRAR</button>
@@ -880,12 +886,10 @@ function openMptvAuthModal(mode='login'){
   $('mptvAuthActions').insertAdjacentHTML('beforeend','');
   if(mode==='profile'){
     const u=firebase.auth().currentUser; $('mptvProfileNickname').value=(u&&u.displayName)||'';
-    $('mptvDeleteConfirmPassword').value=''; $('mptvNewPassword').value='';
+    $('mptvNewPassword').value='';
     const av=localStorage.getItem(MPTV_LOCAL_AVATAR_PREFIX+(u&&u.uid||''))||'';
     $('mptvProfileAvatarPreview').src=av; $('mptvProfileAvatarPreview').style.display=av?'block':'none';
-    if(!$('mptvDeleteAccountButton')){const b=document.createElement('button');b.id='mptvDeleteAccountButton';b.type='button';b.className='danger';b.textContent='EXCLUIR CONTA';$('mptvAuthActions').appendChild(b);b.addEventListener('click',deleteMptvOwnAccount);}
-    $('mptvDeleteAccountButton').style.display='block';
-  } else if($('mptvDeleteAccountButton')) $('mptvDeleteAccountButton').style.display='none';
+  }
   mptvPendingAvatarData=''; mptvAuthMessage(''); modal.classList.add('open');
 }
 function closeMptvAuthModal(){ $('mptvAuthModal').classList.remove('open'); }
@@ -941,8 +945,6 @@ async function resendMptvVerification(){
  }catch(e){if(auth.currentUser&&!auth.currentUser.emailVerified){try{await auth.signOut();}catch(_){}}mptvAuthMessage(mptvFriendlyAuthError(e),true);}
 }
 async function requestMptvPasswordReset(){const email=String($('mptvAuthEmail').value||'').trim().toLowerCase();if(!email){mptvAuthMessage('Informe seu e-mail no campo acima.',true);return;}try{await firebase.auth().sendPasswordResetEmail(email);mptvAuthMessage('Se o endereço estiver cadastrado, você receberá um e-mail para redefinir a senha.');}catch(e){mptvAuthMessage(mptvFriendlyAuthError(e),true);}}
-async function deleteMptvOwnAccount(){const user=firebase.auth().currentUser;if(!user)return;const password=$('mptvDeleteConfirmPassword').value;if(!password){mptvAuthMessage('Informe sua senha atual para confirmar a exclusão.',true);return;}if(!confirm('Excluir definitivamente sua conta Playtronic? Esta ação não pode ser desfeita.'))return;try{const credential=firebase.auth.EmailAuthProvider.credential(user.email,password);await user.reauthenticateWithCredential(credential);await firebase.database().ref('users/'+user.uid).remove();localStorage.removeItem(MPTV_LOCAL_AVATAR_PREFIX+user.uid);await user.delete();closeMptvAuthModal();renderMptvAccount(null);alert('Conta excluída.');}catch(e){mptvAuthMessage(mptvFriendlyAuthError(e),true);}}
-
 function renderMptvAccount(user) {
   const login = $('mptvLoginButton');
   const avatar = $('mptvAvatarButton');
@@ -1457,7 +1459,9 @@ $('mptvAuthPassword').insertAdjacentHTML('afterend','<button id="mptvForgotPassw
 $('mptvForgotPassword').addEventListener('click', requestMptvPasswordReset);
 $('mptvForgotPassword').insertAdjacentHTML('afterend','<button id="mptvResendVerification" type="button" style="display:block;margin:7px auto 0;border:0;background:none;color:#8fc4ff;text-decoration:underline;cursor:pointer;font-size:12px">Reenviar e-mail de confirmação</button>');
 $('mptvResendVerification').addEventListener('click', resendMptvVerification);
+$('mptvAuthAvatarFile').addEventListener('click', () => pauseMptvChannelMedia());
 $('mptvAuthAvatarFile').addEventListener('change', async e => { try { mptvPendingAvatarData=await readMptvAvatar(e.target.files[0],'mptvAvatarPreview'); } catch(err){mptvAuthMessage(err.message,true);} });
+$('mptvProfileAvatarFile').addEventListener('click', () => pauseMptvChannelMedia());
 $('mptvProfileAvatarFile').addEventListener('change', async e => { try { await readMptvAvatar(e.target.files[0],'mptvProfileAvatarPreview'); } catch(err){mptvAuthMessage(err.message,true);} });
 document.addEventListener('keydown',e=>{if(e.key==='Escape' && $('mptvAuthModal').classList.contains('open'))closeMptvAuthModal();});
 $('mptvAvatarButton').addEventListener('click', event => {
@@ -2031,6 +2035,34 @@ function pauseMptvChannelMedia() {
     });
   } catch (_) {}
 }
+
+// Qualquer modal visível ou o botão "Ligar TV" visível deve manter o player pausado.
+function isMptvElementVisible(element) {
+  if (!element) return false;
+  const style = getComputedStyle(element);
+  const rect = element.getBoundingClientRect();
+  return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity || 1) > 0 && rect.width > 0 && rect.height > 0;
+}
+function isAnyMptvModalVisible() {
+  const selectors = ['#mptvAuthModal.open', '#mptvAdminModal.open', '#tuneModal.open'];
+  if (selectors.some(selector => { const el=document.querySelector(selector); return isMptvElementVisible(el); })) return true;
+  // Modal de autenticação do canal pode existir dentro do iframe.
+  try {
+    const doc=$('playerFrame') && $('playerFrame').contentDocument;
+    if (doc) {
+      const candidates=doc.querySelectorAll('[role="dialog"], .modal, .modal-overlay, #loginModal, #authModal');
+      for (const el of candidates) if (isMptvElementVisible(el)) return true;
+    }
+  } catch (_) {}
+  return false;
+}
+function enforceMptvPauseForOverlays() {
+  const powerButtonVisible=isMptvElementVisible($('tvPowerGate')) || isMptvElementVisible($('tvPowerButton'));
+  if (powerButtonVisible || isAnyMptvModalVisible()) pauseMptvChannelMedia();
+}
+setInterval(enforceMptvPauseForOverlays, 250);
+document.addEventListener('visibilitychange', enforceMptvPauseForOverlays);
+window.addEventListener('focus', enforceMptvPauseForOverlays);
 
 function setMptvTvOff() {
   tvIsOn = false;
