@@ -341,6 +341,61 @@ let mptvParentAuthUnsubscribe = null;
 let mptvExternalGoogleAuthAvailable = false;
 let mptvExternalGoogleLoginBusy = false;
 let mptvExternalGoogleLoginSequence = 0;
+let mptvExternalGooglePollWake = null;
+let mptvExternalGooglePollController = null;
+
+// A WebView can pause timers while Android opens the external browser.
+// Wake the polling loop immediately when the app/page becomes active again.
+function wakeMptvExternalGooglePoll() {
+  if (typeof mptvExternalGooglePollWake === 'function') {
+    const wake = mptvExternalGooglePollWake;
+    mptvExternalGooglePollWake = null;
+    wake();
+  }
+}
+function waitForMptvExternalGooglePoll(ms) {
+  return new Promise(resolve => {
+    let finished = false;
+    let timer = null;
+    const cleanup = () => {
+      if (timer) clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      document.removeEventListener('resume', onResume);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('pageshow', onFocus);
+      if (mptvExternalGooglePollWake === finish) mptvExternalGooglePollWake = null;
+    };
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      resolve();
+    };
+    const onVisible = () => { if (document.visibilityState !== 'hidden') finish(); };
+    const onResume = () => finish();
+    const onFocus = () => finish();
+    mptvExternalGooglePollWake = finish;
+    document.addEventListener('visibilitychange', onVisible);
+    document.addEventListener('resume', onResume);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('pageshow', onFocus);
+    timer = setTimeout(finish, ms);
+    if (document.visibilityState !== 'hidden') {
+      // Avoid an immediate busy loop; the normal interval remains in effect.
+    }
+  });
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    if (mptvExternalGooglePollController) mptvExternalGooglePollController.abort();
+  } else {
+    wakeMptvExternalGooglePoll();
+  }
+});
+window.addEventListener('focus', wakeMptvExternalGooglePoll);
+window.addEventListener('pageshow', wakeMptvExternalGooglePoll);
+document.addEventListener('resume', wakeMptvExternalGooglePoll);
+
 const MPTV_GOOGLE_LOGIN_BEGIN_URL = 'https://us-central1-playtronic-tv.cloudfunctions.net/beginMptvGoogleLogin';
 const MPTV_GOOGLE_LOGIN_FINISH_POLL_URL = 'https://us-central1-playtronic-tv.cloudfunctions.net/pollMptvGoogleLogin';
 const MPTV_GOOGLE_LOGIN_PAGE_URL = 'https://playtronic.github.io/canaisdetvonline/google-login.html';
@@ -441,26 +496,37 @@ async function startMptvExternalGoogleLogin() {
   mptvExternalGoogleLoginBusy = true;
   const sequence = ++mptvExternalGoogleLoginSequence;
   const loginButton = $('mptvLoginButton');
-  if (loginButton) { loginButton.disabled = true; loginButton.textContent = 'ABRINDO GOOGLE...'; }
+  if (loginButton) { loginButton.disabled = true; loginButton.textContent = 'CONECTANDO...'; }
   const gateButton = $('subscriptionGateButton');
   if (gateButton) { gateButton.disabled = true; gateButton.textContent = 'AGUARDE...'; }
 
   try {
     const beginResponse = await fetch(MPTV_GOOGLE_LOGIN_BEGIN_URL, {
       method: 'POST',
+      mode: 'cors',
+      cache: 'no-store',
+      credentials: 'omit',
       headers: { 'Content-Type': 'application/json' },
       body: '{}'
     });
     const beginData = await beginResponse.json().catch(() => ({}));
     if (!beginResponse.ok || beginData.success !== true || !beginData.sessionId || !beginData.secret) {
-      throw new Error(beginData.error || 'Não foi possível iniciar a autenticação Google.');
+      throw new Error(beginData.error || 'Não foi possível iniciar a autenticação Google (HTTP ' + beginResponse.status + ').');
     }
 
     const loginUrl = new URL(MPTV_GOOGLE_LOGIN_PAGE_URL);
     loginUrl.searchParams.set('sessionId', beginData.sessionId);
     loginUrl.searchParams.set('secret', beginData.secret);
 
-    // O Construct pai recebe o pedido e abre a URL em _system (Chrome/navegador externo).
+    // Start polling before asking Construct to launch Chrome. Android may
+    // background/suspend this WebView immediately after the native call.
+    const pollPromise = pollMptvExternalGoogleLogin(
+      beginData.sessionId,
+      beginData.secret,
+      sequence,
+      Number(beginData.expiresAtMs) || (Date.now() + 10 * 60 * 1000)
+    );
+
     window.parent.postMessage({
       source: MPTV_BRIDGE_SOURCE,
       version: MPTV_BRIDGE_VERSION,
@@ -468,13 +534,14 @@ async function startMptvExternalGoogleLogin() {
       url: loginUrl.toString()
     }, '*');
 
-    console.log('[MPTV AUTH] Navegador externo solicitado; aguardando confirmação Firebase.');
-    await pollMptvExternalGoogleLogin(beginData.sessionId, beginData.secret, sequence);
+    console.log('[MPTV AUTH] Navegador externo solicitado. O resultado será resgatado quando o app voltar ao primeiro plano.');
+    await pollPromise;
     return true;
   } catch (error) {
     console.error('[MPTV AUTH] Falha no login Google externo:', error);
     if (sequence === mptvExternalGoogleLoginSequence) {
       mptvExternalGoogleLoginBusy = false;
+      wakeMptvExternalGooglePoll();
       if (loginButton) { loginButton.disabled = false; loginButton.textContent = 'FAZER LOGIN'; }
       if (gateButton) { gateButton.disabled = false; gateButton.textContent = 'ASSINAR'; }
       alert('Não foi possível entrar com o Google: ' + (error.message || 'Erro desconhecido.'));
@@ -483,17 +550,23 @@ async function startMptvExternalGoogleLogin() {
   }
 }
 
-async function pollMptvExternalGoogleLogin(sessionId, secret, sequence) {
-  const expiresAt = Date.now() + 10 * 60 * 1000;
+async function pollMptvExternalGoogleLogin(sessionId, secret, sequence, expiresAt) {
   let networkFailures = 0;
   let lastNetworkError = '';
+  let successfulTokenExchange = false;
 
   while (Date.now() < expiresAt && sequence === mptvExternalGoogleLoginSequence) {
-    const waitMs = Math.min(5000, 1500 + networkFailures * 500);
-    await new Promise(resolve => setTimeout(resolve, waitMs));
-    if (sequence !== mptvExternalGoogleLoginSequence) return;
+    // Do not burn requests while Android keeps the app in background.
+    // visibility/focus/resume wakes this wait as soon as the user returns.
+    if (document.visibilityState === 'hidden') {
+      await waitForMptvExternalGooglePoll(30000);
+      continue;
+    }
 
     let response;
+    const pollController = new AbortController();
+    mptvExternalGooglePollController = pollController;
+    const pollTimeout = setTimeout(() => pollController.abort(), 15000);
     try {
       response = await fetch(MPTV_GOOGLE_LOGIN_FINISH_POLL_URL, {
         method: 'POST',
@@ -501,66 +574,83 @@ async function pollMptvExternalGoogleLogin(sessionId, secret, sequence) {
         cache: 'no-store',
         credentials: 'omit',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId, secret })
+        body: JSON.stringify({ sessionId, secret }),
+        signal: pollController.signal
       });
     } catch (error) {
-      // O Android pode suspender a WebView enquanto o Chrome externo está aberto.
-      // Uma falha de rede isolada não encerra o login: a consulta é repetida.
       networkFailures++;
       lastNetworkError = error && error.message ? error.message : String(error);
-      console.warn('[MPTV AUTH] Falha temporária no polling; tentando novamente:', lastNetworkError);
+      console.warn('[MPTV AUTH] Polling interrompido/suspenso; será retomado quando o app voltar:', lastNetworkError);
+      await waitForMptvExternalGooglePoll(Math.min(8000, 1000 + networkFailures * 700));
       continue;
+    } finally {
+      clearTimeout(pollTimeout);
+      if (mptvExternalGooglePollController === pollController) mptvExternalGooglePollController = null;
     }
 
     const data = await response.json().catch(() => ({}));
     if (response.status === 404 || response.status === 410) {
-      throw new Error(data.error || 'A sessão de login expirou. Tente novamente.');
+      throw new Error(data.error || 'A sessão de login expirou. Inicie novamente.');
     }
     if (response.status === 429 || response.status >= 500) {
       networkFailures++;
       lastNetworkError = 'Servidor temporariamente indisponível (HTTP ' + response.status + ').';
-      console.warn('[MPTV AUTH] ' + lastNetworkError + ' Nova tentativa automática.');
+      console.warn('[MPTV AUTH] ' + lastNetworkError);
+      await waitForMptvExternalGooglePoll(Math.min(8000, 1200 + networkFailures * 800));
       continue;
     }
     if (!response.ok || data.success !== true) {
-      throw new Error(data.error || 'Falha ao consultar o login Google (HTTP ' + response.status + ').');
+      throw new Error(data.error || 'Falha ao consultar autenticação Google (HTTP ' + response.status + ').');
     }
 
     networkFailures = 0;
     lastNetworkError = '';
-    if (data.status === 'pending') continue;
+
+    if (data.status === 'pending') {
+      await waitForMptvExternalGooglePoll(1800);
+      continue;
+    }
 
     if (data.status === 'ready' && data.customToken) {
       try {
         await firebase.auth().signInWithCustomToken(data.customToken);
+        const authenticatedUser = firebase.auth().currentUser;
+        if (!authenticatedUser) throw new Error('O Firebase não confirmou a sessão no aplicativo.');
+        await authenticatedUser.getIdToken(true);
+        successfulTokenExchange = true;
       } catch (error) {
         const message = String(error && (error.code || error.message) || error);
         if ((error && error.code === 'auth/network-request-failed') || /failed to fetch|network|timeout/i.test(message)) {
           networkFailures++;
           lastNetworkError = message;
-          console.warn('[MPTV AUTH] A sessão foi aprovada, mas a troca do token falhou temporariamente. Tentando novamente.');
+          console.warn('[MPTV AUTH] Token recebido; troca Firebase aguardando rede/app ativo:', message);
+          await waitForMptvExternalGooglePoll(Math.min(8000, 1200 + networkFailures * 800));
           continue;
         }
         throw error;
       }
 
-      console.log('[MPTV AUTH] Login Google concluído no Firebase do MPTV.');
-      mptvExternalGoogleLoginBusy = false;
-      const loginButton = $('mptvLoginButton');
-      const gateButton = $('subscriptionGateButton');
-      if (loginButton) { loginButton.disabled = false; loginButton.textContent = 'FAZER LOGIN'; }
-      if (gateButton) { gateButton.disabled = false; gateButton.textContent = 'ASSINAR'; }
-      return;
+      if (successfulTokenExchange) {
+        console.log('[MPTV AUTH] Login Google aplicado ao Firebase do aplicativo.');
+        mptvExternalGoogleLoginBusy = false;
+        const loginButton = $('mptvLoginButton');
+        const gateButton = $('subscriptionGateButton');
+        renderMptvAccount(firebase.auth().currentUser);
+        refreshMptvSubscription(firebase.auth().currentUser);
+        if (loginButton) { loginButton.disabled = false; loginButton.textContent = 'FAZER LOGIN'; }
+        if (gateButton) { gateButton.disabled = false; gateButton.textContent = 'ASSINAR'; }
+        wakeMptvExternalGooglePoll();
+        return;
+      }
     }
 
     throw new Error('O servidor retornou um estado de autenticação inesperado.');
   }
 
   if (sequence !== mptvExternalGoogleLoginSequence) return;
-  throw new Error('Tempo limite de autenticação excedido. ' +
-    (lastNetworkError ? 'Última falha de comunicação: ' + lastNetworkError : 'Abra o login novamente.'));
+  throw new Error('O navegador concluiu ou não confirmou a autenticação, mas o aplicativo não recebeu a confirmação dentro do prazo. ' +
+    (lastNetworkError ? 'Última falha: ' + lastNetworkError : 'A sessão ainda aparece como pendente no servidor.'));
 }
-
 function openExistingChannelLogin() {
   if (mptvExternalGoogleAuthAvailable) { startMptvExternalGoogleLogin(); return true; }
   const button = $('subscriptionGateButton');
