@@ -942,7 +942,7 @@ async function performMptvAuthPrimary(){
    await user.updateProfile({displayName:nickname});
    const file=$('mptvProfileAvatarFile').files[0];if(file){const avatar=await readMptvAvatar(file,'mptvProfileAvatarPreview');localStorage.setItem(MPTV_LOCAL_AVATAR_PREFIX+user.uid,avatar);}
    const newPass=$('mptvNewPassword').value;if(newPass){if(newPass.length<6)throw new Error('A nova senha precisa ter pelo menos 6 caracteres.');await user.updatePassword(newPass);}
-   await firebase.database().ref('users/'+user.uid+'/profile').update({nickname,updatedAt:firebase.database.ServerValue.TIMESTAMP});renderMptvAccount(user);mptvAuthMessage('Configurações atualizadas.');return;
+   await firebase.database().ref('users/'+user.uid+'/profile').update({nickname,updatedAt:firebase.database.ServerValue.TIMESTAMP});renderMptvAccount(user);closeMptvAuthModal();return;
   }
   if(!email||!password)throw new Error('Informe e-mail e senha.');
   const cred=await auth.signInWithEmailAndPassword(email,password);await cred.user.reload();
@@ -1491,7 +1491,13 @@ function attachMptvPlayerAuthenticationObserver() {
 // inclusive quando #subscriptionGate cobre o iframe.
 $('mptvLoginButton').addEventListener('click', () => openMptvAuthModal('login'));
 $('mptvAuthClose').addEventListener('click', closeMptvAuthModal);
-$('mptvAuthModal').addEventListener('click', e => { if(e.target === $('mptvAuthModal')) closeMptvAuthModal(); });
+// Fecha o modal ao tocar/clicar no fundo, fora do card de conteúdo.
+const mptvAuthModal = $('mptvAuthModal');
+const closeAuthOnOutside = event => {
+  if (event.target === mptvAuthModal) closeMptvAuthModal();
+};
+mptvAuthModal.addEventListener('pointerdown', closeAuthOnOutside);
+mptvAuthModal.addEventListener('click', closeAuthOnOutside);
 $('mptvAuthPrimary').addEventListener('click', performMptvAuthPrimary);
 $('mptvAuthSecondary').addEventListener('click', () => { if(mptvAuthMode==='register') openMptvAuthModal('login'); else openMptvAuthModal('register'); });
 $('mptvResendVerificationButton').addEventListener('click', resendMptvVerification);
