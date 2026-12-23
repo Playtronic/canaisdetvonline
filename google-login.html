@@ -7,11 +7,14 @@
   <meta http-equiv="Cache-Control" content="no-store">
   <title>Entrar no MPTV</title>
   <style>
-    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#111722;color:#fff;font-family:Arial,sans-serif;padding:24px}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;background:#111722;color:#fff;font-family:Arial,sans-serif;padding:24px}
     main{width:min(440px,100%);padding:30px 24px;background:#1b2432;border:1px solid #34445e;border-radius:18px;text-align:center;box-shadow:0 18px 60px #0008}
-    h1{font-size:24px;margin:0 0 12px}p{color:#c6cedb;line-height:1.5;margin:0 0 22px}
-    button{width:100%;min-height:52px;border:0;border-radius:10px;background:#1877d2;color:#fff;font-size:16px;font-weight:800;cursor:pointer}
-    button:disabled{opacity:.55;cursor:wait}#status{font-size:14px;min-height:44px;margin-top:18px;color:#f4d36b;overflow-wrap:anywhere}
+    h1{font-size:24px;margin:0 0 12px}
+    p{color:#c6cedb;line-height:1.5;margin:0 0 22px}
+    #googleButton{width:100%;min-height:48px;display:flex;justify-content:center;align-items:center}
+    #googleButton.busy{pointer-events:none;opacity:.55}
+    #status{font-size:14px;min-height:44px;margin-top:18px;color:#f4d36b;overflow-wrap:anywhere}
   </style>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
@@ -20,11 +23,12 @@
 <main>
   <h1>Entrar no MPTV</h1>
   <p>Faça login com a mesma conta Google usada no MPTV. Depois, volte ao aplicativo.</p>
-  <button id="googleLogin" type="button">CONTINUAR COM GOOGLE</button>
+  <div id="googleButton" aria-label="Continuar com Google"></div>
   <div id="status" role="status" aria-live="polite">Preparando autenticação segura…</div>
 </main>
 <script>
 'use strict';
+
 const firebaseConfig = {
   apiKey: "AIzaSyAfD0QOlAVb50612u6siwCxzfZfGmgEB2E",
   authDomain: "playtronic-tv.firebaseapp.com",
@@ -35,73 +39,173 @@ const firebaseConfig = {
   measurementId: "G-1QRKY0NN0W",
   databaseURL: "https://playtronic-tv-default-rtdb.firebaseio.com"
 };
+
+// OAuth 2.0 Client ID do tipo Aplicativo da Web do projeto playtronic-tv.
+const GOOGLE_WEB_CLIENT_ID = '272337341020-0m5dk48e93cp4uojdmilgg34k3iatbej.apps.googleusercontent.com';
+const FINISH_URL = 'https://us-central1-playtronic-tv.cloudfunctions.net/finishMptvGoogleLogin';
+
 if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const params = new URLSearchParams(location.search);
 const sessionId = params.get('sessionId') || '';
 const secret = params.get('secret') || '';
-const finishUrl = 'https://us-central1-playtronic-tv.cloudfunctions.net/finishMptvGoogleLogin';
-const button = document.getElementById('googleLogin');
+const googleButton = document.getElementById('googleButton');
 const statusBox = document.getElementById('status');
-let finishing = false;
+let loginBusy = false;
+let loginFinished = false;
 
 function setStatus(message, error) {
   statusBox.textContent = message;
   statusBox.style.color = error ? '#ff9696' : '#f4d36b';
 }
+function setBusy(value) {
+  googleButton.classList.toggle('busy', !!value);
+}
 function validSession() {
   return /^[0-9a-f-]{36}$/i.test(sessionId) && /^[0-9a-f]{64}$/i.test(secret);
 }
-async function finishLogin(user) {
-  if (finishing || !user) return;
-  if (!validSession()) throw new Error('Sessão de login inválida. Volte ao MPTV e tente novamente.');
-  const providerIds = (user.providerData || []).map(p => p.providerId);
-  if (!providerIds.includes('google.com')) throw new Error('Entre usando uma conta Google.');
-  finishing = true;
-  button.disabled = true;
-  setStatus('Validando a conta Google…');
-  const idToken = await user.getIdToken(true);
-  const response = await fetch(finishUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
-    body: JSON.stringify({ sessionId, secret })
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+function loadGoogleIdentityServices() {
+  return new Promise((resolve, reject) => {
+    if (window.google && window.google.accounts && window.google.accounts.id) {
+      resolve();
+      return;
+    }
+    const script = document.createElement('script');
+    let settled = false;
+    const timeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error('O serviço de login do Google demorou para carregar. Verifique a conexão e tente novamente.'));
+    }, 15000);
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      if (window.google && window.google.accounts && window.google.accounts.id) resolve();
+      else reject(new Error('O Google carregou sem disponibilizar o serviço de autenticação.'));
+    };
+    script.onerror = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      reject(new Error('Não foi possível carregar accounts.google.com.'));
+    };
+    document.head.appendChild(script);
   });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok || result.success !== true) throw new Error(result.error || 'Não foi possível concluir o login.');
-  try { history.replaceState({}, document.title, location.pathname); } catch (_) {}
-  setStatus('Login concluído! Volte ao aplicativo MPTV.');
-  button.textContent = 'LOGIN CONCLUÍDO';
 }
 
-button.addEventListener('click', async () => {
-  if (!validSession()) { setStatus('Link de autenticação inválido ou expirado. Volte ao MPTV.', true); button.disabled = true; return; }
-  button.disabled = true;
-  setStatus('Abrindo a autenticação do Google…');
+async function postFinishWithRetry(idToken) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    try {
+      const response = await fetch(FINISH_URL, {
+        method: 'POST',
+        mode: 'cors',
+        cache: 'no-store',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + idToken
+        },
+        body: JSON.stringify({ sessionId, secret })
+      });
+      const raw = await response.text();
+      let result = {};
+      try { result = raw ? JSON.parse(raw) : {}; } catch (_) {}
+      if (response.ok && result.success === true && result.status === 'ready') return result;
+      const message = result.error || ('O servidor respondeu HTTP ' + response.status + '.');
+      if (response.status >= 500 && attempt < 4) {
+        lastError = new Error(message);
+        await wait(attempt * 900);
+        continue;
+      }
+      throw new Error(message);
+    } catch (error) {
+      lastError = error;
+      const isNetworkError = error instanceof TypeError || /failed to fetch|network|timeout/i.test(String(error.message || ''));
+      if (!isNetworkError || attempt === 4) break;
+      await wait(attempt * 900);
+    }
+  }
+  throw new Error('O Google reconheceu a conta, mas não foi possível confirmar o login no MPTV. ' +
+    (lastError && lastError.message ? lastError.message : 'Verifique a conexão e tente novamente.'));
+}
+
+async function finishLogin(user) {
+  if (!user) throw new Error('O Firebase não recebeu a conta Google.');
+  const providerIds = (user.providerData || []).map(item => item.providerId);
+  if (!providerIds.includes('google.com')) throw new Error('A conta autenticada não está vinculada ao Google.');
+  setStatus('Conta Google reconhecida. Confirmando o acesso ao MPTV…');
+  const firebaseIdToken = await user.getIdToken(true);
+  await postFinishWithRetry(firebaseIdToken);
+  loginFinished = true;
+  try { history.replaceState({}, document.title, location.pathname); } catch (_) {}
+  setBusy(true);
+  setStatus('Login concluído! Volte ao aplicativo MPTV.');
+}
+
+async function handleGoogleCredential(response) {
+  if (loginBusy || loginFinished) return;
+  if (!response || !response.credential) {
+    setStatus('O Google não retornou uma credencial. Toque no botão e tente novamente.', true);
+    return;
+  }
+
+  loginBusy = true;
+  setBusy(true);
+  setStatus('Autenticando sua conta no MPTV…');
   try {
-    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
-    const provider = new firebase.auth.GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
-    await auth.signInWithRedirect(provider);
+    // Não usa redirect nem sessionStorage. A credencial é trocada diretamente
+    // nesta página e encaminhada ao Firebase do projeto MPTV.
+    await auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+    const googleCredential = firebase.auth.GoogleAuthProvider.credential(response.credential);
+    const signInResult = await auth.signInWithCredential(googleCredential);
+    await finishLogin(signInResult.user);
   } catch (error) {
     console.error('[MPTV GOOGLE WEB]', error);
-    button.disabled = false;
-    setStatus(error.message || 'Não foi possível abrir o Google.', true);
+    loginBusy = false;
+    setBusy(false);
+    setStatus(error.message || 'Não foi possível concluir a autenticação Google.', true);
   }
-});
+}
 
 (async function initialize() {
-  if (!validSession()) { setStatus('Sessão inválida. Volte ao aplicativo e inicie novamente.', true); button.disabled = true; return; }
+  if (!validSession()) {
+    setStatus('Sessão inválida ou expirada. Volte ao MPTV e inicie um novo login.', true);
+    return;
+  }
   try {
-    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
-    const redirectResult = await auth.getRedirectResult();
-    const user = (redirectResult && redirectResult.user) || auth.currentUser;
-    if (user) await finishLogin(user);
-    else setStatus('Toque no botão para entrar com o Google.');
+    setStatus('Carregando o login seguro do Google…');
+    await loadGoogleIdentityServices();
+    google.accounts.id.initialize({
+      client_id: GOOGLE_WEB_CLIENT_ID,
+      callback: handleGoogleCredential,
+      ux_mode: 'popup',
+      auto_select: false,
+      cancel_on_tap_outside: false,
+      context: 'signin'
+    });
+    const width = Math.min(392, Math.max(240, window.innerWidth - 48));
+    google.accounts.id.renderButton(googleButton, {
+      type: 'standard',
+      theme: 'filled_blue',
+      size: 'large',
+      text: 'continue_with',
+      shape: 'rectangular',
+      logo_alignment: 'left',
+      width
+    });
+    setStatus('Toque no botão para entrar com sua conta Google.');
   } catch (error) {
-    console.error('[MPTV GOOGLE WEB]', error);
-    finishing = false;
-    button.disabled = false;
-    setStatus(error.message || 'Falha ao concluir a autenticação.', true);
+    console.error('[MPTV GOOGLE WEB] Falha ao preparar Google Identity Services:', error);
+    setStatus(error.message || 'Não foi possível preparar o login Google.', true);
   }
 })();
 </script>
