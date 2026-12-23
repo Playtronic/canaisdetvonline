@@ -485,26 +485,65 @@ async function startMptvExternalGoogleLogin() {
 
 async function pollMptvExternalGoogleLogin(sessionId, secret, sequence) {
   const expiresAt = Date.now() + 10 * 60 * 1000;
+  let networkFailures = 0;
+  let lastNetworkError = '';
+
   while (Date.now() < expiresAt && sequence === mptvExternalGoogleLoginSequence) {
-    await new Promise(resolve => setTimeout(resolve, 1800));
+    const waitMs = Math.min(5000, 1500 + networkFailures * 500);
+    await new Promise(resolve => setTimeout(resolve, waitMs));
     if (sequence !== mptvExternalGoogleLoginSequence) return;
 
-    const response = await fetch(MPTV_GOOGLE_LOGIN_FINISH_POLL_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId, secret })
-    });
+    let response;
+    try {
+      response = await fetch(MPTV_GOOGLE_LOGIN_FINISH_POLL_URL, {
+        method: 'POST',
+        mode: 'cors',
+        cache: 'no-store',
+        credentials: 'omit',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId, secret })
+      });
+    } catch (error) {
+      // O Android pode suspender a WebView enquanto o Chrome externo está aberto.
+      // Uma falha de rede isolada não encerra o login: a consulta é repetida.
+      networkFailures++;
+      lastNetworkError = error && error.message ? error.message : String(error);
+      console.warn('[MPTV AUTH] Falha temporária no polling; tentando novamente:', lastNetworkError);
+      continue;
+    }
+
     const data = await response.json().catch(() => ({}));
     if (response.status === 404 || response.status === 410) {
       throw new Error(data.error || 'A sessão de login expirou. Tente novamente.');
     }
+    if (response.status === 429 || response.status >= 500) {
+      networkFailures++;
+      lastNetworkError = 'Servidor temporariamente indisponível (HTTP ' + response.status + ').';
+      console.warn('[MPTV AUTH] ' + lastNetworkError + ' Nova tentativa automática.');
+      continue;
+    }
     if (!response.ok || data.success !== true) {
-      throw new Error(data.error || 'Não foi possível confirmar o login Google.');
+      throw new Error(data.error || 'Falha ao consultar o login Google (HTTP ' + response.status + ').');
     }
 
+    networkFailures = 0;
+    lastNetworkError = '';
     if (data.status === 'pending') continue;
+
     if (data.status === 'ready' && data.customToken) {
-      await firebase.auth().signInWithCustomToken(data.customToken);
+      try {
+        await firebase.auth().signInWithCustomToken(data.customToken);
+      } catch (error) {
+        const message = String(error && (error.code || error.message) || error);
+        if ((error && error.code === 'auth/network-request-failed') || /failed to fetch|network|timeout/i.test(message)) {
+          networkFailures++;
+          lastNetworkError = message;
+          console.warn('[MPTV AUTH] A sessão foi aprovada, mas a troca do token falhou temporariamente. Tentando novamente.');
+          continue;
+        }
+        throw error;
+      }
+
       console.log('[MPTV AUTH] Login Google concluído no Firebase do MPTV.');
       mptvExternalGoogleLoginBusy = false;
       const loginButton = $('mptvLoginButton');
@@ -513,8 +552,13 @@ async function pollMptvExternalGoogleLogin(sessionId, secret, sequence) {
       if (gateButton) { gateButton.disabled = false; gateButton.textContent = 'ASSINAR'; }
       return;
     }
+
+    throw new Error('O servidor retornou um estado de autenticação inesperado.');
   }
-  throw new Error('Tempo limite de autenticação excedido. Abra o login novamente.');
+
+  if (sequence !== mptvExternalGoogleLoginSequence) return;
+  throw new Error('Tempo limite de autenticação excedido. ' +
+    (lastNetworkError ? 'Última falha de comunicação: ' + lastNetworkError : 'Abra o login novamente.'));
 }
 
 function openExistingChannelLogin() {
