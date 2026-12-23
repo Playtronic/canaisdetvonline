@@ -19,11 +19,11 @@
     #subscriptionGateButton:disabled{opacity:.65;cursor:wait}
 
     /* Conta MPTV: pertence à moldura principal, não ao iframe do canal. */
-    #mptvAccountControl{display:flex!important;position:fixed!important;z-index:2147483004!important;top:14px!important;left:auto!important;right:16px!important;bottom:auto!important;margin:0!important;align-items:center;justify-content:flex-end;gap:10px;pointer-events:auto;transform:none!important;translate:none!important;width:max-content!important;max-width:calc(100vw - 32px)!important;opacity:0;transition:opacity .25s ease}
+    #mptvAccountControl{display:flex!important;position:fixed!important;z-index:2147483015!important;top:14px!important;left:auto!important;right:16px!important;bottom:auto!important;margin:0!important;align-items:center;justify-content:flex-end;gap:10px;pointer-events:auto;transform:none!important;translate:none!important;width:max-content!important;max-width:calc(100vw - 32px)!important;opacity:0;transition:opacity .25s ease}
     #mptvLoginButton{border:1px solid rgba(255,255,255,.35);border-radius:9px;background:#176fc1;color:#fff;padding:10px 14px;min-height:42px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.45)}
     #mptvAvatarButton{display:none;width:44px;height:44px;padding:0;border:2px solid #55a3fc;border-radius:50%;overflow:hidden;background:#252d3a;color:#fff;font-size:17px;font-weight:800;cursor:pointer;align-items:center;justify-content:center;box-shadow:0 3px 14px rgba(0,0,0,.55)}
     #mptvAvatarButton img{display:none;width:100%;height:100%;object-fit:cover}
-    #mptvAccountMenu{display:none;position:absolute;top:52px;right:0;min-width:210px;max-width:min(280px,85vw);padding:13px;background:rgba(20,24,32,.98);border:1px solid rgba(85,163,252,.75);border-radius:11px;box-shadow:0 8px 26px rgba(0,0,0,.65);color:#fff;text-align:left}
+    #mptvAccountMenu{display:none;position:absolute;top:auto;bottom:52px;right:0;min-width:210px;max-width:min(280px,85vw);padding:13px;background:rgba(20,24,32,.98);border:1px solid rgba(85,163,252,.75);border-radius:11px;box-shadow:0 8px 26px rgba(0,0,0,.65);color:#fff;text-align:left}
     #mptvAccountName{font-size:13px;font-weight:800;overflow-wrap:anywhere;margin-bottom:4px}
     #mptvAccountEmail{font-size:11px;color:#c5cbd5;overflow-wrap:anywhere;margin-bottom:12px}
     #mptvLogoutButton{width:100%;border:0;border-radius:7px;background:#c0392b;color:#fff;padding:10px;font-size:13px;font-weight:800;cursor:pointer}
@@ -66,6 +66,22 @@
     @media(max-width:560px){#mptvLoginButton{padding:9px 11px;font-size:12px}#mptvAvatarButton{width:40px;height:40px}}
 
     @media(max-width:560px){#subscriptionGate{padding:18px}#subscriptionGateCard{width:min(440px,94vw);gap:12px}#subscriptionGateMessage{font-size:clamp(14px,4vw,18px);line-height:1.3}#subscriptionGateButton{min-width:160px;min-height:52px;padding:12px 24px;font-size:17px}}
+
+    /* O menu da conta fica acima dos controles de canal e captura a interação. */
+    #mptvAccountMenu{z-index:2147483016!important;max-height:min(70vh,520px);overflow:auto}
+    body.account-menu-open #nextChannel,body.account-menu-open #previousChannel{pointer-events:none!important;opacity:.45!important}
+    /* Ajuste dinâmico à área útil quando o teclado virtual é aberto. */
+    #mptvAuthModal,#mptvAdminModal,#tuneModal{scroll-padding-bottom:24px}
+    @media(max-width:700px){
+      body.virtual-keyboard-open #mptvAuthModal,
+      body.virtual-keyboard-open #mptvAdminModal,
+      body.virtual-keyboard-open #tuneModal{align-items:flex-start!important;padding-top:8px!important;padding-bottom:8px!important}
+      body.virtual-keyboard-open #mptvAuthCard,
+      body.virtual-keyboard-open #mptvAdminDialog,
+      body.virtual-keyboard-open #tuneDialog{max-height:calc(var(--mptv-visual-height,100dvh) - 16px)!important;overflow-y:auto!important}
+    }
+    body.subscription-locked #subscriptionGate{z-index:2147483007}
+    body.subscription-locked.hud-visible #mptvAccountControl{opacity:1!important;pointer-events:auto!important}
     #channelLabel{position:fixed;z-index:2147483008;top:14px;left:50%;transform:translateX(-50%);color:#ddc976;font-size:27px;font-weight:800;letter-spacing:.8px;text-align:center;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.95);opacity:0;pointer-events:none;transition:opacity .25s}
     #channelCreatorEmail{position:fixed;z-index:2147483003;right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));max-width:min(48vw,420px);color:#f4d44d;font-size:12px;font-weight:500;letter-spacing:.15px;text-align:right;text-decoration:none;text-shadow:0 1px 4px rgba(0,0,0,.95);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility .25s ease;overflow-wrap:anywhere}
     body.hud-visible #channelCreatorEmail{opacity:.88;visibility:visible;pointer-events:auto}
@@ -1452,7 +1468,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape' && $('mptvAuthModal'
 $('mptvAvatarButton').addEventListener('click', event => {
   event.stopPropagation();
   const menu = $('mptvAccountMenu');
-  menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+  const opening = menu.style.display !== 'block';
+  menu.style.display = opening ? 'block' : 'none';
+  document.body.classList.toggle('account-menu-open', opening);
+  if (opening) {
+    clearTimeout(hudTimer);
+    document.body.classList.add('hud-visible');
+    setMptvAccountHudVisibility(true);
+  }
 });
 
 $('mptvAdminButton').addEventListener('click', openMptvAdminModal);
@@ -1469,7 +1492,10 @@ $('mptvLogoutButton').addEventListener('click', async () => {
   catch (error) { console.error('[MPTV AUTH] Falha ao desconectar:', error); }
 });
 document.addEventListener('click', event => {
-  if (!event.target.closest('#mptvAccountControl')) $('mptvAccountMenu').style.display = 'none';
+  if (!event.target.closest('#mptvAccountControl')) {
+    $('mptvAccountMenu').style.display = 'none';
+    document.body.classList.remove('account-menu-open');
+  }
 });
 
 try {
@@ -1696,7 +1722,7 @@ function countBroadcastOnlineUsers(viewers) {
 }
 
 function updateBroadcastOnlineCount() {
-  $('broadcastOnlineCount').textContent = String(countBroadcastOnlineUsers(broadcastOnlineLastValue));
+  $('broadcastOnlineCount').textContent = String(Math.max(1, countBroadcastOnlineUsers(broadcastOnlineLastValue)));
 }
 
 function detachBroadcastOnlineListener() {
@@ -2204,6 +2230,18 @@ async function turnOnMptvTv(event) {
   button.disabled = false;
 }
 
+const subscriptionHudObserver = new MutationObserver(() => {
+  const gate = $('subscriptionGate');
+  const locked = !!gate && gate.classList.contains('visible');
+  document.body.classList.toggle('subscription-locked', locked);
+  if (locked && tvIsOn && isMptvFullscreen()) {
+    clearTimeout(hudTimer);
+    document.body.classList.add('hud-visible');
+    setMptvAccountHudVisibility(true);
+  }
+});
+if ($('subscriptionGate')) subscriptionHudObserver.observe($('subscriptionGate'), {attributes:true,attributeFilter:['class']});
+
 function showHud() {
   if (!tvIsOn || !isMptvFullscreen()) {
     document.body.classList.remove('hud-visible');
@@ -2697,6 +2735,39 @@ window.addEventListener('pagehide', () => {
 // Retoma sessão pendente se o WebView tiver sido recriado pelo Android.
 setTimeout(resumeMptvExternalGoogleLoginFromStorage, 0);
 loadChannels();
+
+// Teclado virtual: usa a altura visual real e mantém o campo focado visível.
+(function installVirtualKeyboardSupport(){
+  const vv = window.visualViewport;
+  const update = () => {
+    const height = vv ? vv.height : window.innerHeight;
+    const keyboardOpen = !!vv && (window.innerHeight - vv.height - vv.offsetTop > 120);
+    document.documentElement.style.setProperty('--mptv-visual-height', Math.max(220,height) + 'px');
+    document.body.classList.toggle('virtual-keyboard-open', keyboardOpen);
+    if (keyboardOpen) {
+      const active = document.activeElement;
+      if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) {
+        requestAnimationFrame(() => {
+          const modal = active.closest('#mptvAuthCard,#mptvAdminDialog,#tuneDialog');
+          if (modal) {
+            const r = active.getBoundingClientRect();
+            const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+            if (r.bottom > bottom - 18 || r.top < 8) {
+              active.scrollIntoView({block:'center',behavior:'smooth'});
+            }
+          }
+        });
+      }
+    }
+  };
+  if (vv) { vv.addEventListener('resize',update); vv.addEventListener('scroll',update); }
+  document.addEventListener('focusin', event => {
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) setTimeout(update,80);
+  });
+  document.addEventListener('focusout', () => setTimeout(update,180));
+  window.addEventListener('resize',update);
+  update();
+})();
 </script>
 </body>
 </html>
