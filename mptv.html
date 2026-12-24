@@ -281,6 +281,24 @@
     body.premium-blocked #mptvAccountControl{z-index:2147483015!important}
     body.premium-blocked #mptvAccountMenu{z-index:2147483016!important}
     body.account-menu-open #channelControls{z-index:2147483012!important}
+
+    /* Modal Premium: camada superior real, independente do iframe e responsiva. */
+    #mptvSubscriptionModal{position:fixed!important;inset:0!important;z-index:2147483647!important;display:none!important;align-items:center!important;justify-content:center!important;padding:clamp(10px,3vw,28px)!important;background:rgba(0,0,0,.88)!important;backdrop-filter:blur(7px);overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+    #mptvSubscriptionModal.open{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+    #mptvSubscriptionDialog{position:relative!important;display:flex;flex-direction:column;gap:14px;width:min(520px,100%)!important;max-height:min(92dvh,850px);overflow-y:auto;overscroll-behavior:contain;margin:auto;padding:clamp(20px,4vw,30px);border:1px solid rgba(85,163,252,.8);border-radius:18px;background:#171d28;color:#fff;text-align:left;box-shadow:0 22px 90px rgba(0,0,0,.85)}
+    #mptvSubscriptionClose{position:absolute;top:12px;right:12px;width:38px;height:38px;border:1px solid #586273;border-radius:9px;background:#2b3340;color:#fff;font-size:25px;line-height:1;cursor:pointer}
+    #mptvSubscriptionTitle{margin:0;padding-right:45px;color:#fff;font-size:clamp(22px,5vw,29px)}
+    #mptvSubscriptionDialog>p{margin:0;color:#c7ced9;font-size:14px;line-height:1.45}
+    #mptvSubscriptionPlans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0}
+    .mptv-sub-plan{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:82px;padding:13px;border:1px solid #465367;border-radius:11px;background:#222c3b;color:#fff;text-align:left;cursor:pointer}
+    .mptv-sub-plan[aria-pressed="true"]{border:2px solid #55a3fc;background:#17375b;box-shadow:0 0 0 2px rgba(85,163,252,.18)}
+    .mptv-sub-plan strong{font-size:15px;line-height:1.3}.mptv-sub-plan span{color:#c7ced9;font-size:12px;line-height:1.35}
+    #mptvSubscriptionContinue{width:100%;min-height:50px;padding:13px 16px;border:0;border-radius:10px;background:#287bd0;color:#fff;font-size:14px;font-weight:900;cursor:pointer}
+    #mptvSubscriptionContinue:active{transform:scale(.99)}
+    #mptvSubscriptionNotice{min-height:18px!important;color:#ffd36a!important;font-size:12px!important;overflow-wrap:anywhere}
+    @media(max-width:420px){#mptvSubscriptionPlans{grid-template-columns:1fr}.mptv-sub-plan{min-height:68px}#mptvSubscriptionDialog{max-height:94dvh}}
+    @media(max-height:560px){#mptvSubscriptionModal{align-items:flex-start!important}#mptvSubscriptionDialog{max-height:96dvh}}
+
 </style>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
@@ -931,17 +949,14 @@ function openMptvExclusiveModal(id){
   const el=$(id); if(el)el.classList.add('open');
 }
 function openMptvSubscriptionModal(){
-  if(!getMptvAuthenticatedUser()){
-    mptvPurchasePendingAuthentication=true;
-    openMptvAuthModal('login');
-    return;
-  }
-  mptvPurchasePendingAuthentication=false;
   const modal=$('mptvSubscriptionModal');
   if(!modal)return;
+  mptvPurchasePendingAuthentication=false;
   document.querySelectorAll('.mptv-sub-plan').forEach((button,index)=>button.setAttribute('aria-pressed',index===0?'true':'false'));
-  $('mptvSubscriptionNotice').textContent='';
+  const notice=$('mptvSubscriptionNotice');
+  if(notice)notice.textContent='';
   openMptvExclusiveModal('mptvSubscriptionModal');
+  modal.style.setProperty('z-index','2147483647','important');
 }
 function closeMptvSubscriptionModal(){const modal=$('mptvSubscriptionModal');if(modal)modal.classList.remove('open');}
 function initMptvSubscriptionModal(){
@@ -1042,6 +1057,9 @@ async function resendMptvVerification(){
 }
 async function requestMptvPasswordReset(){const email=String($('mptvAuthEmail').value||'').trim().toLowerCase();if(!email){mptvAuthMessage('Informe seu e-mail no campo acima.',true);return;}try{await firebase.auth().sendPasswordResetEmail(email);mptvAuthMessage('Se o endereço estiver cadastrado, você receberá um e-mail para redefinir a senha.');}catch(e){mptvAuthMessage(mptvFriendlyAuthError(e),true);}}
 function renderMptvAccount(user) {
+  // Os observadores Firebase da moldura e do iframe podem notificar em tempos diferentes.
+  // Um callback null não deve esconder uma sessão válida existente na outra janela.
+  if (!user) user = getMptvAuthenticatedUser();
   const login = $('mptvLoginButton');
   const avatar = $('mptvAvatarButton');
   const image = $('mptvAvatarImage');
@@ -1524,8 +1542,8 @@ function attachMptvPlayerAuthenticationObserver() {
 
     if (frameWindow && frameWindow.firebase && frameWindow.firebase.auth) {
       mptvPlayerAuthUnsubscribe = frameWindow.firebase.auth().onAuthStateChanged(user => {
-        renderMptvAccount(user);
-        syncMptvIframeAccountAuth(user);
+        renderMptvAccount(user || getMptvAuthenticatedUser());
+        syncMptvIframeAccountAuth(user || getMptvAuthenticatedUser());
         if (user) { closeMptvChannelLoginOverlay(); refreshMptvSubscription(user); }
         else { refreshMptvSubscription(getMptvAuthenticatedUser()); }
         checkPendingMptvPurchaseAfterLogin(user);
@@ -1538,7 +1556,15 @@ function attachMptvPlayerAuthenticationObserver() {
 
 // O controle de conta é da moldura principal: permanece visível em todos os canais,
 // inclusive quando #subscriptionGate cobre o iframe.
-$('mptvLoginButton').addEventListener('click', () => openMptvAuthModal('login'));
+$('mptvLoginButton').addEventListener('click', () => {
+  const authenticatedUser = getMptvAuthenticatedUser();
+  if (authenticatedUser) {
+    renderMptvAccount(authenticatedUser);
+    setMptvAccountMenuOpen(true);
+    return;
+  }
+  openMptvAuthModal('login');
+});
 $('mptvAuthClose').addEventListener('click', closeMptvAuthModal);
 // Fecha o modal ao tocar/clicar no fundo, fora do card de conteúdo.
 const mptvAuthModal = $('mptvAuthModal');
@@ -1616,8 +1642,8 @@ function isMptvAccountMenuOpen() {
 
 try {
   mptvParentAuthUnsubscribe = firebase.auth().onAuthStateChanged(user => {
-    renderMptvAccount(user);
-    syncMptvIframeAccountAuth(user);
+    renderMptvAccount(user || getMptvAuthenticatedUser());
+    syncMptvIframeAccountAuth(user || getMptvAuthenticatedUser());
     if (user) { closeMptvChannelLoginOverlay(); refreshMptvSubscription(user); }
     else { refreshMptvSubscription(getMptvAuthenticatedUser()); }
     checkPendingMptvPurchaseAfterLogin(user);
