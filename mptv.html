@@ -77,10 +77,18 @@
       display:flex!important;position:fixed!important;z-index:2147483015!important;
       opacity:1!important;visibility:visible!important;pointer-events:auto!important
     }
-    body.premium-blocked #mptvLoginButton{
+    body.premium-blocked:not(.mptv-authenticated) #mptvLoginButton{
       display:inline-flex!important;visibility:visible!important;pointer-events:auto!important
     }
-    body.premium-blocked #mptvAvatarButton{visibility:visible!important;pointer-events:auto!important}
+    body.premium-blocked.mptv-authenticated #mptvLoginButton{
+      display:none!important;visibility:hidden!important;pointer-events:none!important
+    }
+    body.premium-blocked.mptv-authenticated #mptvAvatarButton{
+      display:inline-flex!important;visibility:visible!important;pointer-events:auto!important
+    }
+    body.premium-blocked:not(.mptv-authenticated) #mptvAvatarButton{
+      display:none!important;visibility:hidden!important;pointer-events:none!important
+    }
     body.premium-blocked #channelCreatorEmail{z-index:2147483014!important}
     /* O teclado virtual reduz a viewport visual; os modais acompanham essa área. */
     body.virtual-keyboard-open #mptvAuthModal,
@@ -282,22 +290,6 @@
     body.premium-blocked #mptvAccountMenu{z-index:2147483016!important}
     body.account-menu-open #channelControls{z-index:2147483012!important}
 
-    /* Modal Premium: camada superior real, independente do iframe e responsiva. */
-    #mptvSubscriptionModal{position:fixed!important;inset:0!important;z-index:2147483647!important;display:none!important;align-items:center!important;justify-content:center!important;padding:clamp(10px,3vw,28px)!important;background:rgba(0,0,0,.88)!important;backdrop-filter:blur(7px);overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-    #mptvSubscriptionModal.open{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
-    #mptvSubscriptionDialog{position:relative!important;display:flex;flex-direction:column;gap:14px;width:min(520px,100%)!important;max-height:min(92dvh,850px);overflow-y:auto;overscroll-behavior:contain;margin:auto;padding:clamp(20px,4vw,30px);border:1px solid rgba(85,163,252,.8);border-radius:18px;background:#171d28;color:#fff;text-align:left;box-shadow:0 22px 90px rgba(0,0,0,.85)}
-    #mptvSubscriptionClose{position:absolute;top:12px;right:12px;width:38px;height:38px;border:1px solid #586273;border-radius:9px;background:#2b3340;color:#fff;font-size:25px;line-height:1;cursor:pointer}
-    #mptvSubscriptionTitle{margin:0;padding-right:45px;color:#fff;font-size:clamp(22px,5vw,29px)}
-    #mptvSubscriptionDialog>p{margin:0;color:#c7ced9;font-size:14px;line-height:1.45}
-    #mptvSubscriptionPlans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0}
-    .mptv-sub-plan{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:82px;padding:13px;border:1px solid #465367;border-radius:11px;background:#222c3b;color:#fff;text-align:left;cursor:pointer}
-    .mptv-sub-plan[aria-pressed="true"]{border:2px solid #55a3fc;background:#17375b;box-shadow:0 0 0 2px rgba(85,163,252,.18)}
-    .mptv-sub-plan strong{font-size:15px;line-height:1.3}.mptv-sub-plan span{color:#c7ced9;font-size:12px;line-height:1.35}
-    #mptvSubscriptionContinue{width:100%;min-height:50px;padding:13px 16px;border:0;border-radius:10px;background:#287bd0;color:#fff;font-size:14px;font-weight:900;cursor:pointer}
-    #mptvSubscriptionContinue:active{transform:scale(.99)}
-    #mptvSubscriptionNotice{min-height:18px!important;color:#ffd36a!important;font-size:12px!important;overflow-wrap:anywhere}
-    @media(max-width:420px){#mptvSubscriptionPlans{grid-template-columns:1fr}.mptv-sub-plan{min-height:68px}#mptvSubscriptionDialog{max-height:94dvh}}
-    @media(max-height:560px){#mptvSubscriptionModal{align-items:flex-start!important}#mptvSubscriptionDialog{max-height:96dvh}}
 
 </style>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -337,21 +329,6 @@
     </div>
   </section>
 
-  <section id="mptvSubscriptionModal" role="dialog" aria-modal="true" aria-labelledby="mptvSubscriptionTitle">
-    <div id="mptvSubscriptionDialog">
-      <button id="mptvSubscriptionClose" type="button" aria-label="Fechar">×</button>
-      <h2 id="mptvSubscriptionTitle">Playtronic Premium</h2>
-      <p>Escolha o período de acesso. Não há renovação automática.</p>
-      <div id="mptvSubscriptionPlans">
-        <button class="mptv-sub-plan" type="button" data-plan="30d" aria-pressed="true"><strong>30 dias · R$ 6,90</strong><span>Acesso Premium por 1 mês</span></button>
-        <button class="mptv-sub-plan" type="button" data-plan="90d" aria-pressed="false"><strong>90 dias · R$ 17,90</strong><span>Acesso Premium por 3 meses</span></button>
-        <button class="mptv-sub-plan" type="button" data-plan="180d" aria-pressed="false"><strong>180 dias · R$ 29,90</strong><span>Acesso Premium por 6 meses</span></button>
-        <button class="mptv-sub-plan" type="button" data-plan="365d" aria-pressed="false"><strong>365 dias · R$ 49,90</strong><span>Acesso Premium por 1 ano</span></button>
-      </div>
-      <button id="mptvSubscriptionContinue" type="button">CONTINUAR PARA PAGAMENTO</button>
-      <p id="mptvSubscriptionNotice" aria-live="polite"></p>
-    </div>
-  </section>
 
   <!-- Login/avatar ficam na moldura MPTV, acima do bloqueio Premium e independentes do canal. -->
   <div id="mptvAccountControl" aria-label="Conta Playtronic">
@@ -911,7 +888,7 @@ function updateMptvAdminVisibility(user) { const button = $('mptvAdminButton'); 
 function openMptvAdminModal() {
   const user = getMptvAuthenticatedUser(); if (!isMptvAdmin(user)) { alert('Acesso administrativo não autorizado.'); return; }
   $('mptvAccountMenu').style.display='none'; $('mptvAdminTargetEmail').value=''; $('mptvAdminPlan').value='30d'; $('mptvAdminMessage').textContent='';
-  $('mptvAdminSubmit').disabled=false; $('mptvAdminSubmit').textContent='CONCEDER PREMIUM'; $('mptvAdminModal').classList.add('open'); setTimeout(()=>$('mptvAdminTargetEmail').focus(),30);
+  $('mptvAdminSubmit').disabled=false; $('mptvAdminSubmit').textContent='CONCEDER PREMIUM'; openMptvExclusiveModal('mptvAdminModal'); setTimeout(()=>$('mptvAdminTargetEmail').focus(),30);
 }
 function closeMptvAdminModal() { $('mptvAdminModal').classList.remove('open'); }
 async function grantMptvManualPremium() {
@@ -939,7 +916,7 @@ let mptvAuthMode = 'login';
 let mptvPendingAvatarData = '';
 function mptvAuthMessage(message, isError=false){ const el=$('mptvAuthMessage'); if(el){el.textContent=message||'';el.style.color=isError?'#ff8b8b':'#f4c75e';} const resend=$('mptvResendVerificationButton'); if(resend)resend.style.display=(mptvAuthMode==='login' && String(message||'').includes('Seu e-mail ainda não foi confirmado. Verifique sua caixa de entrada ou solicite novo e-mail de confirmação.'))?'block':'none'; }
 function closeAllMptvModals(exceptId=''){
-  ['mptvAuthModal','mptvAdminModal','tuneModal','mptvSubscriptionModal'].forEach(id=>{
+  ['mptvAuthModal','mptvAdminModal','tuneModal'].forEach(id=>{
     if(id===exceptId)return;
     const el=$(id); if(el)el.classList.remove('open');
   });
@@ -947,41 +924,6 @@ function closeAllMptvModals(exceptId=''){
 function openMptvExclusiveModal(id){
   closeAllMptvModals(id);
   const el=$(id); if(el)el.classList.add('open');
-}
-function openMptvSubscriptionModal(){
-  const modal=$('mptvSubscriptionModal');
-  if(!modal)return;
-  mptvPurchasePendingAuthentication=false;
-  document.querySelectorAll('.mptv-sub-plan').forEach((button,index)=>button.setAttribute('aria-pressed',index===0?'true':'false'));
-  const notice=$('mptvSubscriptionNotice');
-  if(notice)notice.textContent='';
-  openMptvExclusiveModal('mptvSubscriptionModal');
-  modal.style.setProperty('z-index','2147483647','important');
-}
-function closeMptvSubscriptionModal(){const modal=$('mptvSubscriptionModal');if(modal)modal.classList.remove('open');}
-function initMptvSubscriptionModal(){
-  document.querySelectorAll('.mptv-sub-plan').forEach(button=>button.addEventListener('click',()=>{
-    document.querySelectorAll('.mptv-sub-plan').forEach(item=>item.setAttribute('aria-pressed',item===button?'true':'false'));
-  }));
-  $('mptvSubscriptionClose').addEventListener('click',closeMptvSubscriptionModal);
-  $('mptvSubscriptionModal').addEventListener('click',event=>{if(event.target===$('mptvSubscriptionModal'))closeMptvSubscriptionModal();});
-  $('mptvSubscriptionContinue').addEventListener('click',()=>{
-    const selected=document.querySelector('.mptv-sub-plan[aria-pressed="true"]');
-    const user=getMptvAuthenticatedUser();
-    if(!user){closeMptvSubscriptionModal();mptvPurchasePendingAuthentication=true;openMptvAuthModal('login');return;}
-    if(!selected)return;
-    const planKey=selected.dataset.plan;
-    const plans={'30d':{days:30,priceHintBRL:6.90},'90d':{days:90,priceHintBRL:17.90},'180d':{days:180,priceHintBRL:29.90},'365d':{days:365,priceHintBRL:49.90}};
-    const plan=plans[planKey];
-    const channel=channels.find(item=>item.channelId===currentChannelId);
-    const sent=sendMessageToConstruct('MPTV_OPEN_SUBSCRIPTION_MODAL',{
-      currentChannelId:channel?channel.channelId:null,currentChannelName:channel?channel.name:null,
-      totalChannels:channels.length,premiumChannels:premiumChannelCount(),authenticated:true,uid:user.uid,
-      selectedPlan:planKey,days:plan.days,priceHintBRL:plan.priceHintBRL,plans:[{key:'30d',days:30,priceHintBRL:6.90},{key:'90d',days:90,priceHintBRL:17.90},{key:'180d',days:180,priceHintBRL:29.90},{key:'365d',days:365,priceHintBRL:49.90}]
-    });
-    if(sent){closeMptvSubscriptionModal();}
-    else $('mptvSubscriptionNotice').textContent='O pagamento precisa ser aberto pelo aplicativo que hospeda este player.';
-  });
 }
 function openMptvAuthModal(mode='login'){
   mptvAuthMode=mode; const modal=$('mptvAuthModal'); if(!modal)return; closeAllMptvModals('mptvAuthModal');
@@ -1057,9 +999,10 @@ async function resendMptvVerification(){
 }
 async function requestMptvPasswordReset(){const email=String($('mptvAuthEmail').value||'').trim().toLowerCase();if(!email){mptvAuthMessage('Informe seu e-mail no campo acima.',true);return;}try{await firebase.auth().sendPasswordResetEmail(email);mptvAuthMessage('Se o endereço estiver cadastrado, você receberá um e-mail para redefinir a senha.');}catch(e){mptvAuthMessage(mptvFriendlyAuthError(e),true);}}
 function renderMptvAccount(user) {
-  // Os observadores Firebase da moldura e do iframe podem notificar em tempos diferentes.
-  // Um callback null não deve esconder uma sessão válida existente na outra janela.
-  if (!user) user = getMptvAuthenticatedUser();
+  // A autenticação pode estar restaurada na moldura ou no iframe do canal.
+  // Prefere sempre uma sessão Firebase efetivamente ativa antes de renderizar o botão.
+  user = getMptvAuthenticatedUser() || user || null;
+  document.body.classList.toggle('mptv-authenticated', !!user);
   const login = $('mptvLoginButton');
   const avatar = $('mptvAvatarButton');
   const image = $('mptvAvatarImage');
@@ -1312,11 +1255,49 @@ document.addEventListener('DOMContentLoaded', lockMptvAccountPosition, { once:tr
 lockMptvAccountPosition();
 
 function launchSubscriptionModal() {
-  const button=$('subscriptionGateButton');
-  if(button){button.disabled=false;button.textContent='ASSINAR';}
-  openMptvSubscriptionModal();
+  const button = $('subscriptionGateButton');
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'AGUARDE...';
+  }
+  const authenticatedUser = getMptvAuthenticatedUser();
+  if (!authenticatedUser) {
+    mptvPurchasePendingAuthentication = true;
+    openExistingChannelLogin();
+    if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
+    return;
+  }
+  const channel = channels.find(item => item.channelId === currentChannelId);
+  const sent = sendMessageToConstruct('MPTV_OPEN_SUBSCRIPTION_MODAL', {
+    currentChannelId: channel ? channel.channelId : null,
+    currentChannelName: channel ? channel.name : null,
+    totalChannels: channels.length,
+    premiumChannels: premiumChannelCount(),
+    authenticated: true,
+    uid: authenticatedUser.uid,
+    plans: [
+      { key: '30d', days: 30, priceHintBRL: 6.90 },
+      { key: '90d', days: 90, priceHintBRL: 17.90 },
+      { key: '180d', days: 180, priceHintBRL: 29.90 },
+      { key: '365d', days: 365, priceHintBRL: 49.90 }
+    ]
+  });
+  if (!sent && button) {
+    button.disabled = false;
+    button.textContent = 'ASSINAR';
+  }
 }
-function requestSubscriptionPurchase(){launchSubscriptionModal();}
+
+function requestSubscriptionPurchase() {
+  if (!getMptvAuthenticatedUser()) {
+    mptvPurchasePendingAuthentication = true;
+    openExistingChannelLogin();
+    return;
+  }
+  mptvPurchasePendingAuthentication = false;
+  launchSubscriptionModal();
+}
+
 function checkPendingMptvPurchaseAfterLogin(user) {
   if (!user || !mptvPurchasePendingAuthentication) return;
   mptvPurchasePendingAuthentication = false;
@@ -1587,8 +1568,7 @@ $('mptvProfileAvatarFile').addEventListener('click', () => pauseMptvChannelMedia
 $('mptvProfileAvatarFile').addEventListener('change', async e => { try { await readMptvAvatar(e.target.files[0],'mptvProfileAvatarPreview'); } catch(err){mptvAuthMessage(err.message,true);} });
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape')return;
-  if($('mptvSubscriptionModal').classList.contains('open'))closeMptvSubscriptionModal();
-  else if($('mptvAuthModal').classList.contains('open'))closeMptvAuthModal();
+  if($('mptvAuthModal').classList.contains('open'))closeMptvAuthModal();
   else if($('mptvAdminModal').classList.contains('open'))closeMptvAdminModal();
   else if($('tuneModal').classList.contains('open'))closeTuneModal();
 });
@@ -2839,7 +2819,6 @@ $('channelNumberInput').addEventListener('keydown', event => {
 $('channelNumberInput').addEventListener('input', event => { event.target.value = event.target.value.replace(/\D/g,'').slice(0,3); });
 $('retry').addEventListener('click', loadChannels);
 $('subscriptionGateButton').addEventListener('click', requestSubscriptionPurchase);
-initMptvSubscriptionModal();
 
 $('tvPowerButton').addEventListener('click', turnOnMptvTv);
 
