@@ -466,6 +466,10 @@ let mptvPremiumLifetime = false;
 let mptvSubscriptionRefreshSequence = 0;
 let mptvConstructReadySent = false;
 let mptvPurchasePendingAuthentication = false;
+let mptvSubscriptionModalRequestSequence = 0;
+let mptvPendingSubscriptionModalRequestId = '';
+let mptvSubscriptionModalAckTimer = 0;
+let mptvSubscriptionPurchaseBusy = false;
 let mptvPlayerAuthUnsubscribe = null;
 let mptvParentAuthUnsubscribe = null;
 let mptvExternalGoogleAuthAvailable = false;
@@ -637,19 +641,69 @@ function applySubscriptionGate() {
 }
 
 function getMptvAuthenticatedUser() {
+  const candidates = [];
+  try { if (window.firebase && window.firebase.auth) candidates.push(window.firebase.auth()); } catch (_) {}
   try {
-    const user = firebase.auth().currentUser;
-    if (user) return user;
+    const frame = $('playerFrame');
+    const frameWindow = frame && frame.contentWindow;
+    if (frameWindow && frameWindow.firebase && frameWindow.firebase.auth) candidates.push(frameWindow.firebase.auth());
   } catch (_) {}
   try {
-    const frameWindow = $('playerFrame').contentWindow;
-    if (frameWindow && frameWindow.firebase && frameWindow.firebase.auth) {
-      return frameWindow.firebase.auth().currentUser || null;
+    const parentWindow = window.parent;
+    if (parentWindow && parentWindow !== window && parentWindow.firebase && parentWindow.firebase.auth) {
+      candidates.push(parentWindow.firebase.auth());
     }
   } catch (_) {}
+  for (const auth of candidates) {
+    try { if (auth && auth.currentUser) return auth.currentUser; } catch (_) {}
+  }
   return null;
 }
 
+// Aguarda a restauração assíncrona do Firebase antes de concluir que a pessoa
+// está desconectada. Isso é importante no WebView Android e no iframe do canal.
+function waitForMptvAuthenticatedUser(timeoutMs = 6500) {
+  const immediate = getMptvAuthenticatedUser();
+  if (immediate) return Promise.resolve(immediate);
+  return new Promise(resolve => {
+    let finished = false;
+    let timer = 0;
+    const unsubs = [];
+    const finish = user => {
+      if (finished || !user) return;
+      finished = true;
+      if (timer) clearTimeout(timer);
+      unsubs.forEach(unsub => { try { if (typeof unsub === 'function') unsub(); } catch (_) {} });
+      resolve(user || getMptvAuthenticatedUser());
+    };
+    const auths = [];
+    try { if (window.firebase && window.firebase.auth) auths.push(window.firebase.auth()); } catch (_) {}
+    try {
+      const frameWindow = $('playerFrame') && $('playerFrame').contentWindow;
+      if (frameWindow && frameWindow.firebase && frameWindow.firebase.auth) auths.push(frameWindow.firebase.auth());
+    } catch (_) {}
+    try {
+      const parentWindow = window.parent;
+      if (parentWindow && parentWindow !== window && parentWindow.firebase && parentWindow.firebase.auth) auths.push(parentWindow.firebase.auth());
+    } catch (_) {}
+    const uniqueAuths = [...new Set(auths)];
+    uniqueAuths.forEach(auth => {
+      try {
+        if (auth.currentUser) { finish(auth.currentUser); return; }
+        if (typeof auth.onAuthStateChanged === 'function') {
+          const unsub = auth.onAuthStateChanged(user => { if (user) finish(user); });
+          if (typeof unsub === 'function') unsubs.push(unsub);
+        }
+      } catch (_) {}
+    });
+    timer = setTimeout(() => {
+      if (finished) return;
+      finished = true;
+      unsubs.forEach(unsub => { try { if (typeof unsub === 'function') unsub(); } catch (_) {} });
+      resolve(getMptvAuthenticatedUser());
+    }, Math.max(1000, timeoutMs));
+  });
+}
 async function startMptvExternalGoogleLogin() {
   if (mptvExternalGoogleLoginBusy) return true;
   mptvExternalGoogleLoginBusy = true;
@@ -1254,27 +1308,33 @@ window.addEventListener('resize', scheduleMptvAccountPosition, { passive:true })
 document.addEventListener('DOMContentLoaded', lockMptvAccountPosition, { once:true });
 lockMptvAccountPosition();
 
-function launchSubscriptionModal() {
+function launchSubscriptionModal(authenticatedUser = null) {
   const button = $('subscriptionGateButton');
   if (button) {
     button.disabled = true;
     button.textContent = 'AGUARDE...';
   }
-  const authenticatedUser = getMptvAuthenticatedUser();
-  if (!authenticatedUser) {
+  const user = authenticatedUser || getMptvAuthenticatedUser();
+  if (!user) {
     mptvPurchasePendingAuthentication = true;
-    openExistingChannelLogin();
     if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
-    return;
+    openExistingChannelLogin();
+    return false;
   }
+
   const channel = channels.find(item => item.channelId === currentChannelId);
+  const requestId = 'mptv-subscription-' + Date.now() + '-' + (++mptvSubscriptionModalRequestSequence);
+  mptvPendingSubscriptionModalRequestId = requestId;
+  if (mptvSubscriptionModalAckTimer) clearTimeout(mptvSubscriptionModalAckTimer);
+
   const sent = sendMessageToConstruct('MPTV_OPEN_SUBSCRIPTION_MODAL', {
+    requestId,
     currentChannelId: channel ? channel.channelId : null,
     currentChannelName: channel ? channel.name : null,
     totalChannels: channels.length,
     premiumChannels: premiumChannelCount(),
     authenticated: true,
-    uid: authenticatedUser.uid,
+    uid: user.uid,
     plans: [
       { key: '30d', days: 30, priceHintBRL: 6.90 },
       { key: '90d', days: 90, priceHintBRL: 17.90 },
@@ -1282,26 +1342,49 @@ function launchSubscriptionModal() {
       { key: '365d', days: 365, priceHintBRL: 49.90 }
     ]
   });
-  if (!sent && button) {
-    button.disabled = false;
-    button.textContent = 'ASSINAR';
+
+  if (!sent) {
+    mptvPendingSubscriptionModalRequestId = '';
+    if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
+    setStatus('Não foi possível comunicar com o Construct 3.', true);
+    return false;
   }
+
+  // O Construct responde somente depois que o modal nativo do fluxo IAP foi inserido.
+  mptvSubscriptionModalAckTimer = setTimeout(() => {
+    if (mptvPendingSubscriptionModalRequestId !== requestId) return;
+    mptvPendingSubscriptionModalRequestId = '';
+    if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
+    console.error('[MPTV IAP] O Construct 3 não confirmou a abertura do modal. Verifique a origem do iframe e o listener de mensagens da folha de eventos.');
+    setStatus('O Construct 3 não confirmou a abertura do modal de assinatura. Verifique a comunicação do iframe.', true);
+  }, 5000);
+  return true;
 }
 
-function requestSubscriptionPurchase() {
-  if (!getMptvAuthenticatedUser()) {
-    mptvPurchasePendingAuthentication = true;
-    openExistingChannelLogin();
-    return;
+async function requestSubscriptionPurchase() {
+  if (mptvSubscriptionPurchaseBusy) return;
+  mptvSubscriptionPurchaseBusy = true;
+  const button = $('subscriptionGateButton');
+  if (button) { button.disabled = true; button.textContent = 'VERIFICANDO CONTA...'; }
+  try {
+    const user = await waitForMptvAuthenticatedUser(6500);
+    if (!user) {
+      mptvPurchasePendingAuthentication = true;
+      if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
+      openExistingChannelLogin();
+      return;
+    }
+    mptvPurchasePendingAuthentication = false;
+    launchSubscriptionModal(user);
+  } finally {
+    mptvSubscriptionPurchaseBusy = false;
   }
-  mptvPurchasePendingAuthentication = false;
-  launchSubscriptionModal();
 }
 
 function checkPendingMptvPurchaseAfterLogin(user) {
   if (!user || !mptvPurchasePendingAuthentication) return;
   mptvPurchasePendingAuthentication = false;
-  launchSubscriptionModal();
+  launchSubscriptionModal(user);
 }
 
 function setupMptvInlineAuth(doc) {
@@ -1653,6 +1736,38 @@ window.addEventListener('message', event => {
     if (loginButton) { loginButton.disabled = false; loginButton.textContent = 'FAZER LOGIN'; }
     if (gateButton) { gateButton.disabled = false; gateButton.textContent = 'ASSINAR'; }
     alert(data.message || 'Não foi possível abrir o navegador externo do aparelho.');
+  } else if (data.type === 'MPTV_SUBSCRIPTION_MODAL_OPENED') {
+    if (!data.requestId || data.requestId === mptvPendingSubscriptionModalRequestId) {
+      if (mptvSubscriptionModalAckTimer) clearTimeout(mptvSubscriptionModalAckTimer);
+      mptvSubscriptionModalAckTimer = 0;
+      mptvPendingSubscriptionModalRequestId = '';
+      const button = $('subscriptionGateButton');
+      if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
+      console.log('[MPTV IAP] Modal original do Construct 3 confirmado.');
+    }
+  } else if (data.type === 'MPTV_SUBSCRIPTION_MODAL_ERROR') {
+    if (mptvSubscriptionModalAckTimer) clearTimeout(mptvSubscriptionModalAckTimer);
+    mptvSubscriptionModalAckTimer = 0;
+    mptvPendingSubscriptionModalRequestId = '';
+    const button = $('subscriptionGateButton');
+    if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
+    console.error('[MPTV IAP] O Construct 3 falhou ao abrir o modal:', data.message || 'erro não informado');
+    setStatus(data.message || 'Não foi possível abrir o modal de assinatura no Construct 3.', true);
+  } else if (data.type === 'MPTV_PURCHASE_CONFIRMED') {
+    const button = $('subscriptionGateButton');
+    if (button) { button.disabled = false; button.textContent = 'VERIFICANDO...'; }
+    console.log('[MPTV IAP] Google Play concluiu a transação:', { productId: data.productId, transactionId: data.transactionId });
+    const user = getMptvAuthenticatedUser();
+    if (user) {
+      setTimeout(() => refreshMptvSubscription(user), 900);
+      setTimeout(() => {
+        refreshMptvSubscription(getMptvAuthenticatedUser() || user);
+        if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
+      }, 3500);
+    } else if (button) {
+      button.disabled = false;
+      button.textContent = 'ASSINAR';
+    }
   } else if (data.type === 'MPTV_SUBSCRIPTION_STATUS') {
     const expiry = Number(data.expiresAt || 0);
     mptvPremiumExpiresAt = Number.isFinite(expiry) ? expiry : 0;
@@ -1665,6 +1780,10 @@ window.addEventListener('message', event => {
   } else if (data.type === 'MPTV_PURCHASE_FLOW_CLOSED' || data.type === 'MPTV_PURCHASE_FAILED') {
     const button = $('subscriptionGateButton');
     if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
+    if (data.type === 'MPTV_PURCHASE_FAILED') {
+      console.error('[MPTV IAP] O Google Play recusou ou não concluiu a compra:', data.message || 'sem mensagem');
+      if (data.message) setStatus(data.message, true);
+    }
   }
 });
 
