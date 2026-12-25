@@ -432,8 +432,12 @@ let channels = [];
 let currentChannelId = null;
 let channelSnapshotUnsubscribe = null;
 const $ = id => document.getElementById(id);
-// Cada carregamento exige uma nova interação explícita em Ligar TV.
-try { sessionStorage.removeItem('playtronic_tv_started_v1'); } catch (_) {}
+// A autorização de Ligar TV permanece durante a sessão do aplicativo,
+// inclusive quando o WebView recria o documento principal.
+const MPTV_TV_STARTED_KEY = 'playtronic_tv_started_v1';
+function hasMptvTvStarted() {
+  try { return sessionStorage.getItem(MPTV_TV_STARTED_KEY) === '1'; } catch (_) { return false; }
+}
 
 let broadcastOnlineRef = null;
 let broadcastOnlineHandler = null;
@@ -1319,6 +1323,63 @@ window.addEventListener('resize', scheduleMptvAccountPosition, { passive:true })
 document.addEventListener('DOMContentLoaded', lockMptvAccountPosition, { once:true });
 lockMptvAccountPosition();
 
+function openMptvSubscriptionModal(prices = {}) {
+  let overlay = $('mptvLocalSubscriptionModal');
+  if (overlay) { overlay.style.display = 'flex'; return; }
+  overlay = document.createElement('section');
+  overlay.id = 'mptvLocalSubscriptionModal';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;background:rgba(0,0,0,.90);font-family:Arial,sans-serif;color:#fff;';
+  const card = document.createElement('div');
+  card.style.cssText = 'width:100%;max-width:440px;max-height:90vh;overflow:auto;box-sizing:border-box;background:#151922;border:1px solid #344052;border-radius:16px;padding:24px;text-align:center;box-shadow:0 12px 50px #000;';
+  const title = document.createElement('div');
+  title.textContent = 'MPTV PREMIUM';
+  title.style.cssText = 'font-size:25px;font-weight:700;margin-bottom:8px;';
+  const subtitle = document.createElement('div');
+  subtitle.textContent = 'Escolha seu período de acesso';
+  subtitle.style.cssText = 'font-size:14px;color:#bbb;margin-bottom:20px;';
+  const plans = [
+    ['30d','30 dias','0101499'],['90d','3 meses','0101500'],
+    ['180d','6 meses','0101501'],['365d','1 ano','0101502']
+  ];
+  let selected = null;
+  const list = document.createElement('div');
+  list.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
+  const buy = document.createElement('button');
+  buy.type = 'button'; buy.textContent = 'SELECIONE UM PLANO'; buy.disabled = true;
+  buy.style.cssText = 'width:100%;margin-top:16px;padding:16px;border:0;border-radius:9px;background:#555;color:#aaa;font-size:16px;font-weight:bold;';
+  plans.forEach(([key,label,id]) => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:15px;border:1px solid #444;border-radius:9px;background:#252d3a;color:white;font-size:16px;text-align:left;';
+    const name = document.createElement('span'); name.textContent = label;
+    const price = document.createElement('strong'); price.textContent = prices[key] || 'Consulte na loja';
+    b.append(name, price);
+    b.addEventListener('click', () => {
+      selected = { key, productId:id };
+      Array.from(list.children).forEach(x => { x.style.background='#252d3a'; x.style.border='1px solid #444'; });
+      b.style.background='#19365a'; b.style.border='2px solid #55a3fc';
+      buy.disabled = false; buy.textContent = 'ASSINAR';
+      buy.style.background='#1877d2'; buy.style.color='#fff'; buy.style.cursor='pointer';
+    });
+    list.appendChild(b);
+  });
+  buy.addEventListener('click', () => {
+    if (!selected || buy.disabled) return;
+    buy.disabled = true; buy.textContent = 'AGUARDE...';
+    const sent = sendMessageToConstruct('MPTV_PURCHASE_SELECTED', {
+      productId: selected.productId, plan: selected.key
+    });
+    if (!sent) { buy.disabled=false; buy.textContent='ASSINAR'; setStatus('Não foi possível iniciar a compra no aplicativo.', true); }
+  });
+  const note = document.createElement('div'); note.textContent = 'Pagamento único, sem renovação automática.';
+  note.style.cssText = 'font-size:12px;color:#aaa;margin-top:16px;';
+  const close = document.createElement('button'); close.type='button'; close.textContent='FECHAR';
+  close.style.cssText = 'margin-top:16px;padding:10px 18px;background:transparent;border:0;color:#bbb;font-size:14px;';
+  close.addEventListener('click', () => { overlay.remove(); sendMessageToConstruct('MPTV_CLOSE_SUBSCRIPTION_MODAL'); });
+  card.append(title,subtitle,list,buy,note,close); overlay.appendChild(card); document.body.appendChild(overlay);
+}
+
 function launchSubscriptionModal(authenticatedUser = null) {
   const button = $('subscriptionGateButton');
   if (button) {
@@ -1732,7 +1793,11 @@ window.addEventListener('message', event => {
   // Só aceita comandos da janela pai real (o app Construct que contém o iframe).
   if ((event.source !== window.parent && event.source !== window.top) || !event.data || event.data.source !== CONSTRUCT_BRIDGE_SOURCE) return;
   const data = event.data;
-  if (data.type === 'MPTV_APP_PAUSED') {
+  if (data.type === 'MPTV_SUBSCRIPTION_PRICES') {
+    window.__MPTV_STORE_PRICES = data.prices || {};
+    const modal = $('mptvLocalSubscriptionModal');
+    if (modal) { const labels = ['30d','90d','180d','365d']; modal.querySelectorAll('strong').forEach((el,i) => { if (labels[i] && window.__MPTV_STORE_PRICES[labels[i]]) el.textContent = window.__MPTV_STORE_PRICES[labels[i]]; }); }
+  } else if (data.type === 'MPTV_APP_PAUSED') {
     setMptvExternalGoogleForeground(false);
     if (mptvExternalGooglePollController) mptvExternalGooglePollController.abort();
   } else if (data.type === 'MPTV_APP_RESUMED') {
@@ -1749,6 +1814,7 @@ window.addEventListener('message', event => {
     if (gateButton) { gateButton.disabled = false; gateButton.textContent = 'ASSINAR'; }
     alert(data.message || 'Não foi possível abrir o navegador externo do aparelho.');
   } else if (data.type === 'MPTV_SUBSCRIPTION_MODAL_OPENED') {
+    openMptvSubscriptionModal(window.__MPTV_STORE_PRICES || {});
     if (!data.requestId || data.requestId === mptvPendingSubscriptionModalRequestId) {
       if (mptvSubscriptionModalAckTimer) clearTimeout(mptvSubscriptionModalAckTimer);
       mptvSubscriptionModalAckTimer = 0;
@@ -1758,6 +1824,7 @@ window.addEventListener('message', event => {
       console.log('[MPTV IAP] Modal original do Construct 3 confirmado.');
     }
   } else if (data.type === 'MPTV_SUBSCRIPTION_MODAL_ERROR') {
+    const localModal = $('mptvLocalSubscriptionModal'); if (localModal) localModal.remove();
     if (mptvSubscriptionModalAckTimer) clearTimeout(mptvSubscriptionModalAckTimer);
     mptvSubscriptionModalAckTimer = 0;
     mptvPendingSubscriptionModalRequestId = '';
@@ -1765,7 +1832,13 @@ window.addEventListener('message', event => {
     if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
     console.error('[MPTV IAP] O Construct 3 falhou ao abrir o modal:', data.message || 'erro não informado');
     setStatus(data.message || 'Não foi possível abrir o modal de assinatura no Construct 3.', true);
+  } else if (data.type === 'MPTV_PURCHASE_FAILED') {
+    const modal = $('mptvLocalSubscriptionModal');
+    const buy = modal && Array.from(modal.querySelectorAll('button')).find(b => b.textContent === 'AGUARDE...');
+    if (buy) { buy.disabled = false; buy.textContent = 'ASSINAR'; }
+    setStatus(data.message || 'A compra não foi concluída. Tente novamente.', true);
   } else if (data.type === 'MPTV_PURCHASE_CONFIRMED') {
+    const localModal = $('mptvLocalSubscriptionModal'); if (localModal) localModal.remove();
     const button = $('subscriptionGateButton');
     if (button) { button.disabled = false; button.textContent = 'VERIFICANDO...'; }
     console.log('[MPTV IAP] Google Play concluiu a transação:', { productId: data.productId, transactionId: data.transactionId });
@@ -1825,10 +1898,10 @@ let channelNumberMap = new Map();
 let channelByNumber = new Map();
 let zapChannels = [];
 let hudTimer = null;
-let tvIsOn = false;
+let tvIsOn = hasMptvTvStarted();
 // Depois da primeira ativação, a sessão da TV não depende mais do fullscreen.
 // Isso evita que a navegação do iframe entre canais reapresente o botão Ligar TV.
-let mptvTvSessionStarted = false;
+let mptvTvSessionStarted = hasMptvTvStarted();
 let mptvChannelSwitchInProgress = false;
 let mptvTvWasOnBeforeChannelSwitch = false;
 let mptvChannelSwitchSequence = 0;
@@ -2495,7 +2568,7 @@ async function turnOnMptvTv(event) {
   // Só libera o início da reprodução depois da confirmação real do fullscreen.
   tvIsOn = true;
   mptvTvSessionStarted = true;
-  try { sessionStorage.setItem('playtronic_tv_started_v1', '1'); } catch (_) {}
+  try { sessionStorage.setItem(MPTV_TV_STARTED_KEY, '1'); } catch (_) {}
   setMptvTvOn();
   startMptvChannelPlaybackWhenReady();
   button.disabled = false;
@@ -2748,7 +2821,7 @@ function injectPlayerOnlyStyle() {
     // Na primeira abertura ele permanece visível e aguarda um clique REAL.
     // Depois desse clique, as próximas trocas de canal iniciam o conteúdo sem
     // reapresentar o botão e sem forçar o player para o mudo.
-    const tvStartedKey = 'playtronic_tv_started_v1';
+    const tvStartedKey = MPTV_TV_STARTED_KEY;
     if (!doc.documentElement.dataset.playtronicTvGesture) {
       doc.documentElement.dataset.playtronicTvGesture = '1';
       doc.addEventListener('click', (event) => {
