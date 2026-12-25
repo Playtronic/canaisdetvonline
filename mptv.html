@@ -435,13 +435,24 @@ const $ = id => document.getElementById(id);
 // A autorização de Ligar TV permanece durante a sessão do aplicativo,
 // inclusive quando o WebView recria o documento principal.
 const MPTV_TV_STARTED_KEY = 'playtronic_tv_started_v1';
+// A autorização fica no armazenamento persistente do WebView. O sessionStorage
+// pode ser recriado pelo Android quando o iframe/canal é navegado, fazendo o
+// player acreditar incorretamente que a TV ainda não foi ligada.
 function hasMptvTvStarted() {
+  try {
+    if (localStorage.getItem(MPTV_TV_STARTED_KEY) === '1') return true;
+  } catch (_) {}
   try { return sessionStorage.getItem(MPTV_TV_STARTED_KEY) === '1'; } catch (_) { return false; }
 }
 function markMptvTvStarted() {
+  try { localStorage.setItem(MPTV_TV_STARTED_KEY, '1'); } catch (_) {}
   try { sessionStorage.setItem(MPTV_TV_STARTED_KEY, '1'); } catch (_) {}
   tvIsOn = true;
   mptvTvSessionStarted = true;
+  document.body.classList.remove('tv-off');
+  document.body.classList.add('tv-on');
+  const gate = document.getElementById('tvPowerGate');
+  if (gate) gate.style.setProperty('display', 'none', 'important');
 }
 
 let broadcastOnlineRef = null;
@@ -2437,10 +2448,32 @@ function enforceMptvPauseForOverlays() {
   if (powerButtonVisible || !tvIsOn) pauseMptvChannelMedia();
 }
 setInterval(enforceMptvPauseForOverlays, 180);
-document.addEventListener('visibilitychange', enforceMptvPauseForOverlays);
-window.addEventListener('focus', enforceMptvPauseForOverlays);
+document.addEventListener('visibilitychange', () => {
+  if (hasMptvTvStarted()) {
+    mptvTvSessionStarted = true;
+    tvIsOn = true;
+    document.body.classList.remove('tv-off');
+    document.body.classList.add('tv-on');
+  }
+  enforceMptvPauseForOverlays();
+});
+window.addEventListener('focus', () => {
+  if (hasMptvTvStarted()) {
+    mptvTvSessionStarted = true;
+    tvIsOn = true;
+    document.body.classList.remove('tv-off');
+    document.body.classList.add('tv-on');
+  }
+  enforceMptvPauseForOverlays();
+});
 
 function setMptvTvOff() {
+  // Nunca reapresenta o botão depois da primeira autorização, mesmo se o
+  // WebView recriar o documento e zerar as variáveis JavaScript em memória.
+  if (hasMptvTvStarted()) {
+    mptvTvSessionStarted = true;
+    tvIsOn = true;
+  }
   if (mptvTvSessionStarted) {
     tvIsOn = true;
     document.body.classList.remove('tv-off');
@@ -2925,8 +2958,13 @@ function openChannel(channelId) {
 
   // A troca de canal não deve desligar a TV nem exigir um segundo clique.
   const switchSequence = ++mptvChannelSwitchSequence;
-  const keepTvOn = !!(tvIsOn || mptvTvSessionStarted);
-  if (keepTvOn) tvIsOn = true;
+  const keepTvOn = !!(tvIsOn || mptvTvSessionStarted || hasMptvTvStarted());
+  if (keepTvOn) {
+    tvIsOn = true;
+    mptvTvSessionStarted = true;
+    document.body.classList.remove('tv-off');
+    document.body.classList.add('tv-on');
+  }
   mptvChannelSwitchInProgress = keepTvOn;
   mptvTvWasOnBeforeChannelSwitch = keepTvOn;
 
@@ -2959,7 +2997,13 @@ function openChannel(channelId) {
     loadChannelCreatorEmailFromFrame();
     injectPlayerOnlyStyle();
 
-    const resumePreviousTvSession = mptvTvWasOnBeforeChannelSwitch && tvIsOn;
+    // Reconsulta a autorização persistente no carregamento de cada canal.
+    // Não depende de o estado antigo do iframe ou da memória ainda existir.
+    if (hasMptvTvStarted()) {
+      mptvTvSessionStarted = true;
+      tvIsOn = true;
+    }
+    const resumePreviousTvSession = hasMptvTvStarted() || (mptvTvWasOnBeforeChannelSwitch && tvIsOn);
     mptvChannelSwitchInProgress = false;
     mptvTvWasOnBeforeChannelSwitch = false;
 
