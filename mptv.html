@@ -253,10 +253,6 @@
     #tvPowerButton:active{transform:scale(.98)}
     #tvPowerButton:disabled{opacity:.65;cursor:wait}
     body.tv-on #tvPowerGate{display:none}
-    /* Trava visual absoluta após a primeira ativação: nem uma perda transitória
-       de fullscreen nem a troca/recriação do iframe pode exibir o botão. */
-    html.mptv-session-started #tvPowerGate,
-    body.mptv-session-started #tvPowerGate{display:none!important;visibility:hidden!important;pointer-events:none!important}
     body.tv-on #playerFrame{visibility:visible!important;pointer-events:auto!important}
     @media(max-width:560px){
       #tvPowerButton{min-width:170px;min-height:56px;font-size:19px}
@@ -439,27 +435,13 @@ const $ = id => document.getElementById(id);
 // A autorização de Ligar TV permanece durante a sessão do aplicativo,
 // inclusive quando o WebView recria o documento principal.
 const MPTV_TV_STARTED_KEY = 'playtronic_tv_started_v1';
-// A autorização é persistida fora do iframe dos canais. O Android WebView pode
-// recriar o iframe/documento do canal durante o zapping; isso jamais deve
-// devolver o player ao estado inicial nem mostrar novamente o botão Ligar TV.
 function hasMptvTvStarted() {
-  try {
-    return sessionStorage.getItem(MPTV_TV_STARTED_KEY) === '1' ||
-           localStorage.getItem(MPTV_TV_STARTED_KEY) === '1';
-  } catch (_) {
-    try { return localStorage.getItem(MPTV_TV_STARTED_KEY) === '1'; }
-    catch (__) { return window.__MPTV_TV_STARTED === true; }
-  }
+  try { return sessionStorage.getItem(MPTV_TV_STARTED_KEY) === '1'; } catch (_) { return false; }
 }
 function markMptvTvStarted() {
-  window.__MPTV_TV_STARTED = true;
   try { sessionStorage.setItem(MPTV_TV_STARTED_KEY, '1'); } catch (_) {}
-  try { localStorage.setItem(MPTV_TV_STARTED_KEY, '1'); } catch (_) {}
-  document.documentElement.classList.add('mptv-session-started');
-  if (document.body) {
-    document.body.classList.remove('tv-off');
-    document.body.classList.add('tv-on');
-  }
+  tvIsOn = true;
+  mptvTvSessionStarted = true;
 }
 
 let broadcastOnlineRef = null;
@@ -637,10 +619,10 @@ function notifyConstructReady() {
     premiumChannels: count,
     freeChannelNumber: 0,
     plans: [
-      { key: '30d', days: 30 },
+      { key: '30d', days: 30, priceHintBRL: 6.90 },
       { key: '90d', days: 90 },
       { key: '180d', days: 180 },
-      { key: '365d', days: 365 }
+      { key: '365d', days: 365, priceHintBRL: 49.90 }
     ]
   });
   sendMessageToConstruct('MPTV_GET_SUBSCRIPTION_STATUS', {
@@ -1353,28 +1335,28 @@ function openMptvSubscriptionModal(prices = {}) {
   overlay.id = 'mptvLocalSubscriptionModal';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
-  overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;background:rgba(0,0,0,.90);font-family:Arial,sans-serif;color:#fff;';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));box-sizing:border-box;background:rgba(0,0,0,.90);font-family:Arial,sans-serif;color:#fff;';
   const card = document.createElement('div');
-  card.style.cssText = 'width:100%;max-width:440px;max-height:90vh;overflow:auto;box-sizing:border-box;background:#151922;border:1px solid #344052;border-radius:16px;padding:24px;text-align:center;box-shadow:0 12px 50px #000;';
+  card.style.cssText = 'width:100%;max-width:440px;max-height:calc(100dvh - 20px);overflow:hidden;box-sizing:border-box;background:#151922;border:1px solid #344052;border-radius:16px;padding:clamp(12px,2.4vh,22px);text-align:center;box-shadow:0 12px 50px #000;';
   const title = document.createElement('div');
   title.textContent = 'MPTV PREMIUM';
-  title.style.cssText = 'font-size:25px;font-weight:700;margin-bottom:8px;';
+  title.style.cssText = 'font-size:clamp(18px,3.2vh,24px);font-weight:700;margin-bottom:5px;';
   const subtitle = document.createElement('div');
   subtitle.textContent = 'Escolha seu período de acesso';
-  subtitle.style.cssText = 'font-size:14px;color:#bbb;margin-bottom:20px;';
+  subtitle.style.cssText = 'font-size:clamp(12px,1.9vh,14px);color:#bbb;margin-bottom:12px;';
   const plans = [
     ['30d','30 dias','0101499'],['90d','3 meses','0101500'],
     ['180d','6 meses','0101501'],['365d','1 ano','0101502']
   ];
   let selected = null;
   const list = document.createElement('div');
-  list.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
+  list.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
   const buy = document.createElement('button');
   buy.type = 'button'; buy.textContent = 'SELECIONE UM PLANO'; buy.disabled = true;
-  buy.style.cssText = 'width:100%;margin-top:16px;padding:16px;border:0;border-radius:9px;background:#555;color:#aaa;font-size:16px;font-weight:bold;';
+  buy.style.cssText = 'width:100%;margin-top:10px;padding:11px;border:0;border-radius:9px;background:#555;color:#aaa;font-size:15px;font-weight:bold;';
   plans.forEach(([key,label,id]) => {
     const b = document.createElement('button'); b.type = 'button';
-    b.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:15px;border:1px solid #444;border-radius:9px;background:#252d3a;color:white;font-size:16px;text-align:left;';
+    b.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:10px 12px;border:1px solid #444;border-radius:9px;background:#252d3a;color:white;font-size:clamp(13px,2vh,15px);text-align:left;min-height:42px;';
     const name = document.createElement('span'); name.textContent = label;
     const price = document.createElement('strong'); price.textContent = prices[key] || 'Consulte na loja';
     b.append(name, price);
@@ -1396,9 +1378,9 @@ function openMptvSubscriptionModal(prices = {}) {
     if (!sent) { buy.disabled=false; buy.textContent='ASSINAR'; setStatus('Não foi possível iniciar a compra no aplicativo.', true); }
   });
   const note = document.createElement('div'); note.textContent = 'Pagamento único, sem renovação automática.';
-  note.style.cssText = 'font-size:12px;color:#aaa;margin-top:16px;';
+  note.style.cssText = 'font-size:11px;color:#aaa;margin-top:8px;';
   const close = document.createElement('button'); close.type='button'; close.textContent='FECHAR';
-  close.style.cssText = 'margin-top:16px;padding:10px 18px;background:transparent;border:0;color:#bbb;font-size:14px;';
+  close.style.cssText = 'margin-top:7px;padding:7px 16px;background:transparent;border:0;color:#bbb;font-size:13px;';
   close.addEventListener('click', () => { overlay.remove(); sendMessageToConstruct('MPTV_CLOSE_SUBSCRIPTION_MODAL'); });
   card.append(title,subtitle,list,buy,note,close); overlay.appendChild(card); document.body.appendChild(overlay);
 }
@@ -1432,10 +1414,10 @@ function launchSubscriptionModal(authenticatedUser = null) {
     authenticated: true,
     uid: user.uid,
     plans: [
-      { key: '30d', days: 30 },
-      { key: '90d', days: 90 },
-      { key: '180d', days: 180 },
-      { key: '365d', days: 365 }
+      { key: '30d', days: 30, priceHintBRL: 6.90 },
+      { key: '90d', days: 90, priceHintBRL: 17.90 },
+      { key: '180d', days: 180, priceHintBRL: 29.90 },
+      { key: '365d', days: 365, priceHintBRL: 49.90 }
     ]
   });
 
@@ -1921,17 +1903,19 @@ let channelByNumber = new Map();
 let zapChannels = [];
 let hudTimer = null;
 let tvIsOn = hasMptvTvStarted();
-// Estado independente do fullscreen e do ciclo de vida dos iframes dos canais.
+// Depois da primeira ativação, a sessão da TV não depende mais do fullscreen.
+// Isso evita que a navegação do iframe entre canais reapresente o botão Ligar TV.
 let mptvTvSessionStarted = hasMptvTvStarted();
-if (mptvTvSessionStarted) {
-  window.__MPTV_TV_STARTED = true;
-  document.documentElement.classList.add('mptv-session-started');
-}
 let mptvChannelSwitchInProgress = false;
 let mptvTvWasOnBeforeChannelSwitch = false;
 let mptvChannelSwitchSequence = 0;
 function normalizeText(value) {
   return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g,' ');
+}
+// Nomes dos canais fixos também aceitam hífen, espaço ou sublinhado.
+// Ex.: "Tele-Henshin", "Tele Henshin" e "Tele_Henshin" ocupam o mesmo slot.
+function normalizeFixedChannelName(value) {
+  return normalizeText(value).replace(/[^a-z0-9]/g, '');
 }
 function timestampValue(value) {
   if (!value) return Number.MAX_SAFE_INTEGER;
@@ -1962,8 +1946,8 @@ function categoryRank(channel) {
   return rank >= 0 ? CATEGORY_ORDER.length + rank : CATEGORY_ORDER.length + EXTRA_CATEGORIES.length;
 }
 function sortChannels(list) {
-  const byName = new Map(list.map(c => [normalizeText(c.name), c]));
-  const fixedSlots = FIXED_CHANNELS.map(name => byName.get(name) || null);
+  const byName = new Map(list.map(c => [normalizeFixedChannelName(c.name), c]));
+  const fixedSlots = FIXED_CHANNELS.map(name => byName.get(normalizeFixedChannelName(name)) || null);
   const fixed = fixedSlots.filter(Boolean);
   const fixedIds = new Set(fixed.map(c => c.channelId));
   const hentai = list.find(isHentai);
@@ -2457,12 +2441,8 @@ document.addEventListener('visibilitychange', enforceMptvPauseForOverlays);
 window.addEventListener('focus', enforceMptvPauseForOverlays);
 
 function setMptvTvOff() {
-  // Depois da primeira ativação, nenhuma rotina de troca de canal, fullscreen
-  // ou overlay pode voltar a desligar a TV ou revelar o botão de ligar.
-  if (mptvTvSessionStarted || hasMptvTvStarted()) {
-    mptvTvSessionStarted = true;
+  if (mptvTvSessionStarted) {
     tvIsOn = true;
-    markMptvTvStarted();
     document.body.classList.remove('tv-off');
     document.body.classList.add('tv-on');
     setMptvAccountHudVisibility(true);
@@ -2595,8 +2575,6 @@ async function turnOnMptvTv(event) {
   }
 
   // Só libera o início da reprodução depois da confirmação real do fullscreen.
-  tvIsOn = true;
-  mptvTvSessionStarted = true;
   markMptvTvStarted();
   setMptvTvOn();
   startMptvChannelPlaybackWhenReady();
@@ -2846,26 +2824,22 @@ function injectPlayerOnlyStyle() {
       });
     }
 
-    // A autorização é registrada na janela PRINCIPAL do MPTV. O sessionStorage
-    // do iframe do canal pertence ao contexto/origem do canal e não é confiável
-    // para decidir se a TV já foi ligada. Em cada troca, espelhamos a autorização
-    // da janela principal para o documento recém-carregado.
+    // O botão "Ligar TV" é uma autorização única por sessão da aplicação.
+    // Na primeira abertura ele permanece visível e aguarda um clique REAL.
+    // Depois desse clique, as próximas trocas de canal iniciam o conteúdo sem
+    // reapresentar o botão e sem forçar o player para o mudo.
     const tvStartedKey = MPTV_TV_STARTED_KEY;
-    const parentTvAlreadyStarted = hasMptvTvStarted() || mptvTvSessionStarted;
-    if (parentTvAlreadyStarted) {
-      try { doc.defaultView.sessionStorage.setItem(tvStartedKey, '1'); } catch (_) {}
-      try { doc.defaultView.localStorage.setItem(tvStartedKey, '1'); } catch (_) {}
-    }
-
-    // Mantém o registro local caso a própria pessoa também toque no botão nativo.
     if (!doc.documentElement.dataset.playtronicTvGesture) {
       doc.documentElement.dataset.playtronicTvGesture = '1';
       doc.addEventListener('click', (event) => {
         const target = event.target && event.target.closest
           ? event.target.closest('#autoplayButton') : null;
         if (target && event.isTrusted) {
-          try { doc.defaultView.sessionStorage.setItem(tvStartedKey, '1'); } catch (_) {}
-          try { doc.defaultView.localStorage.setItem(tvStartedKey, '1'); } catch (_) {}
+          // O clique acontece dentro do iframe do canal. Registra também na
+          // sessão principal do MPTV, que é a referência usada nas próximas trocas.
+          markMptvTvStarted();
+          document.body.classList.remove('tv-off');
+          document.body.classList.add('tv-on');
         }
       }, true);
     }
@@ -2883,23 +2857,19 @@ function injectPlayerOnlyStyle() {
           if (content) content.style.setProperty('display', 'block', 'important');
 
           const button = d && d.getElementById('autoplayButton');
-          let tvAlreadyStarted = parentTvAlreadyStarted;
-          try {
-            tvAlreadyStarted = tvAlreadyStarted ||
-              d.defaultView.sessionStorage.getItem(tvStartedKey) === '1' ||
-              d.defaultView.localStorage.getItem(tvStartedKey) === '1';
-          } catch (_) {}
+          // A autorização pertence à sessão principal, não à sessionStorage
+          // isolada do documento do canal. Assim o novo iframe herda o estado.
+          let tvAlreadyStarted = !!(mptvTvSessionStarted || hasMptvTvStarted());
+          try { tvAlreadyStarted = tvAlreadyStarted || sessionStorage.getItem(tvStartedKey) === '1'; } catch (_) {}
 
           if (button && tvAlreadyStarted && !button.dataset.multichannelStarted) {
-            // Marcar antes do clique evita repetição se o canal reconstruir o botão.
             button.dataset.multichannelStarted = '1';
-            // O usuário já autorizou a TV na moldura principal. O novo canal
-            // herda essa autorização e não deve pedir outro clique em "Ligar TV".
+            // Não mutar: o próprio handler do botão inicia o player com áudio.
             button.click();
             clearInterval(startTimer);
             frame.dataset.autoStartPending = '';
           } else if (button && !tvAlreadyStarted) {
-            // Primeiro canal: não clicar programaticamente; aguardar a autorização.
+            // Primeira entrada: não clicar programaticamente nem esconder o overlay.
             clearInterval(startTimer);
             frame.dataset.autoStartPending = '';
           } else if (attempts >= 40) {
@@ -3130,12 +3100,10 @@ function handleMptvFullscreenChange() {
   } else if (mptvChannelSwitchInProgress && mptvTvWasOnBeforeChannelSwitch) {
     // O WebView pode emitir fullscreenchange transitório durante a troca do iframe.
     return;
-  } else if (mptvTvSessionStarted || hasMptvTvStarted()) {
+  } else if (mptvTvSessionStarted) {
     // A tela cheia pode ser encerrada pelo WebView ao navegar no iframe.
     // A sessão lógica continua ligada: não reapresentar o botão Ligar TV.
-    mptvTvSessionStarted = true;
     tvIsOn = true;
-    markMptvTvStarted();
     document.body.classList.remove('tv-off');
     document.body.classList.add('tv-on');
     setMptvAccountHudVisibility(true);
