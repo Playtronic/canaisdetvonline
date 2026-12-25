@@ -637,10 +637,10 @@ function notifyConstructReady() {
     premiumChannels: count,
     freeChannelNumber: 0,
     plans: [
-      { key: '30d', days: 30, priceHintBRL: 6.90 },
+      { key: '30d', days: 30 },
       { key: '90d', days: 90 },
       { key: '180d', days: 180 },
-      { key: '365d', days: 365, priceHintBRL: 49.90 }
+      { key: '365d', days: 365 }
     ]
   });
   sendMessageToConstruct('MPTV_GET_SUBSCRIPTION_STATUS', {
@@ -1432,10 +1432,10 @@ function launchSubscriptionModal(authenticatedUser = null) {
     authenticated: true,
     uid: user.uid,
     plans: [
-      { key: '30d', days: 30, priceHintBRL: 6.90 },
-      { key: '90d', days: 90, priceHintBRL: 17.90 },
-      { key: '180d', days: 180, priceHintBRL: 29.90 },
-      { key: '365d', days: 365, priceHintBRL: 49.90 }
+      { key: '30d', days: 30 },
+      { key: '90d', days: 90 },
+      { key: '180d', days: 180 },
+      { key: '365d', days: 365 }
     ]
   });
 
@@ -2846,18 +2846,26 @@ function injectPlayerOnlyStyle() {
       });
     }
 
-    // O botão "Ligar TV" é uma autorização única por sessão da aplicação.
-    // Na primeira abertura ele permanece visível e aguarda um clique REAL.
-    // Depois desse clique, as próximas trocas de canal iniciam o conteúdo sem
-    // reapresentar o botão e sem forçar o player para o mudo.
+    // A autorização é registrada na janela PRINCIPAL do MPTV. O sessionStorage
+    // do iframe do canal pertence ao contexto/origem do canal e não é confiável
+    // para decidir se a TV já foi ligada. Em cada troca, espelhamos a autorização
+    // da janela principal para o documento recém-carregado.
     const tvStartedKey = MPTV_TV_STARTED_KEY;
+    const parentTvAlreadyStarted = hasMptvTvStarted() || mptvTvSessionStarted;
+    if (parentTvAlreadyStarted) {
+      try { doc.defaultView.sessionStorage.setItem(tvStartedKey, '1'); } catch (_) {}
+      try { doc.defaultView.localStorage.setItem(tvStartedKey, '1'); } catch (_) {}
+    }
+
+    // Mantém o registro local caso a própria pessoa também toque no botão nativo.
     if (!doc.documentElement.dataset.playtronicTvGesture) {
       doc.documentElement.dataset.playtronicTvGesture = '1';
       doc.addEventListener('click', (event) => {
         const target = event.target && event.target.closest
           ? event.target.closest('#autoplayButton') : null;
         if (target && event.isTrusted) {
-          try { sessionStorage.setItem(tvStartedKey, '1'); } catch (_) {}
+          try { doc.defaultView.sessionStorage.setItem(tvStartedKey, '1'); } catch (_) {}
+          try { doc.defaultView.localStorage.setItem(tvStartedKey, '1'); } catch (_) {}
         }
       }, true);
     }
@@ -2875,17 +2883,23 @@ function injectPlayerOnlyStyle() {
           if (content) content.style.setProperty('display', 'block', 'important');
 
           const button = d && d.getElementById('autoplayButton');
-          let tvAlreadyStarted = false;
-          try { tvAlreadyStarted = sessionStorage.getItem(tvStartedKey) === '1'; } catch (_) {}
+          let tvAlreadyStarted = parentTvAlreadyStarted;
+          try {
+            tvAlreadyStarted = tvAlreadyStarted ||
+              d.defaultView.sessionStorage.getItem(tvStartedKey) === '1' ||
+              d.defaultView.localStorage.getItem(tvStartedKey) === '1';
+          } catch (_) {}
 
           if (button && tvAlreadyStarted && !button.dataset.multichannelStarted) {
+            // Marcar antes do clique evita repetição se o canal reconstruir o botão.
             button.dataset.multichannelStarted = '1';
-            // Não mutar: o próprio handler do botão inicia o player com áudio.
+            // O usuário já autorizou a TV na moldura principal. O novo canal
+            // herda essa autorização e não deve pedir outro clique em "Ligar TV".
             button.click();
             clearInterval(startTimer);
             frame.dataset.autoStartPending = '';
           } else if (button && !tvAlreadyStarted) {
-            // Primeira entrada: não clicar programaticamente nem esconder o overlay.
+            // Primeiro canal: não clicar programaticamente; aguardar a autorização.
             clearInterval(startTimer);
             frame.dataset.autoStartPending = '';
           } else if (attempts >= 40) {
