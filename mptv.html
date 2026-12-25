@@ -1357,7 +1357,7 @@ function launchSubscriptionModal(authenticatedUser = null) {
     if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
     console.error('[MPTV IAP] O Construct 3 não confirmou a abertura do modal. Verifique a origem do iframe e o listener de mensagens da folha de eventos.');
     setStatus('O Construct 3 não confirmou a abertura do modal de assinatura. Verifique a comunicação do iframe.', true);
-  }, 5000);
+  }, 12000);
   return true;
 }
 
@@ -1814,6 +1814,9 @@ let channelByNumber = new Map();
 let zapChannels = [];
 let hudTimer = null;
 let tvIsOn = false;
+let mptvChannelSwitchInProgress = false;
+let mptvTvWasOnBeforeChannelSwitch = false;
+let mptvChannelSwitchSequence = 0;
 function normalizeText(value) {
   return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g,' ');
 }
@@ -2379,7 +2382,7 @@ function startMptvChannelPlaybackWhenReady() {
   let attempts = 0;
   let timer = null;
   const attemptStart = () => {
-    if (!tvIsOn || !isMptvFullscreen()) {
+    if (!tvIsOn) {
       if (timer) clearInterval(timer);
       return true;
     }
@@ -2810,6 +2813,28 @@ function positionMptvCommercialIndicator() {
 function openChannel(channelId) {
   const channel = channels.find(c => c.channelId === channelId);
   if (!channel) return;
+
+  // A troca de canal não deve desligar a TV nem exigir um segundo clique.
+  const switchSequence = ++mptvChannelSwitchSequence;
+  const keepTvOn = !!tvIsOn;
+  mptvChannelSwitchInProgress = keepTvOn;
+  mptvTvWasOnBeforeChannelSwitch = keepTvOn;
+
+  // Se o navegador perdeu o fullscreen durante uma navegação anterior,
+  // tenta restaurá-lo ainda dentro do gesto do usuário que selecionou o canal.
+  if (keepTvOn && !isMptvFullscreen()) {
+    try {
+      const root = document.documentElement;
+      const request = root.requestFullscreen ? root.requestFullscreen()
+        : (root.webkitRequestFullscreen ? (root.webkitRequestFullscreen(), null) : null);
+      if (request && typeof request.catch === 'function') {
+        request.catch(error => console.warn('[MPTV] Não foi possível preservar tela cheia na troca de canal:', error));
+      }
+    } catch (error) {
+      console.warn('[MPTV] Falha ao preservar tela cheia na troca de canal:', error);
+    }
+  }
+
   const url = getChannelUrl(channel);
   currentChannelId = channel.channelId;
   updateNavigation();
@@ -2820,9 +2845,23 @@ function openChannel(channelId) {
   $('loading').style.display = 'flex';
   $('playerFrame').dataset.autoStartPending = '';
   $('playerFrame').onload = function() {
+    if (switchSequence !== mptvChannelSwitchSequence) return;
     loadChannelCreatorEmailFromFrame();
     injectPlayerOnlyStyle();
-    if (!tvIsOn || !isMptvFullscreen()) pauseMptvChannelMedia();
+
+    const resumePreviousTvSession = mptvTvWasOnBeforeChannelSwitch && tvIsOn;
+    mptvChannelSwitchInProgress = false;
+    mptvTvWasOnBeforeChannelSwitch = false;
+
+    if (resumePreviousTvSession) {
+      // Reaplica o estado ligado e inicia o novo canal sem pedir Ligar TV novamente.
+      document.body.classList.remove('tv-off');
+      document.body.classList.add('tv-on');
+      setMptvAccountHudVisibility(true);
+      startMptvChannelPlaybackWhenReady();
+    } else if (!tvIsOn || !isMptvFullscreen()) {
+      pauseMptvChannelMedia();
+    }
     syncClockAboveSubscriptionGate();
     attachMptvPlayerAuthenticationObserver();
     scheduleMptvAccountPosition();
@@ -2835,6 +2874,10 @@ function openChannel(channelId) {
     $('playerFrame').onload = null;
   };
   $('playerFrame').onerror = function() {
+    if (switchSequence === mptvChannelSwitchSequence) {
+      mptvChannelSwitchInProgress = false;
+      mptvTvWasOnBeforeChannelSwitch = false;
+    }
     setStatus('Não foi possível abrir o HTML deste canal.', true);
     $('retry').style.display = 'inline-block';
   };
@@ -2944,6 +2987,10 @@ $('tvPowerButton').addEventListener('click', turnOnMptvTv);
 function handleMptvFullscreenChange() {
   if (isMptvFullscreen()) {
     setMptvTvOn();
+  } else if (mptvChannelSwitchInProgress && mptvTvWasOnBeforeChannelSwitch) {
+    // O WebView pode emitir fullscreenchange transitório enquanto o iframe troca de URL.
+    // A sessão ligada será reconciliada no onload do canal novo.
+    return;
   } else if (tvIsOn || !document.body.classList.contains('tv-off')) {
     // Se o seletor de arquivos/modal encerrou o fullscreen, preserva a intenção
     // de retomar a TV ao fechar o modal; sem fullscreen, o botão Ligar TV reaparece.
