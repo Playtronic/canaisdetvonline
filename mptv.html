@@ -253,6 +253,10 @@
     #tvPowerButton:active{transform:scale(.98)}
     #tvPowerButton:disabled{opacity:.65;cursor:wait}
     body.tv-on #tvPowerGate{display:none}
+    /* Trava visual absoluta após a primeira ativação: nem uma perda transitória
+       de fullscreen nem a troca/recriação do iframe pode exibir o botão. */
+    html.mptv-session-started #tvPowerGate,
+    body.mptv-session-started #tvPowerGate{display:none!important;visibility:hidden!important;pointer-events:none!important}
     body.tv-on #playerFrame{visibility:visible!important;pointer-events:auto!important}
     @media(max-width:560px){
       #tvPowerButton{min-width:170px;min-height:56px;font-size:19px}
@@ -435,8 +439,27 @@ const $ = id => document.getElementById(id);
 // A autorização de Ligar TV permanece durante a sessão do aplicativo,
 // inclusive quando o WebView recria o documento principal.
 const MPTV_TV_STARTED_KEY = 'playtronic_tv_started_v1';
+// A autorização é persistida fora do iframe dos canais. O Android WebView pode
+// recriar o iframe/documento do canal durante o zapping; isso jamais deve
+// devolver o player ao estado inicial nem mostrar novamente o botão Ligar TV.
 function hasMptvTvStarted() {
-  try { return sessionStorage.getItem(MPTV_TV_STARTED_KEY) === '1'; } catch (_) { return false; }
+  try {
+    return sessionStorage.getItem(MPTV_TV_STARTED_KEY) === '1' ||
+           localStorage.getItem(MPTV_TV_STARTED_KEY) === '1';
+  } catch (_) {
+    try { return localStorage.getItem(MPTV_TV_STARTED_KEY) === '1'; }
+    catch (__) { return window.__MPTV_TV_STARTED === true; }
+  }
+}
+function markMptvTvStarted() {
+  window.__MPTV_TV_STARTED = true;
+  try { sessionStorage.setItem(MPTV_TV_STARTED_KEY, '1'); } catch (_) {}
+  try { localStorage.setItem(MPTV_TV_STARTED_KEY, '1'); } catch (_) {}
+  document.documentElement.classList.add('mptv-session-started');
+  if (document.body) {
+    document.body.classList.remove('tv-off');
+    document.body.classList.add('tv-on');
+  }
 }
 
 let broadcastOnlineRef = null;
@@ -1838,7 +1861,6 @@ window.addEventListener('message', event => {
     if (buy) { buy.disabled = false; buy.textContent = 'ASSINAR'; }
     setStatus(data.message || 'A compra não foi concluída. Tente novamente.', true);
   } else if (data.type === 'MPTV_PURCHASE_CONFIRMED') {
-    const localModal = $('mptvLocalSubscriptionModal'); if (localModal) localModal.remove();
     const button = $('subscriptionGateButton');
     if (button) { button.disabled = false; button.textContent = 'VERIFICANDO...'; }
     console.log('[MPTV IAP] Google Play concluiu a transação:', { productId: data.productId, transactionId: data.transactionId });
@@ -1899,9 +1921,12 @@ let channelByNumber = new Map();
 let zapChannels = [];
 let hudTimer = null;
 let tvIsOn = hasMptvTvStarted();
-// Depois da primeira ativação, a sessão da TV não depende mais do fullscreen.
-// Isso evita que a navegação do iframe entre canais reapresente o botão Ligar TV.
+// Estado independente do fullscreen e do ciclo de vida dos iframes dos canais.
 let mptvTvSessionStarted = hasMptvTvStarted();
+if (mptvTvSessionStarted) {
+  window.__MPTV_TV_STARTED = true;
+  document.documentElement.classList.add('mptv-session-started');
+}
 let mptvChannelSwitchInProgress = false;
 let mptvTvWasOnBeforeChannelSwitch = false;
 let mptvChannelSwitchSequence = 0;
@@ -2432,8 +2457,12 @@ document.addEventListener('visibilitychange', enforceMptvPauseForOverlays);
 window.addEventListener('focus', enforceMptvPauseForOverlays);
 
 function setMptvTvOff() {
-  if (mptvTvSessionStarted) {
+  // Depois da primeira ativação, nenhuma rotina de troca de canal, fullscreen
+  // ou overlay pode voltar a desligar a TV ou revelar o botão de ligar.
+  if (mptvTvSessionStarted || hasMptvTvStarted()) {
+    mptvTvSessionStarted = true;
     tvIsOn = true;
+    markMptvTvStarted();
     document.body.classList.remove('tv-off');
     document.body.classList.add('tv-on');
     setMptvAccountHudVisibility(true);
@@ -2568,7 +2597,7 @@ async function turnOnMptvTv(event) {
   // Só libera o início da reprodução depois da confirmação real do fullscreen.
   tvIsOn = true;
   mptvTvSessionStarted = true;
-  try { sessionStorage.setItem(MPTV_TV_STARTED_KEY, '1'); } catch (_) {}
+  markMptvTvStarted();
   setMptvTvOn();
   startMptvChannelPlaybackWhenReady();
   button.disabled = false;
@@ -3087,10 +3116,12 @@ function handleMptvFullscreenChange() {
   } else if (mptvChannelSwitchInProgress && mptvTvWasOnBeforeChannelSwitch) {
     // O WebView pode emitir fullscreenchange transitório durante a troca do iframe.
     return;
-  } else if (mptvTvSessionStarted) {
+  } else if (mptvTvSessionStarted || hasMptvTvStarted()) {
     // A tela cheia pode ser encerrada pelo WebView ao navegar no iframe.
     // A sessão lógica continua ligada: não reapresentar o botão Ligar TV.
+    mptvTvSessionStarted = true;
     tvIsOn = true;
+    markMptvTvStarted();
     document.body.classList.remove('tv-off');
     document.body.classList.add('tv-on');
     setMptvAccountHudVisibility(true);
