@@ -456,6 +456,10 @@ function hasMptvTvStarted() {
   } catch (_) {}
   return false;
 }
+function removeMptvPowerGate() {
+  const gate = document.getElementById('tvPowerGate');
+  if (gate) gate.remove();
+}
 function markMptvTvStarted() {
   try { localStorage.setItem(MPTV_TV_STARTED_KEY, '1'); } catch (_) {}
   try { sessionStorage.setItem(MPTV_TV_STARTED_KEY, '1'); } catch (_) {}
@@ -474,12 +478,9 @@ function markMptvTvStarted() {
   document.body.classList.add('mptv-tv-authorized');
   document.body.classList.remove('tv-off');
   document.body.classList.add('tv-on');
-  const gate = document.getElementById('tvPowerGate');
-  if (gate) {
-    gate.style.setProperty('display', 'none', 'important');
-    gate.style.setProperty('visibility', 'hidden', 'important');
-    gate.style.setProperty('pointer-events', 'none', 'important');
-  }
+  // O botão de ativação é removido do DOM. Assim, nenhuma troca de canal,
+  // mudança de fullscreen ou alteração de classe CSS consegue reapresentá-lo.
+  removeMptvPowerGate();
 }
 
 let broadcastOnlineRef = null;
@@ -1944,7 +1945,19 @@ let tvIsOn = hasMptvTvStarted();
 // Depois da primeira ativação, a sessão da TV não depende mais do fullscreen.
 // Isso evita que a navegação do iframe entre canais reapresente o botão Ligar TV.
 let mptvTvSessionStarted = hasMptvTvStarted();
-if (mptvTvSessionStarted) document.body.classList.add('mptv-tv-authorized');
+if (mptvTvSessionStarted) {
+  document.body.classList.add('mptv-tv-authorized');
+  removeMptvPowerGate();
+}
+// Proteção contra qualquer rotina que tente recriar o botão depois da primeira
+// ativação: se o estado autorizado estiver ativo, o elemento é removido de novo.
+const mptvPowerGateObserver = new MutationObserver(() => {
+  if (mptvTvSessionStarted || hasMptvTvStarted() || document.body.classList.contains('mptv-tv-authorized')) {
+    const gate = document.getElementById('tvPowerGate');
+    if (gate) gate.remove();
+  }
+});
+mptvPowerGateObserver.observe(document.body, { childList: true, subtree: true });
 let mptvChannelSwitchInProgress = false;
 let mptvTvWasOnBeforeChannelSwitch = false;
 let mptvChannelSwitchSequence = 0;
@@ -2500,10 +2513,11 @@ window.addEventListener('focus', () => {
 function setMptvTvOff() {
   // Nunca reapresenta o botão depois da primeira autorização, mesmo se o
   // WebView recriar o documento e zerar as variáveis JavaScript em memória.
-  if (hasMptvTvStarted() || document.body.classList.contains('mptv-tv-authorized')) {
+  if (hasMptvTvStarted() || document.body.classList.contains('mptv-tv-authorized') || tvIsOn) {
     mptvTvSessionStarted = true;
     tvIsOn = true;
     document.body.classList.add('mptv-tv-authorized');
+    removeMptvPowerGate();
   }
   if (mptvTvSessionStarted) {
     tvIsOn = true;
