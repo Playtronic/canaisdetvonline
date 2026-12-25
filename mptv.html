@@ -581,13 +581,24 @@ function sendMessageToConstruct(type, extra = {}) {
     console.warn('[MPTV PREMIUM] O player não está dentro de um iframe; mensagem não enviada:', type);
     return false;
   }
-  window.parent.postMessage({
+  const payload = {
     source: MPTV_BRIDGE_SOURCE,
     version: MPTV_BRIDGE_VERSION,
     type,
     ...extra
-  }, '*');
-  return true;
+  };
+  const targets = [window.parent];
+  // Em alguns WebViews há uma página intermediária entre o Construct e o player.
+  // Enviar também ao topo permite que o Construct receba a mensagem nesses casos.
+  try {
+    if (window.top && window.top !== window.parent && window.top !== window) targets.push(window.top);
+  } catch (_) {}
+  let delivered = false;
+  targets.forEach(target => {
+    try { target.postMessage(payload, '*'); delivered = true; }
+    catch (error) { console.warn('[MPTV PREMIUM] Falha ao enviar mensagem ao host:', type, error); }
+  });
+  return delivered;
 }
 
 function notifyConstructReady() {
@@ -1327,6 +1338,7 @@ function launchSubscriptionModal(authenticatedUser = null) {
   mptvPendingSubscriptionModalRequestId = requestId;
   if (mptvSubscriptionModalAckTimer) clearTimeout(mptvSubscriptionModalAckTimer);
 
+  console.log('[MPTV IAP] Solicitando abertura do modal no Construct:', { requestId, origin: location.origin, parentIsTop: window.parent === window.top });
   const sent = sendMessageToConstruct('MPTV_OPEN_SUBSCRIPTION_MODAL', {
     requestId,
     currentChannelId: channel ? channel.channelId : null,
@@ -1718,7 +1730,7 @@ try {
 
 window.addEventListener('message', event => {
   // Só aceita comandos da janela pai real (o app Construct que contém o iframe).
-  if (event.source !== window.parent || !event.data || event.data.source !== CONSTRUCT_BRIDGE_SOURCE) return;
+  if ((event.source !== window.parent && event.source !== window.top) || !event.data || event.data.source !== CONSTRUCT_BRIDGE_SOURCE) return;
   const data = event.data;
   if (data.type === 'MPTV_APP_PAUSED') {
     setMptvExternalGoogleForeground(false);
@@ -1814,6 +1826,9 @@ let channelByNumber = new Map();
 let zapChannels = [];
 let hudTimer = null;
 let tvIsOn = false;
+// Depois da primeira ativação, a sessão da TV não depende mais do fullscreen.
+// Isso evita que a navegação do iframe entre canais reapresente o botão Ligar TV.
+let mptvTvSessionStarted = false;
 let mptvChannelSwitchInProgress = false;
 let mptvTvWasOnBeforeChannelSwitch = false;
 let mptvChannelSwitchSequence = 0;
@@ -2257,7 +2272,7 @@ function setMptvAccountHudVisibility(visible) {
   const premiumBlocked = document.body.classList.contains('premium-blocked');
   // O botão de login/avatar é parte do HUD obrigatório nos canais bloqueados.
   // Não o condicionar à detecção de fullscreen nem ao temporizador de auto-hide.
-  visible = premiumBlocked ? !!tvIsOn : (!!visible && tvIsOn && isMptvFullscreen());
+  visible = premiumBlocked ? !!tvIsOn : (!!visible && tvIsOn);
   const account = $('mptvAccountControl');
   if (account) {
     // A conta precisa acompanhar o HUD também em visibilidade, não apenas
@@ -2337,13 +2352,20 @@ function enforceMptvPauseForOverlays() {
       }
     }
   }
-  if (powerButtonVisible || !tvIsOn || !isMptvFullscreen()) pauseMptvChannelMedia();
+  if (powerButtonVisible || !tvIsOn) pauseMptvChannelMedia();
 }
 setInterval(enforceMptvPauseForOverlays, 180);
 document.addEventListener('visibilitychange', enforceMptvPauseForOverlays);
 window.addEventListener('focus', enforceMptvPauseForOverlays);
 
 function setMptvTvOff() {
+  if (mptvTvSessionStarted) {
+    tvIsOn = true;
+    document.body.classList.remove('tv-off');
+    document.body.classList.add('tv-on');
+    setMptvAccountHudVisibility(true);
+    return;
+  }
   tvIsOn = false;
   clearTimeout(hudTimer);
   document.body.classList.remove('tv-on', 'hud-visible');
@@ -2369,7 +2391,7 @@ function setMptvTvOff() {
 }
 
 function setMptvTvOn() {
-  if (!isMptvFullscreen()) return;
+  if (!isMptvFullscreen() && !mptvTvSessionStarted) return;
   tvIsOn = true;
   document.body.classList.remove('tv-off');
   document.body.classList.add('tv-on');
@@ -2472,6 +2494,7 @@ async function turnOnMptvTv(event) {
 
   // Só libera o início da reprodução depois da confirmação real do fullscreen.
   tvIsOn = true;
+  mptvTvSessionStarted = true;
   try { sessionStorage.setItem('playtronic_tv_started_v1', '1'); } catch (_) {}
   setMptvTvOn();
   startMptvChannelPlaybackWhenReady();
@@ -2479,7 +2502,7 @@ async function turnOnMptvTv(event) {
 }
 
 function showHud() {
-  if (!tvIsOn || !isMptvFullscreen()) {
+  if (!tvIsOn) {
     document.body.classList.remove('hud-visible');
     setMptvAccountHudVisibility(false);
     return;
@@ -2498,7 +2521,7 @@ function showHud() {
 }
 
 function openTuneModal() {
-  if (!tvIsOn || !isMptvFullscreen()) return;
+  if (!tvIsOn) return;
   clearTimeout(hudTimer);
   document.body.classList.add('hud-visible');
   setMptvAccountHudVisibility(true);
@@ -2816,7 +2839,8 @@ function openChannel(channelId) {
 
   // A troca de canal não deve desligar a TV nem exigir um segundo clique.
   const switchSequence = ++mptvChannelSwitchSequence;
-  const keepTvOn = !!tvIsOn;
+  const keepTvOn = !!(tvIsOn || mptvTvSessionStarted);
+  if (keepTvOn) tvIsOn = true;
   mptvChannelSwitchInProgress = keepTvOn;
   mptvTvWasOnBeforeChannelSwitch = keepTvOn;
 
@@ -2988,12 +3012,16 @@ function handleMptvFullscreenChange() {
   if (isMptvFullscreen()) {
     setMptvTvOn();
   } else if (mptvChannelSwitchInProgress && mptvTvWasOnBeforeChannelSwitch) {
-    // O WebView pode emitir fullscreenchange transitório enquanto o iframe troca de URL.
-    // A sessão ligada será reconciliada no onload do canal novo.
+    // O WebView pode emitir fullscreenchange transitório durante a troca do iframe.
     return;
+  } else if (mptvTvSessionStarted) {
+    // A tela cheia pode ser encerrada pelo WebView ao navegar no iframe.
+    // A sessão lógica continua ligada: não reapresentar o botão Ligar TV.
+    tvIsOn = true;
+    document.body.classList.remove('tv-off');
+    document.body.classList.add('tv-on');
+    setMptvAccountHudVisibility(true);
   } else if (tvIsOn || !document.body.classList.contains('tv-off')) {
-    // Se o seletor de arquivos/modal encerrou o fullscreen, preserva a intenção
-    // de retomar a TV ao fechar o modal; sem fullscreen, o botão Ligar TV reaparece.
     if (tvIsOn && isAnyMptvModalVisible()) mptvTvWasOnBeforeOverlay = true;
     setMptvTvOff();
   }
