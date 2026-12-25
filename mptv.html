@@ -253,6 +253,7 @@
     #tvPowerButton:active{transform:scale(.98)}
     #tvPowerButton:disabled{opacity:.65;cursor:wait}
     body.tv-on #tvPowerGate{display:none}
+    body.mptv-tv-authorized #tvPowerGate{display:none!important;visibility:hidden!important;pointer-events:none!important}
     body.tv-on #playerFrame{visibility:visible!important;pointer-events:auto!important}
     @media(max-width:560px){
       #tvPowerButton{min-width:170px;min-height:56px;font-size:19px}
@@ -442,17 +443,43 @@ function hasMptvTvStarted() {
   try {
     if (localStorage.getItem(MPTV_TV_STARTED_KEY) === '1') return true;
   } catch (_) {}
-  try { return sessionStorage.getItem(MPTV_TV_STARTED_KEY) === '1'; } catch (_) { return false; }
+  try {
+    if (sessionStorage.getItem(MPTV_TV_STARTED_KEY) === '1') return true;
+  } catch (_) {}
+  // window.name sobrevive a recargas do documento no mesmo contexto do WebView.
+  try {
+    if (String(window.name || '').split('|').includes('MPTV_TV_STARTED')) return true;
+  } catch (_) {}
+  // Fallback adicional caso o WebView recrie o documento mantendo a URL atual.
+  try {
+    if (new URLSearchParams(location.search).get('mptv_started') === '1') return true;
+  } catch (_) {}
+  return false;
 }
 function markMptvTvStarted() {
   try { localStorage.setItem(MPTV_TV_STARTED_KEY, '1'); } catch (_) {}
   try { sessionStorage.setItem(MPTV_TV_STARTED_KEY, '1'); } catch (_) {}
+  try {
+    const parts = String(window.name || '').split('|').filter(Boolean);
+    if (!parts.includes('MPTV_TV_STARTED')) parts.push('MPTV_TV_STARTED');
+    window.name = parts.join('|');
+  } catch (_) {}
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set('mptv_started', '1');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  } catch (_) {}
   tvIsOn = true;
   mptvTvSessionStarted = true;
+  document.body.classList.add('mptv-tv-authorized');
   document.body.classList.remove('tv-off');
   document.body.classList.add('tv-on');
   const gate = document.getElementById('tvPowerGate');
-  if (gate) gate.style.setProperty('display', 'none', 'important');
+  if (gate) {
+    gate.style.setProperty('display', 'none', 'important');
+    gate.style.setProperty('visibility', 'hidden', 'important');
+    gate.style.setProperty('pointer-events', 'none', 'important');
+  }
 }
 
 let broadcastOnlineRef = null;
@@ -1917,6 +1944,7 @@ let tvIsOn = hasMptvTvStarted();
 // Depois da primeira ativação, a sessão da TV não depende mais do fullscreen.
 // Isso evita que a navegação do iframe entre canais reapresente o botão Ligar TV.
 let mptvTvSessionStarted = hasMptvTvStarted();
+if (mptvTvSessionStarted) document.body.classList.add('mptv-tv-authorized');
 let mptvChannelSwitchInProgress = false;
 let mptvTvWasOnBeforeChannelSwitch = false;
 let mptvChannelSwitchSequence = 0;
@@ -2452,6 +2480,7 @@ document.addEventListener('visibilitychange', () => {
   if (hasMptvTvStarted()) {
     mptvTvSessionStarted = true;
     tvIsOn = true;
+    document.body.classList.add('mptv-tv-authorized');
     document.body.classList.remove('tv-off');
     document.body.classList.add('tv-on');
   }
@@ -2461,6 +2490,7 @@ window.addEventListener('focus', () => {
   if (hasMptvTvStarted()) {
     mptvTvSessionStarted = true;
     tvIsOn = true;
+    document.body.classList.add('mptv-tv-authorized');
     document.body.classList.remove('tv-off');
     document.body.classList.add('tv-on');
   }
@@ -2470,9 +2500,10 @@ window.addEventListener('focus', () => {
 function setMptvTvOff() {
   // Nunca reapresenta o botão depois da primeira autorização, mesmo se o
   // WebView recriar o documento e zerar as variáveis JavaScript em memória.
-  if (hasMptvTvStarted()) {
+  if (hasMptvTvStarted() || document.body.classList.contains('mptv-tv-authorized')) {
     mptvTvSessionStarted = true;
     tvIsOn = true;
+    document.body.classList.add('mptv-tv-authorized');
   }
   if (mptvTvSessionStarted) {
     tvIsOn = true;
@@ -2571,43 +2602,30 @@ async function turnOnMptvTv(event) {
   const button = $('tvPowerButton');
   const root = document.documentElement;
   button.disabled = true;
-  let fullscreenRequest;
 
-  // Não exigir que o iframe já tenha terminado de carregar: esse era o motivo
-  // de o primeiro toque ser ignorado em algumas inicializações do Android.
+  // A autorização depende do clique real, não do resultado do Fullscreen API.
+  // Em WebViews Android, requestFullscreen pode falhar ou ser encerrado durante
+  // a navegação do iframe mesmo quando a reprodução já foi iniciada.
+  markMptvTvStarted();
+  setMptvTvOn();
+  startMptvChannelPlaybackWhenReady();
+
   try {
+    let fullscreenRequest;
     if (root.requestFullscreen) {
       fullscreenRequest = root.requestFullscreen();
     } else if (root.webkitRequestFullscreen) {
       root.webkitRequestFullscreen();
       fullscreenRequest = Promise.resolve();
-    } else {
-      throw new Error('Este navegador não oferece suporte à tela cheia.');
+    }
+    if (fullscreenRequest && typeof fullscreenRequest.then === 'function') {
+      await fullscreenRequest.catch(error => console.warn('[MPTV] Tela cheia indisponível; mantendo a TV autorizada:', error));
     }
   } catch (error) {
-    console.warn('[MPTV] Não foi possível solicitar tela cheia:', error);
-    button.disabled = false;
-    return;
+    console.warn('[MPTV] Tela cheia indisponível; mantendo a TV autorizada:', error);
   }
 
-  try {
-    await Promise.resolve(fullscreenRequest);
-  } catch (error) {
-    console.warn('[MPTV] O navegador recusou a tela cheia:', error);
-    pauseMptvChannelMedia();
-    setMptvTvOff();
-    button.disabled = false;
-    return;
-  }
-
-  if (!isMptvFullscreen()) {
-    pauseMptvChannelMedia();
-    setMptvTvOff();
-    button.disabled = false;
-    return;
-  }
-
-  // Só libera o início da reprodução depois da confirmação real do fullscreen.
+  // Reafirma a sessão mesmo se o WebView recusar/encerrar a tela cheia.
   markMptvTvStarted();
   setMptvTvOn();
   startMptvChannelPlaybackWhenReady();
@@ -3002,6 +3020,7 @@ function openChannel(channelId) {
     if (hasMptvTvStarted()) {
       mptvTvSessionStarted = true;
       tvIsOn = true;
+      document.body.classList.add('mptv-tv-authorized');
     }
     const resumePreviousTvSession = hasMptvTvStarted() || (mptvTvWasOnBeforeChannelSwitch && tvIsOn);
     mptvChannelSwitchInProgress = false;
@@ -3036,7 +3055,12 @@ function openChannel(channelId) {
     $('retry').style.display = 'inline-block';
   };
   $('playerFrame').src = url;
-  try { history.replaceState(null, '', location.pathname + '?channel=' + encodeURIComponent(channelId)); } catch(e) {}
+  try {
+    const nextUrl = new URL(location.href);
+    nextUrl.searchParams.set('channel', channelId);
+    if (hasMptvTvStarted()) nextUrl.searchParams.set('mptv_started', '1');
+    history.replaceState(history.state, '', nextUrl.pathname + nextUrl.search + nextUrl.hash);
+  } catch(e) {}
 }
 
 async function loadChannels() {
@@ -3144,8 +3168,11 @@ function handleMptvFullscreenChange() {
   } else if (mptvChannelSwitchInProgress && mptvTvWasOnBeforeChannelSwitch) {
     // O WebView pode emitir fullscreenchange transitório durante a troca do iframe.
     return;
-  } else if (mptvTvSessionStarted) {
+  } else if (mptvTvSessionStarted || hasMptvTvStarted() || document.body.classList.contains('mptv-tv-authorized')) {
     // A tela cheia pode ser encerrada pelo WebView ao navegar no iframe.
+    mptvTvSessionStarted = true;
+    tvIsOn = true;
+    document.body.classList.add('mptv-tv-authorized');
     // A sessão lógica continua ligada: não reapresentar o botão Ligar TV.
     tvIsOn = true;
     document.body.classList.remove('tv-off');
