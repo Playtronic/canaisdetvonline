@@ -1885,19 +1885,73 @@ window.addEventListener('message', event => {
     setStatus(data.message || 'A compra não foi concluída. Tente novamente.', true);
   } else if (data.type === 'MPTV_PURCHASE_CONFIRMED') {
     const button = $('subscriptionGateButton');
-    if (button) { button.disabled = false; button.textContent = 'VERIFICANDO...'; }
-    console.log('[MPTV IAP] Google Play concluiu a transação:', { productId: data.productId, transactionId: data.transactionId });
-    const user = getMptvAuthenticatedUser();
-    if (user) {
-      setTimeout(() => refreshMptvSubscription(user), 900);
-      setTimeout(() => {
-        refreshMptvSubscription(getMptvAuthenticatedUser() || user);
+    const localModal = $('mptvLocalSubscriptionModal');
+    const purchaseProductId = String(data.productId || '').trim();
+    const purchaseTransactionId = String(data.transactionId || '').trim();
+
+    // A compra só é considerada ativada depois que saveMptvPurchase
+    // confirmar a gravação em catalog_subscriptions/{uid}.
+    (async function() {
+      if (button) { button.disabled = true; button.textContent = 'ATIVANDO...'; }
+      console.log('[MPTV IAP] Transação concluída pelo Google Play:', {
+        productId: purchaseProductId,
+        transactionId: purchaseTransactionId
+      });
+
+      try {
+        const user = getMptvAuthenticatedUser();
+        if (!user) throw new Error('Sua compra foi concluída, mas a sessão da conta não foi encontrada. Não compre novamente; entre novamente na conta e contate o suporte.');
+
+        if (!['0101499', '0101500', '0101501', '0101502'].includes(purchaseProductId)) {
+          throw new Error('Produto da compra não reconhecido. Não compre novamente; contate o suporte.');
+        }
+        if (!purchaseTransactionId) {
+          throw new Error('O Google Play não forneceu o identificador da transação. Não compre novamente; contate o suporte.');
+        }
+
+        const idToken = await user.getIdToken(true);
+        const response = await fetch('https://us-central1-playtronic-tv.cloudfunctions.net/saveMptvPurchase', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + idToken,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            productId: purchaseProductId,
+            transactionId: purchaseTransactionId
+          })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.success !== true || result.active !== true) {
+          throw new Error(result.error || 'O servidor não confirmou a ativação da assinatura.');
+        }
+
+        mptvPremiumActive = true;
+        mptvPremiumLifetime = false;
+        mptvPremiumExpiresAt = Number(result.expiresAt || 0);
+        updateMptvAccountPlan();
+        applySubscriptionGate();
+
+        // Só fecha o modal depois da confirmação positiva do servidor.
+        const confirmedModal = $('mptvLocalSubscriptionModal');
+        if (confirmedModal) confirmedModal.remove();
+
+        await refreshMptvSubscription(user);
+        setStatus('Pagamento confirmado! MPTV Premium ativado com sucesso.');
+        console.log('[MPTV PREMIUM] Assinatura gravada no Firestore:', result);
+      } catch (error) {
+        console.error('[MPTV PREMIUM] Pagamento concluído, mas a ativação precisa de suporte:', error);
+        setStatus((error && error.message) || 'Pagamento concluído. Não compre novamente; contate o suporte para concluir a ativação.', true);
+        // Mantém o modal visível e evita uma segunda cobrança.
+        const modal = $('mptvLocalSubscriptionModal');
+        if (modal) {
+          const buy = Array.from(modal.querySelectorAll('button')).find(b => /AGUARDE|ASSINAR/.test(b.textContent || ''));
+          if (buy) { buy.disabled = true; buy.textContent = 'PAGAMENTO RECEBIDO'; }
+        }
+      } finally {
         if (button) { button.disabled = false; button.textContent = 'ASSINAR'; }
-      }, 3500);
-    } else if (button) {
-      button.disabled = false;
-      button.textContent = 'ASSINAR';
-    }
+      }
+    })();
   } else if (data.type === 'MPTV_SUBSCRIPTION_STATUS') {
     const expiry = Number(data.expiresAt || 0);
     mptvPremiumExpiresAt = Number.isFinite(expiry) ? expiry : 0;
