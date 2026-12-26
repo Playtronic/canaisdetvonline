@@ -2887,6 +2887,11 @@ function suppressLegacyChannelLogin(doc) {
   }
 }
 const MPTV_OFF_AIR_IMAGE = 'https://raw.githubusercontent.com/Playtronic/canaisdetvonline/refs/heads/main/template/foradoar.png';
+// Baixa a imagem assim que o MPTV inicia, em vez de esperar a falha do canal.
+const mptvOffAirPreload = new Image();
+mptvOffAirPreload.decoding = 'async';
+try { mptvOffAirPreload.fetchPriority = 'high'; } catch (_) {}
+mptvOffAirPreload.src = MPTV_OFF_AIR_IMAGE;
 let mptvOffAirTimer = null;
 let mptvOffAirObserver = null;
 let mptvOffAirGeneration = 0;
@@ -2898,8 +2903,11 @@ function setMptvOffAirVisible(visible) {
     overlay.setAttribute('aria-label', 'Canal temporariamente fora do ar');
     overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483003;display:none;align-items:center;justify-content:center;background:#000;pointer-events:auto;';
     const img = document.createElement('img');
-    img.src = MPTV_OFF_AIR_IMAGE;
     img.alt = 'Canal temporariamente fora do ar';
+    img.decoding = 'async';
+    img.loading = 'eager';
+    try { img.fetchPriority = 'high'; } catch (_) {}
+    img.src = MPTV_OFF_AIR_IMAGE;
     img.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain;background:#000;';
     overlay.appendChild(img);
     document.body.appendChild(overlay);
@@ -2929,18 +2937,40 @@ function resetMptvOffAirMonitor(channelDocument) {
     setMptvOffAirVisible(false);
   };
 
+  const isYouTubeAddress = value =>
+    /(?:^|[.\/])(?:youtube(?:-nocookie)?\.com|youtu\.be)(?:[\/:?#]|$)/i.test(String(value || ''));
+
+  const detectYouTubeSource = root => {
+    if (!root || !root.querySelectorAll) return false;
+    // Verifica também data-src e elementos inseridos dinamicamente pelo player.
+    const nodes = root.querySelectorAll('iframe, video, source, a, embed, object');
+    for (const node of nodes) {
+      for (const attr of ['src', 'data-src', 'data-url', 'href', 'data-video']) {
+        if (isYouTubeAddress(node.getAttribute && node.getAttribute(attr))) return true;
+      }
+    }
+    return false;
+  };
+
   const showConfirmedFailure = () => {
-    if (generation !== mptvOffAirGeneration || hasPlayableMedia) return;
+    if (generation !== mptvOffAirGeneration || hasPlayableMedia || hasYouTubeFrame) return;
     setMptvOffAirVisible(true);
   };
 
   const watchMedia = (root) => {
     if (!root || !root.querySelectorAll) return;
 
+    if (detectYouTubeSource(root)) {
+      hasYouTubeFrame = true;
+      // Regra absoluta: canais que usam YouTube nunca recebem a tela de fora do ar.
+      if (mptvOffAirTimer) clearTimeout(mptvOffAirTimer);
+      setMptvOffAirVisible(false);
+    }
+
     root.querySelectorAll('iframe').forEach(inner => {
       const src = inner.getAttribute('src') || inner.getAttribute('data-src') || '';
       hasInnerFrame = true;
-      if (/youtube(?:-nocookie)?\.com|youtu\.be/i.test(src)) hasYouTubeFrame = true;
+      if (isYouTubeAddress(src)) hasYouTubeFrame = true;
       if (watched.has(inner)) return;
       watched.add(inner);
       inner.addEventListener('error', showConfirmedFailure);
@@ -2979,15 +3009,22 @@ function resetMptvOffAirMonitor(channelDocument) {
   // <video>/<audio> existente na própria página do canal. Isso era o que
   // impedia a imagem de aparecer em alguns canais com mídia HTML5.
   mptvOffAirTimer = setTimeout(() => {
-    if (generation !== mptvOffAirGeneration || hasPlayableMedia) return;
+    if (generation !== mptvOffAirGeneration || hasPlayableMedia || hasYouTubeFrame) return;
+    // Confere novamente antes de exibir: alguns canais criam o iframe do YouTube
+    // depois que a página principal já terminou de carregar.
+    if (detectYouTubeSource(channelDocument)) {
+      hasYouTubeFrame = true;
+      setMptvOffAirVisible(false);
+      return;
+    }
     if (hasVideoElement) {
       showConfirmedFailure();
       return;
     }
     // Sem mídia HTML5, só é possível afirmar falha quando não existe player
-    // incorporado. O estado interno de YouTube/iframes cross-origin é isolado.
-    if (!hasInnerFrame && !hasYouTubeFrame) showConfirmedFailure();
-  }, 20000);
+    // incorporado. O estado interno de outros iframes cross-origin é isolado.
+    if (!hasInnerFrame) showConfirmedFailure();
+  }, 12000);
 }
 
 function injectPlayerOnlyStyle() {
