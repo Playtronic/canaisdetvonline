@@ -1929,6 +1929,84 @@ function getChannelUrl(channel) {
   }
   return url;
 }
+
+// Atualiza fontes HTTP de mídia para HTTPS dentro do HTML do canal. Isso evita
+// conteúdo misto no WebView Android sem alterar URLs de APIs ou outros recursos.
+let mptvHttpsUpgradeObserver = null;
+let mptvHttpsUpgradeDocument = null;
+function mptvUpgradeHttpAddress(value, baseURI) {
+  if (typeof value !== 'string' || !value.trim()) return value;
+  const raw = value.trim();
+  if (/^(data:|blob:|javascript:|mailto:|tel:|#)/i.test(raw)) return value;
+  try {
+    const parsed = new URL(raw, baseURI || location.href);
+    if (parsed.protocol !== 'http:') return value;
+    parsed.protocol = 'https:';
+    // Mantém URLs relativas intactas; URLs absolutas e protocol-relative são
+    // normalizadas para HTTPS para que o WebView não tente abrir HTTP.
+    return parsed.href;
+  } catch (_) { return value; }
+}
+function mptvUpgradeChannelMedia(doc, root) {
+  if (!doc || !root || !root.querySelectorAll) return;
+  const nodes = [];
+  if (root.nodeType === 1 && root.matches && root.matches('video,audio,source,track,iframe')) nodes.push(root);
+  root.querySelectorAll('video,audio,source,track,iframe').forEach(node => nodes.push(node));
+  const reloadMedia = new Set();
+  nodes.forEach(node => {
+    ['src','poster'].forEach(attribute => {
+      if (!node.hasAttribute || !node.hasAttribute(attribute)) return;
+      const oldValue = node.getAttribute(attribute);
+      const newValue = mptvUpgradeHttpAddress(oldValue, doc.baseURI);
+      if (newValue !== oldValue) {
+        node.setAttribute(attribute, newValue);
+        const media = node.matches('video,audio') ? node : node.closest && node.closest('video,audio');
+        if (media) reloadMedia.add(media);
+      }
+    });
+    if (node.hasAttribute && node.hasAttribute('srcset')) {
+      const oldSet = node.getAttribute('srcset');
+      const newSet = oldSet.split(',').map(candidate => {
+        const parts = candidate.trim().split(/\s+/);
+        if (parts[0]) parts[0] = mptvUpgradeHttpAddress(parts[0], doc.baseURI);
+        return parts.join(' ');
+      }).join(', ');
+      if (newSet !== oldSet) node.setAttribute('srcset', newSet);
+    }
+  });
+  reloadMedia.forEach(media => { try { media.load(); } catch (_) {} });
+}
+function setupMptvHttpsUpgrade(doc) {
+  if (!doc || !doc.documentElement) return;
+  if (mptvHttpsUpgradeObserver) {
+    try { mptvHttpsUpgradeObserver.disconnect(); } catch (_) {}
+    mptvHttpsUpgradeObserver = null;
+  }
+  mptvHttpsUpgradeDocument = doc;
+  // Faz a primeira varredura imediatamente, inclusive em fontes que já falharam
+  // no carregamento inicial do HTML do canal.
+  mptvUpgradeChannelMedia(doc, doc);
+  // Captura novas tags e alterações feitas posteriormente pelo JavaScript do canal.
+  const Observer = doc.defaultView && doc.defaultView.MutationObserver;
+  if (Observer) {
+    mptvHttpsUpgradeObserver = new Observer(records => {
+      if (mptvHttpsUpgradeDocument !== doc) return;
+      records.forEach(record => {
+        if (record.type === 'attributes') {
+          mptvUpgradeChannelMedia(doc, record.target);
+        } else {
+          record.addedNodes.forEach(node => {
+            if (node.nodeType === 1) mptvUpgradeChannelMedia(doc, node);
+          });
+        }
+      });
+    });
+    mptvHttpsUpgradeObserver.observe(doc.documentElement, {
+      subtree: true, childList: true, attributes: true,
+      attributeFilter: ['src','srcset','poster']
+    });
+  }
+}
 function isSameOrigin(url) {
   try { return new URL(url, location.href).origin === location.origin; }
   catch(e) { return false; }
@@ -2842,7 +2920,6 @@ function resetMptvOffAirMonitor(channelDocument) {
   let hasVideoElement = false;
   let hasInnerFrame = false;
   let hasYouTubeFrame = false;
-  let mediaError = false;
   const watched = new WeakSet();
 
   const markPlaying = () => {
@@ -2860,16 +2937,15 @@ function resetMptvOffAirMonitor(channelDocument) {
   const watchMedia = (root) => {
     if (!root || !root.querySelectorAll) return;
 
-    const frames = Array.from(root.querySelectorAll('iframe'));
-    if (frames.length) hasInnerFrame = true;
-    frames.forEach(inner => {
+    root.querySelectorAll('iframe').forEach(inner => {
       const src = inner.getAttribute('src') || inner.getAttribute('data-src') || '';
+      hasInnerFrame = true;
       if (/youtube(?:-nocookie)?\.com|youtu\.be/i.test(src)) hasYouTubeFrame = true;
       if (watched.has(inner)) return;
       watched.add(inner);
       inner.addEventListener('error', showConfirmedFailure);
-      // O evento load do iframe significa apenas que a página incorporada abriu;
-      // não comprova nem falha nem sucesso da reprodução.
+      // O load do iframe só confirma que o documento incorporado abriu.
+      // Não é prova de que o vídeo esteja reproduzindo.
     });
 
     root.querySelectorAll('video,audio').forEach(media => {
@@ -2879,13 +2955,12 @@ function resetMptvOffAirMonitor(channelDocument) {
       ['playing', 'canplay', 'loadeddata'].forEach(type =>
         media.addEventListener(type, markPlaying)
       );
-      media.addEventListener('error', () => {
+      media.addEventListener('error', showConfirmedFailure);
+      media.addEventListener('stalled', () => {
         if (generation !== mptvOffAirGeneration || hasPlayableMedia) return;
-        // Algumas páginas mantêm um elemento HTML5 auxiliar junto do YouTube.
-        // O erro desse elemento não pode encobrir um iframe que é a fonte real.
-        if (hasYouTubeFrame) return;
-        mediaError = true;
-        showConfirmedFailure();
+        // Dá tempo para a mídia se recuperar antes de exibir a tela fora do ar.
+        if (mptvOffAirTimer) clearTimeout(mptvOffAirTimer);
+        mptvOffAirTimer = setTimeout(showConfirmedFailure, 8000);
       });
       if (media.readyState >= 2 || (!media.paused && media.currentTime > 0)) markPlaying();
     });
@@ -2900,15 +2975,21 @@ function resetMptvOffAirMonitor(channelDocument) {
     });
   }
 
-  // O prazo só é usado para fontes HTML5 diretas ou páginas sem player algum.
-  // Nunca se presume falha apenas porque um iframe do YouTube ainda não emitiu
-  // eventos observáveis: o navegador não expõe o estado interno desse iframe.
+  // A presença de um iframe não pode cancelar a verificação de um elemento
+  // <video>/<audio> existente na própria página do canal. Isso era o que
+  // impedia a imagem de aparecer em alguns canais com mídia HTML5.
   mptvOffAirTimer = setTimeout(() => {
     if (generation !== mptvOffAirGeneration || hasPlayableMedia) return;
-    if (hasYouTubeFrame || hasInnerFrame) return;
-    if (mediaError || hasVideoElement || !hasInnerFrame) showConfirmedFailure();
+    if (hasVideoElement) {
+      showConfirmedFailure();
+      return;
+    }
+    // Sem mídia HTML5, só é possível afirmar falha quando não existe player
+    // incorporado. O estado interno de YouTube/iframes cross-origin é isolado.
+    if (!hasInnerFrame && !hasYouTubeFrame) showConfirmedFailure();
   }, 20000);
 }
+
 function injectPlayerOnlyStyle() {
   const frame = $('playerFrame');
   try {
@@ -3148,6 +3229,8 @@ function openChannel(channelId) {
   setMptvOffAirVisible(false);
   $('playerFrame').onload = function() {
     if (switchSequence !== mptvChannelSwitchSequence) return;
+    try { setupMptvHttpsUpgrade($('playerFrame').contentDocument); }
+    catch (httpsUpgradeError) { console.warn('[MPTV] Não foi possível atualizar fontes HTTP para HTTPS:', httpsUpgradeError); }
     loadChannelCreatorEmailFromFrame();
     injectPlayerOnlyStyle();
 
