@@ -607,18 +607,20 @@ const MPTV_GOOGLE_LOGIN_PAGE_URL = 'https://playtronic.github.io/canaisdetvonlin
 let mptvInlineAuthUnsubscribe = null;
 let mptvInlineAuthObserver = null;
 
-// Promoção temporária: os 15 canais abaixo permanecem gratuitos até o fim de 15/01/2027.
-// A partir de 16/01/2027, somente Manchete Play TV (canal 00) continua gratuito.
-const FREE_CHANNEL_PROMOTION_END = new Date('2027-01-16T00:00:00-03:00').getTime();
+// Promoção temporária: os 15 canais abaixo permanecem gratuitos durante todo o dia 25/01/2027.
+// A partir de 26/01/2027 às 00h (horário de Brasília), somente Manchete Play TV (canal 00) continua gratuito.
+const FREE_CHANNEL_PROMOTION_END = new Date('2027-01-26T00:00:00-03:00').getTime();
+// Nomes canonizados sem espaços, hífens ou sublinhados para evitar falhas de comparação.
+// Tele-Henshin está explicitamente incluído como 'telehenshin'.
 const TEMPORARY_FREE_CHANNELS = new Set([
-  'manchete play tv', 'metal hero tv', 'power tv1', 'power tv2', 'showa tv',
-  'chaves', 'acme channel', 'tele-henshin', 'sentai tv1', 'sentai tv2',
-  'cine manchete', 'wdtv', 'vhs tv', 'animax', 'hentai tv'
+  'mancheteplaytv', 'metalherotv', 'powertv1', 'powertv2', 'showatv',
+  'chaves', 'acmechannel', 'telehenshin', 'sentaitv1', 'sentaitv2',
+  'cinemanchete', 'wdtv', 'vhstv', 'animax', 'hentaitv'
 ]);
 function isFreeChannel(channel) {
-  const name = normalizeText(channel && channel.name);
+  const name = normalizeFixedChannelName(channel && channel.name);
   if (Date.now() < FREE_CHANNEL_PROMOTION_END) return TEMPORARY_FREE_CHANNELS.has(name);
-  return name === 'manchete play tv';
+  return name === 'mancheteplaytv';
 }
 function premiumChannelCount() {
   return channels.filter(channel => !isFreeChannel(channel)).length;
