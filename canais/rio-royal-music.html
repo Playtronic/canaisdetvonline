@@ -30,7 +30,7 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.0.2">
+    <meta name="version" content="1.0.0.3">
     <meta name="channel-category" content="musica">
     <meta name="channel-id" content="vO83C6UOtq9wYSVI6Z8K">
     <meta name="channel-name" content="Rio Royal Music">
@@ -1204,7 +1204,16 @@
 
 <div class="action-buttons-wrapper" style="text-align: center; margin: 20px 0; padding: 10px;">
     
+    <button id="paidCommercialBtn" type="button" style="display: inline-block; background: linear-gradient(135deg, #9b59b6, #8e44ad); color: white; padding: 12px 24px; border-radius: 8px; font-weight: bold; font-size: 1.1rem; margin: 5px; border: 2px solid #8e44ad; min-height: 46px; line-height: 22px; vertical-align: middle; box-sizing: border-box; cursor: pointer; font-family: inherit;">
+        Inserir comercial
+    </button>
     
+    
+    
+    <button id="supportButton" 
+       style="display: inline-block; background: linear-gradient(135deg, #2ecc71, #27ae60); color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; font-size: 1.1rem; cursor: pointer; margin: 5px; border: 2px solid #27ae60; min-height: 46px; line-height: 22px; vertical-align: middle; box-sizing: border-box;">
+        ❤️ Apoiar
+    </button>
     
     
     
@@ -1282,7 +1291,7 @@
         
  <div class="contact-info">Contato: rioroyalmusic@mail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.0.2
+            Versão 1.0.0.3
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -2448,7 +2457,7 @@ function calculateExpectedTime(duration) {
         // CONFIGURAÇÕES DO CANAL
 
         const TV_PROGRAMS = [];
-        const TV_PLAYLIST = [{"id":0,"name":"Rock21 FM","url":"PTVX::xwElupDBGsvdOhouUIPjby/yF2HH98foz4cn9T4NVPobrN9JRQ7tgeGEv0Ry9N6vnT4cvB+5SHKHdYQd8oLcpACnJ4wuFLEgJDemSIdADbgLopQpit1ClEBhSqZXefwjpPR46wWsPJJrIc2oDPE="},{"id":1,"name":"Metaleiros Fantasmas","url":"PTVX::XKg4i6uvr4eZonKKqpJAQRPR7sX6ORFUjsvKdLL78UebXrwDsMS9EP7idzKVwLy+5vznhK7HNBJGEsqKOcAhsE3LWOGj513pNSQiGW99pWfI+5IoSdibML6tfVSer+RIkMwBiN7+7SL61b1Do+Q="},{"id":2,"name":"The Machinemen","url":"PTVX::CcLDs3kTFXdCpUWjtaf0ikQ3VcUyxspI9INNJgDJgJ0QDl9t8G2FGlaw/TsrXgOqgD25VotiyQ6iL0v5O1aNYg/xLJCymtX5NQyfvnM17tljS1ZCzRKDDkfSGE42kcix0yMld43A25tDFjkJYK8="},{"id":3,"name":"Emotion 98.3 com Fernando Martinez","url":"PTVX::/FPFuPeaNtHEKViI5Aku5O0nlkpF0GdhJQROGCPmRTftG0dx1BujdY2Y37vani/0aqrqjESclxMp9y4Au7whUU3RvsKcl9E="},{"id":4,"name":"Emotion 98.3","url":"PTVX::bVDmEugLHfGte2cJDfW1qag2F+3Mw8vDUSBPBHEf/serbVFr9GP+vSU/8lzrivRyT4qpISBiz6IyhyFCPCqhB0T1Qrf43uQ="},{"id":5,"name":"Fever 105","url":"PTVX::GQAK+AzNWiohTBdcl+G5XP8J2mmkZa8nTEiEJ6aHpyNDtYcHNXoOohSvH+BIVVVPpyrFGt6W3EV8/KM50OcRU5yE/7VOawU="},{"id":6,"name":"Flash FM","url":"PTVX::cGFLLS4p2SWwPUJGUYecpPEEhQ+Kxj0k22TicP1Spa8JCVRFE3sD8JCGSUDTKSZN1SNPW5wq5efiyo2cV8bWreAaLkVDh4Q="},{"id":7,"name":"Rádio Espantoso","url":"PTVX::rBTaxgFc8SY8FJHyTYirpvSKquB0H99/505BCMSM79yifY2wyyIHTd8E1dBI8DXRmIDWIXs5ie2g0s1P6pdu34aklPFpsPg="},{"id":8,"name":"Los Hermanos Latinos","url":"PTVX::tG5nWwlzFeVTHbr4W4aeKkbk/A2yi6p8Q2jnm/Ca1SfzKONOwQgb8EW9BGwCHKCoD43wMafLysqybrpS4iVkul8+OzEIM8UwUpS7yJPmMh/EIMQNzNJC01pEWBmdRwBu5FQKp5kwP0T7OKvMm7k="},{"id":9,"name":"K-Rose","url":"PTVX::DiQrIaNoW4FieUtlespFr15rVrKKxzOHaxXGSH12IxHbWtuIeXPBoBYoWoLiZNGbf9cesYXj/lNUUQsQ3tZsH+VADbE/jo8="}];
+        const TV_PLAYLIST = [{"id":0,"name":"Rock21 FM","url":"PTVX::yYVxl4LhTkA2FnBdf/+OcbQApppN2HI979saS+ogVso+vYhBT6QGJQUSlpEhbJ7y+kB4al2LIlzfcfGmyfRGMTrxfMx9okJZkeyEef7YDZX99cYRgiEI+PJFPtgbGDhuV5zY/AlvzIPX5kT6Lp0="},{"id":1,"name":"Metaleiros Fantasmas","url":"PTVX::BjZAOkf1CDNHMrxOgoyvfIOhhkv2rXwA3o+DcWJ3rXH+Q8iXA0UvZg7o8Y8WlCLbCfuluqee0esZgZyGZoOyo0E6WdD3tJNDU2YTwIWs6IkeKar277Khyo9enmFZnoyalxhaBFoImWzAywvk5dU="},{"id":2,"name":"The Machinemen","url":"PTVX::cM5GKhyysi6Eq8KAO2Ju33Q5Xc+Ib7pAIt8KTjRb1ILvSaN1ho6wwJHS/1P16TSZRmXuGw2XUyB2xft5lEgn8PsnzheaP4+uHzgi1ys0+YVY7BbrjWL13E597yPU1BvypiJiEjwfMZqQkbUCIbk="},{"id":3,"name":"Emotion 98.3 com Fernando Martinez","url":"PTVX::SMlTsd5OFO7FdbihCzyKPKFk73k7VtfBw39bdWrU1LPveMP7/dUSegqN8DLX0yD6DNik8ACwNTJRshswY20ogtH3Jty0X5Q="},{"id":4,"name":"Emotion 98.3","url":"PTVX::UjXUK7xFaG5U5iQGqJxsc+Rk2cUnrmqYTeIiiOhFe8HQ/6cU5uJm4jo0fmWov2fnlcEhLz1jGkW7fI/6LTxneHn4UmrXr9U="},{"id":5,"name":"Fever 105","url":"PTVX::fgJTf4+x84R0P2FUe6pNcKCwy6fZ1lPOs242X7cUsN8MLfJ9qMObB7CQQe+g28L+yyWGW1kMNDzn10c8eABYjmytF9IgBzg="},{"id":6,"name":"Flash FM","url":"PTVX::QZhVskPStUj1CyEy0cSIBkvQ/VOUj6c7NKNHqfrHEfX0KTzLoWkv9GptzYbfkYG15MUewxP4S85v9ABPQUbl/IO8hSJrH0A="},{"id":7,"name":"Rádio Espantoso","url":"PTVX::Sv7IjPERlJaDNxiW9k+jvXU/YqfnFXMfiPlsM8b3YeN9k8HE8Y3ZUQYbasEf9Lg1VXQUf8M3+RFdklsrvCUx1CER+AeV8m4="},{"id":8,"name":"Los Hermanos Latinos","url":"PTVX::aYhCPaSPB1pLCSbjKzaR5yYe8DrgADv4lLzc9fyDbU80812waTFkEEpyLcrxN50cwP+Q2YaTBPGFf+ASuXklWVlPFMcRdt+9SuFmi+iRJFOA6fNRo1U5Q/vsRTX7XsivuR2xxeG51CbMr7KXZ4A="},{"id":9,"name":"K-Rose","url":"PTVX::jR5eQninSKXlmFtJSDN6GMAd8ZDzQNvk010Zy6Tmo1pxjI4QOD0lD7cwjA6RIsm7ChqfRTlZ8BL7SZVnRiOaY+J+beZ4geM="}];
         const PROGRAMMING_MODE = "playlist";const TOTAL_PROGRAMS = 0;
         const TOTAL_PLAYLIST_VIDEOS = 10;
         const PROGRAM_VIDEO_COUNTS = [];
@@ -2468,7 +2477,7 @@ function calculateExpectedTime(duration) {
         
         const RELEASE_DATE = "2026-12-26";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.0.2";
+        const CHANNEL_VERSION = "1.0.0.3";
         const CHANNEL_ID = "vO83C6UOtq9wYSVI6Z8K";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
