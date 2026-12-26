@@ -1,10 +1,27 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-mptv-version="34">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101018">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <title>Playtronic TV — Player Multicanal</title>
+  <script>
+  // MPTV HTML v34: invalida apenas caches nomeados do próprio MPTV.
+  // Preserva login, Firebase Auth, contas, assinaturas e dados persistentes.
+  (function(){
+    try {
+      if ('caches' in window) {
+        caches.keys().then(function(keys){
+          return Promise.all(keys.filter(function(key){ return /mptv/i.test(key); }).map(function(key){ return caches.delete(key); }));
+        }).catch(function(error){ console.warn('[MPTV CACHE] Não foi possível limpar Cache Storage:', error); });
+      }
+    } catch(error) { console.warn('[MPTV CACHE] Limpeza indisponível:', error); }
+  })();
+  </script>
+
   <link rel="icon" href="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/favicon.png" type="image/png">
   <style>
     *{box-sizing:border-box}
@@ -2978,7 +2995,7 @@ function setMptvOffAirVisible(visible) {
   }
   overlay.style.display = visible ? 'flex' : 'none';
 }
-function resetMptvOffAirMonitor(channelDocument, channel) {
+function resetMptvOffAirMonitor(channelDocument) {
   const generation = ++mptvOffAirGeneration;
   if (mptvOffAirTimer) clearTimeout(mptvOffAirTimer);
   if (mptvOffAirObserver) {
@@ -3003,37 +3020,9 @@ function resetMptvOffAirMonitor(channelDocument, channel) {
 
   const isYouTubeAddress = value =>
     /(?:^|[.\/])(?:youtube(?:-nocookie)?\.com|youtu\.be)(?:[\/:?#]|$)/i.test(String(value || ''));
-  const liveYoutubeModePattern = /live[\s_-]*do[\s_-]*youtube|youtube[\s_-]*live|liveyoutube/i;
-  const detectLiveYoutubeMode = root => {
-    if (!root) return false;
-    // O modo Live do Youtube pode estar declarado na configuração/script do
-    // canal antes que o iframe do YouTube seja criado. Nessa situação não se
-    // pode interpretar a ausência temporária de mídia como vídeo falhado.
-    const doc = root.nodeType === 9 ? root : (root.ownerDocument || null);
-    const channelRoot = root.nodeType === 9 ? (root.documentElement || root) : root;
-    const modeValues = [
-      channelRoot.getAttribute && channelRoot.getAttribute('data-mode'),
-      channelRoot.getAttribute && channelRoot.getAttribute('data-programming'),
-      channelRoot.getAttribute && channelRoot.getAttribute('data-programacao'),
-      doc && doc.title,
-      channelRoot.textContent
-    ].filter(Boolean).join(' ');
-    if (liveYoutubeModePattern.test(modeValues)) return true;
-    const scripts = channelRoot.querySelectorAll ? channelRoot.querySelectorAll('script') : [];
-    for (const script of scripts) {
-      const source = (script.textContent || '') + ' ' + (script.getAttribute('src') || '');
-      if (liveYoutubeModePattern.test(source)) return true;
-    }
-    return false;
-  };
-  const selectedModeText = [channel && channel.programming, channel && channel.name]
-    .map(value => typeof value === 'string' ? value : (value ? JSON.stringify(value) : ''))
-    .join(' ');
-  if (liveYoutubeModePattern.test(selectedModeText)) hasYouTubeFrame = true;
 
   const detectYouTubeSource = root => {
     if (!root || !root.querySelectorAll) return false;
-    if (detectLiveYoutubeMode(root)) return true;
     // Verifica também data-src e elementos inseridos dinamicamente pelo player.
     const nodes = root.querySelectorAll('iframe, video, source, a, embed, object');
     for (const node of nodes) {
@@ -3093,8 +3082,7 @@ function resetMptvOffAirMonitor(channelDocument, channel) {
   if (Observer) {
     mptvOffAirObserver = new Observer(() => watchMedia(channelDocument));
     mptvOffAirObserver.observe(channelDocument.documentElement || channelDocument.body, {
-      childList: true, subtree: true, attributes: true,
-      attributeFilter: ['src','data-src','data-url','data-video','data-mode','data-programming','data-programacao','href']
+      childList: true, subtree: true
     });
   }
 
@@ -3391,7 +3379,7 @@ function openChannel(channelId) {
     if (mptvCommercialPositionTimer) clearInterval(mptvCommercialPositionTimer);
     mptvCommercialPositionTimer = setInterval(positionMptvCommercialIndicator, 500);
     // Monitora a mídia do canal e mostra a arte oficial caso o vídeo falhe.
-    try { resetMptvOffAirMonitor($('playerFrame').contentDocument, channel); }
+    try { resetMptvOffAirMonitor($('playerFrame').contentDocument); }
     catch (offAirError) { console.warn('[MPTV] Não foi possível monitorar a mídia do canal:', offAirError); }
 
     // Só agora a programação do iframe pertence ao canal recém-selecionado.
@@ -3438,7 +3426,6 @@ async function loadChannels() {
         isOffline: data.isOffline === true,
         isAdultContent: data.isAdultContent === true,
         category: data.category || '',
-        programming: data.programming || data.programacao || data.programmingMode || data.mode || '',
         createdAt: data.createdAt || null
       });
     });
@@ -3469,7 +3456,7 @@ async function loadChannels() {
         const data = doc.data() || {};
         const id = data.channelId || doc.id;
         if (!id || data.suspended === true || data.accountSuspended === true) return;
-        updated.push({channelId:id,firestoreId:doc.id,name:data.name || 'Canal sem nome',logo:data.logo || '',url:data.url || '',isOffline:data.isOffline === true,isAdultContent:data.isAdultContent === true,category:data.category || '',programming:data.programming || data.programacao || data.programmingMode || data.mode || '',createdAt:data.createdAt || null});
+        updated.push({channelId:id,firestoreId:doc.id,name:data.name || 'Canal sem nome',logo:data.logo || '',url:data.url || '',isOffline:data.isOffline === true,isAdultContent:data.isAdultContent === true,category:data.category || '',createdAt:data.createdAt || null});
       });
       sortChannels(updated);
       channels = updated;
