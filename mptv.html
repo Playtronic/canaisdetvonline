@@ -3047,13 +3047,18 @@ function resetMptvOffAirMonitor(channelDocument) {
 
   const detectYouTubeSource = root => {
     if (!root || !root.querySelectorAll) return false;
-    // Verifica também data-src e elementos inseridos dinamicamente pelo player.
-    const nodes = root.querySelectorAll('iframe, video, source, a, embed, object');
+    // A URL do YouTube pode estar no HTML/script antes de o iframe receber src.
+    // Procuramos em atributos, scripts e no HTML serializado do canal.
+    const nodes = root.querySelectorAll('iframe, video, source, a, embed, object, script, link, meta');
     for (const node of nodes) {
-      for (const attr of ['src', 'data-src', 'data-url', 'href', 'data-video']) {
-        if (isYouTubeAddress(node.getAttribute && node.getAttribute(attr))) return true;
+      for (const attr of ['src', 'data-src', 'data-url', 'href', 'data-video', 'content', 'data-embed', 'data-id']) {
+        const value = node.getAttribute && node.getAttribute(attr);
+        if (isYouTubeAddress(value) || /youtube(?:-nocookie)?\.com|youtu\.be/i.test(String(value || ''))) return true;
       }
+      if (node.tagName === 'SCRIPT' && /youtube(?:-nocookie)?\.com|youtu\.be|YT\.Player|youtube\.com\/iframe_api/i.test(node.textContent || '')) return true;
     }
+    const html = root.documentElement && root.documentElement.outerHTML;
+    if (html && /youtube(?:-nocookie)?\.com|youtu\.be|YT\.Player|youtube\.com\/iframe_api/i.test(html)) return true;
     return false;
   };
 
@@ -3106,7 +3111,8 @@ function resetMptvOffAirMonitor(channelDocument) {
   if (Observer) {
     mptvOffAirObserver = new Observer(() => watchMedia(channelDocument));
     mptvOffAirObserver.observe(channelDocument.documentElement || channelDocument.body, {
-      childList: true, subtree: true
+      childList: true, subtree: true, attributes: true,
+      attributeFilter: ['src', 'data-src', 'data-url', 'href', 'data-video', 'data-embed', 'data-id', 'content']
     });
   }
 
@@ -3126,8 +3132,8 @@ function resetMptvOffAirMonitor(channelDocument) {
       showConfirmedFailure();
       return;
     }
-    // Sem mídia HTML5, só é possível afirmar falha quando não existe player
-    // incorporado. O estado interno de outros iframes cross-origin é isolado.
+    // Iframes são cross-origin e podem hospedar players do YouTube sem expor
+    // sua URL/estado ao MPTV. Na dúvida, não solicitar a imagem de fallback.
     if (!hasInnerFrame) showConfirmedFailure();
   }, 1500);
 }
