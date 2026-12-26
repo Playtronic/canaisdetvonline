@@ -96,7 +96,7 @@
     body.virtual-keyboard-open #tuneModal{top:var(--mptv-vv-top,0px)!important;bottom:auto!important;height:var(--mptv-vv-height,100dvh)!important;min-height:0!important;align-items:flex-start!important;overflow-y:auto!important;padding:8px 12px!important}
     body.virtual-keyboard-open #mptvAuthCard,
     body.virtual-keyboard-open #mptvAdminDialog,
-    body.virtual-keyboard-open #tuneDialog{max-height:calc(var(--mptv-vv-height,100dvh) - 16px)!important;overflow-y:auto!important;overscroll-behavior:contain}
+    body.virtual-keyboard-open #tuneDialog{max-height:calc(var(--mptv-vv-height,100dvh) - 16px)!important;min-height:0!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important; -webkit-overflow-scrolling:touch}
 
     @media(max-width:560px){#subscriptionGate{padding:18px}#subscriptionGateCard{width:min(440px,94vw);gap:12px}#subscriptionGateMessage{font-size:clamp(14px,4vw,18px);line-height:1.3}#subscriptionGateButton{min-width:160px;min-height:52px;padding:12px 24px;font-size:17px}}
     #channelLabel{position:fixed;z-index:2147483008;top:14px;left:50%;transform:translateX(-50%);color:#ddc976;font-size:27px;font-weight:800;letter-spacing:.8px;text-align:center;white-space:nowrap;text-shadow:0 2px 8px rgba(0,0,0,.95);opacity:0;pointer-events:none;transition:opacity .25s}
@@ -1757,6 +1757,16 @@ const closeAuthOnOutside = event => {
 mptvAuthModal.addEventListener('pointerdown', closeAuthOnOutside);
 mptvAuthModal.addEventListener('click', closeAuthOnOutside);
 $('mptvAuthPrimary').addEventListener('click', performMptvAuthPrimary);
+// Enter confirma login/cadastro/alterações quando o foco está em um campo do modal.
+$('mptvAuthModal').addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || event.isComposing || event.shiftKey) return;
+  const target = event.target;
+  if (!target || !target.matches || !target.matches('input:not([type="file"]),select')) return;
+  if (!$('mptvAuthModal').classList.contains('open')) return;
+  event.preventDefault();
+  const primary = $('mptvAuthPrimary');
+  if (primary && !primary.disabled) performMptvAuthPrimary();
+});
 $('mptvAuthSecondary').addEventListener('click', () => { if(mptvAuthMode==='register') openMptvAuthModal('login'); else openMptvAuthModal('register'); });
 $('mptvResendVerificationButton').addEventListener('click', resendMptvVerification);
 $('mptvAccountSettingsButton').addEventListener('click', () => { setMptvAccountMenuOpen(false); openMptvAuthModal('profile'); });
@@ -2968,7 +2978,7 @@ function setMptvOffAirVisible(visible) {
   }
   overlay.style.display = visible ? 'flex' : 'none';
 }
-function resetMptvOffAirMonitor(channelDocument) {
+function resetMptvOffAirMonitor(channelDocument, channel) {
   const generation = ++mptvOffAirGeneration;
   if (mptvOffAirTimer) clearTimeout(mptvOffAirTimer);
   if (mptvOffAirObserver) {
@@ -2993,9 +3003,37 @@ function resetMptvOffAirMonitor(channelDocument) {
 
   const isYouTubeAddress = value =>
     /(?:^|[.\/])(?:youtube(?:-nocookie)?\.com|youtu\.be)(?:[\/:?#]|$)/i.test(String(value || ''));
+  const liveYoutubeModePattern = /live[\s_-]*do[\s_-]*youtube|youtube[\s_-]*live|liveyoutube/i;
+  const detectLiveYoutubeMode = root => {
+    if (!root) return false;
+    // O modo Live do Youtube pode estar declarado na configuração/script do
+    // canal antes que o iframe do YouTube seja criado. Nessa situação não se
+    // pode interpretar a ausência temporária de mídia como vídeo falhado.
+    const doc = root.nodeType === 9 ? root : (root.ownerDocument || null);
+    const channelRoot = root.nodeType === 9 ? (root.documentElement || root) : root;
+    const modeValues = [
+      channelRoot.getAttribute && channelRoot.getAttribute('data-mode'),
+      channelRoot.getAttribute && channelRoot.getAttribute('data-programming'),
+      channelRoot.getAttribute && channelRoot.getAttribute('data-programacao'),
+      doc && doc.title,
+      channelRoot.textContent
+    ].filter(Boolean).join(' ');
+    if (liveYoutubeModePattern.test(modeValues)) return true;
+    const scripts = channelRoot.querySelectorAll ? channelRoot.querySelectorAll('script') : [];
+    for (const script of scripts) {
+      const source = (script.textContent || '') + ' ' + (script.getAttribute('src') || '');
+      if (liveYoutubeModePattern.test(source)) return true;
+    }
+    return false;
+  };
+  const selectedModeText = [channel && channel.programming, channel && channel.name]
+    .map(value => typeof value === 'string' ? value : (value ? JSON.stringify(value) : ''))
+    .join(' ');
+  if (liveYoutubeModePattern.test(selectedModeText)) hasYouTubeFrame = true;
 
   const detectYouTubeSource = root => {
     if (!root || !root.querySelectorAll) return false;
+    if (detectLiveYoutubeMode(root)) return true;
     // Verifica também data-src e elementos inseridos dinamicamente pelo player.
     const nodes = root.querySelectorAll('iframe, video, source, a, embed, object');
     for (const node of nodes) {
@@ -3055,7 +3093,8 @@ function resetMptvOffAirMonitor(channelDocument) {
   if (Observer) {
     mptvOffAirObserver = new Observer(() => watchMedia(channelDocument));
     mptvOffAirObserver.observe(channelDocument.documentElement || channelDocument.body, {
-      childList: true, subtree: true
+      childList: true, subtree: true, attributes: true,
+      attributeFilter: ['src','data-src','data-url','data-video','data-mode','data-programming','data-programacao','href']
     });
   }
 
@@ -3352,7 +3391,7 @@ function openChannel(channelId) {
     if (mptvCommercialPositionTimer) clearInterval(mptvCommercialPositionTimer);
     mptvCommercialPositionTimer = setInterval(positionMptvCommercialIndicator, 500);
     // Monitora a mídia do canal e mostra a arte oficial caso o vídeo falhe.
-    try { resetMptvOffAirMonitor($('playerFrame').contentDocument); }
+    try { resetMptvOffAirMonitor($('playerFrame').contentDocument, channel); }
     catch (offAirError) { console.warn('[MPTV] Não foi possível monitorar a mídia do canal:', offAirError); }
 
     // Só agora a programação do iframe pertence ao canal recém-selecionado.
@@ -3399,6 +3438,7 @@ async function loadChannels() {
         isOffline: data.isOffline === true,
         isAdultContent: data.isAdultContent === true,
         category: data.category || '',
+        programming: data.programming || data.programacao || data.programmingMode || data.mode || '',
         createdAt: data.createdAt || null
       });
     });
@@ -3429,7 +3469,7 @@ async function loadChannels() {
         const data = doc.data() || {};
         const id = data.channelId || doc.id;
         if (!id || data.suspended === true || data.accountSuspended === true) return;
-        updated.push({channelId:id,firestoreId:doc.id,name:data.name || 'Canal sem nome',logo:data.logo || '',url:data.url || '',isOffline:data.isOffline === true,isAdultContent:data.isAdultContent === true,category:data.category || '',createdAt:data.createdAt || null});
+        updated.push({channelId:id,firestoreId:doc.id,name:data.name || 'Canal sem nome',logo:data.logo || '',url:data.url || '',isOffline:data.isOffline === true,isAdultContent:data.isAdultContent === true,category:data.category || '',programming:data.programming || data.programacao || data.programmingMode || data.mode || '',createdAt:data.createdAt || null});
       });
       sortChannels(updated);
       channels = updated;
@@ -3526,25 +3566,28 @@ loadChannels();
   const update = () => {
     const height = vv ? vv.height : window.innerHeight;
     const top = vv ? vv.offsetTop : 0;
-    const keyboardOpen = !!vv && (window.innerHeight - height - top > 100);
+    const focusedField = isField(document.activeElement) && !!document.activeElement.closest('#mptvAuthModal,#mptvAdminModal,#tuneModal');
+    const viewportShrunk = !!vv && (window.innerHeight - height - top > 80);
+    const layoutShrunk = !vv && window.screen && window.screen.height ? (window.screen.height - window.innerHeight > 140) : false;
+    const keyboardOpen = focusedField || viewportShrunk || layoutShrunk;
     root.style.setProperty('--mptv-vv-height', Math.max(180, height) + 'px');
     root.style.setProperty('--mptv-vv-top', Math.max(0, top) + 'px');
     document.body.classList.toggle('virtual-keyboard-open', keyboardOpen);
-    if (!keyboardOpen || !isField(document.activeElement)) return;
+    if (!focusedField) return;
     const field = document.activeElement;
     requestAnimationFrame(() => {
       const card = field.closest('#mptvAuthCard,#mptvAdminDialog,#tuneDialog');
       if (!card) return;
-      const visibleBottom = (vv ? vv.offsetTop + vv.height : window.innerHeight) - 14;
+      const visibleTop = vv ? vv.offsetTop : 0;
+      const visibleBottom = visibleTop + height - 12;
       const rect = field.getBoundingClientRect();
-      if (rect.bottom > visibleBottom) {
-        card.scrollTop += rect.bottom - visibleBottom + 18;
-      } else if (rect.top < (vv ? vv.offsetTop : 0) + 10) {
-        card.scrollTop -= ((vv ? vv.offsetTop : 0) + 10 - rect.top);
-      }
-      // Segunda medição após a rolagem do cartão e após o teclado estabilizar.
-      const next = field.getBoundingClientRect();
-      if (next.bottom > visibleBottom) card.scrollTop += next.bottom - visibleBottom + 12;
+      if (rect.bottom > visibleBottom) card.scrollTop += rect.bottom - visibleBottom + 20;
+      else if (rect.top < visibleTop + 10) card.scrollTop -= visibleTop + 10 - rect.top;
+      // Recalcula após o scroll: alguns WebViews Android atualizam a viewport em etapas.
+      requestAnimationFrame(() => {
+        const next = field.getBoundingClientRect();
+        if (next.bottom > visibleBottom) card.scrollTop += next.bottom - visibleBottom + 16;
+      });
     });
   };
   if (vv) {
@@ -3554,12 +3597,13 @@ loadChannels();
   document.addEventListener('focusin', event => {
     if (!isField(event.target)) return;
     clearTimeout(focusTimer);
-    focusTimer = setTimeout(update, 120);
-    setTimeout(update, 350);
+    focusTimer = setTimeout(update, 80);
+    setTimeout(update, 250);
+    setTimeout(update, 500);
   });
   document.addEventListener('focusout', () => setTimeout(update, 180));
   window.addEventListener('resize', update);
   update();
-})();</script>
+})();;</script>
 </body>
 </html>
