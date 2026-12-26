@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-mptv-version="35">
+<html lang="pt-BR" data-mptv-version="38">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,7 +9,7 @@
   <meta http-equiv="Expires" content="0">
   <title>Playtronic TV — Player Multicanal</title>
   <script>
-  // MPTV HTML v35: invalida apenas caches nomeados do próprio MPTV.
+  // MPTV HTML v38: invalida apenas caches nomeados do próprio MPTV.
   // Preserva login, Firebase Auth, contas, assinaturas e dados persistentes.
   (function(){
     try {
@@ -450,12 +450,27 @@ let channels = [];
 let currentChannelId = null;
 let channelSnapshotUnsubscribe = null;
 const $ = id => document.getElementById(id);
-// A autorização de Ligar TV permanece durante a sessão do aplicativo,
-// inclusive quando o WebView recria o documento principal.
+// A autorização de Ligar TV vale somente para a abertura atual do aplicativo.
+// O WebView pode preservar localStorage, sessionStorage, window.name e a URL
+// entre fechamentos; por isso, limpamos apenas os marcadores de energia antigos
+// ao iniciar este documento. Login, conta, assinatura e demais dados são mantidos.
 const MPTV_TV_STARTED_KEY = 'playtronic_tv_started_v1';
-// A autorização fica no armazenamento persistente do WebView. O sessionStorage
-// pode ser recriado pelo Android quando o iframe/canal é navegado, fazendo o
-// player acreditar incorretamente que a TV ainda não foi ligada.
+(function resetMptvTvAuthorizationOnAppLaunch() {
+  try { localStorage.removeItem(MPTV_TV_STARTED_KEY); } catch (_) {}
+  try { sessionStorage.removeItem(MPTV_TV_STARTED_KEY); } catch (_) {}
+  try {
+    const parts = String(window.name || '').split('|').filter(Boolean)
+      .filter(part => part !== 'MPTV_TV_STARTED');
+    window.name = parts.join('|');
+  } catch (_) {}
+  try {
+    const url = new URL(location.href);
+    if (url.searchParams.has('mptv_started')) {
+      url.searchParams.delete('mptv_started');
+      history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    }
+  } catch (_) {}
+})();
 function hasMptvTvStarted() {
   try {
     if (localStorage.getItem(MPTV_TV_STARTED_KEY) === '1') return true;
