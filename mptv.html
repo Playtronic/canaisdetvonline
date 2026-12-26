@@ -2990,7 +2990,7 @@ function resetMptvOffAirMonitor(channelDocument) {
         if (generation !== mptvOffAirGeneration || hasPlayableMedia) return;
         // Dá tempo para a mídia se recuperar antes de exibir a tela fora do ar.
         if (mptvOffAirTimer) clearTimeout(mptvOffAirTimer);
-        mptvOffAirTimer = setTimeout(showConfirmedFailure, 8000);
+        mptvOffAirTimer = setTimeout(showConfirmedFailure, 1500);
       });
       if (media.readyState >= 2 || (!media.paused && media.currentTime > 0)) markPlaying();
     });
@@ -3024,7 +3024,7 @@ function resetMptvOffAirMonitor(channelDocument) {
     // Sem mídia HTML5, só é possível afirmar falha quando não existe player
     // incorporado. O estado interno de outros iframes cross-origin é isolado.
     if (!hasInnerFrame) showConfirmedFailure();
-  }, 12000);
+  }, 1500);
 }
 
 function injectPlayerOnlyStyle() {
