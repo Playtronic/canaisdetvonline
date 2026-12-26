@@ -2808,6 +2808,97 @@ function suppressLegacyChannelLogin(doc) {
     }
   }
 }
+const MPTV_OFF_AIR_IMAGE = 'https://raw.githubusercontent.com/Playtronic/canaisdetvonline/refs/heads/main/template/foradoar.png';
+let mptvOffAirTimer = null;
+let mptvOffAirObserver = null;
+let mptvOffAirGeneration = 0;
+function setMptvOffAirVisible(visible) {
+  let overlay = document.getElementById('mptvOffAirFallback');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'mptvOffAirFallback';
+    overlay.setAttribute('aria-label', 'Canal temporariamente fora do ar');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483003;display:none;align-items:center;justify-content:center;background:#000;pointer-events:auto;';
+    const img = document.createElement('img');
+    img.src = MPTV_OFF_AIR_IMAGE;
+    img.alt = 'Canal temporariamente fora do ar';
+    img.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain;background:#000;';
+    overlay.appendChild(img);
+    document.body.appendChild(overlay);
+  }
+  overlay.style.display = visible ? 'flex' : 'none';
+}
+function resetMptvOffAirMonitor(channelDocument) {
+  const generation = ++mptvOffAirGeneration;
+  if (mptvOffAirTimer) clearTimeout(mptvOffAirTimer);
+  if (mptvOffAirObserver) { try { mptvOffAirObserver.disconnect(); } catch (_) {} mptvOffAirObserver = null; }
+  setMptvOffAirVisible(false);
+  if (!channelDocument || !channelDocument.body) return;
+
+  let hasPlayableMedia = false;
+  let hasVideoElement = false;
+  let mediaError = false;
+  let innerFrameSeen = false;
+  let innerFrameLoaded = false;
+  const watched = new WeakSet();
+  const markPlaying = () => {
+    if (generation !== mptvOffAirGeneration) return;
+    hasPlayableMedia = true;
+    if (mptvOffAirTimer) clearTimeout(mptvOffAirTimer);
+    setMptvOffAirVisible(false);
+  };
+  const watchMedia = (root) => {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('video,audio').forEach(media => {
+      hasVideoElement = true;
+      if (watched.has(media)) return;
+      watched.add(media);
+      ['playing','canplay','loadeddata'].forEach(type => media.addEventListener(type, markPlaying, {once:false}));
+      media.addEventListener('error', () => {
+        if (generation !== mptvOffAirGeneration) return;
+        mediaError = true;
+        setMptvOffAirVisible(true);
+      });
+      if (media.readyState >= 2 || (!media.paused && media.currentTime > 0)) markPlaying();
+    });
+    root.querySelectorAll('iframe').forEach(inner => {
+      if (watched.has(inner)) return;
+      watched.add(inner);
+      innerFrameSeen = true;
+      inner.addEventListener('load', () => {
+        if (generation !== mptvOffAirGeneration) return;
+        innerFrameLoaded = true;
+        // A página do vídeo carregou; não confundir seu carregamento com falha
+        // de rede do canal. Erros de reprodução são tratados pelo player de mídia.
+      });
+      inner.addEventListener('error', () => {
+        if (generation !== mptvOffAirGeneration) return;
+        mediaError = true;
+        setMptvOffAirVisible(true);
+      });
+    });
+  };
+  watchMedia(channelDocument);
+  const Observer = channelDocument.defaultView && channelDocument.defaultView.MutationObserver;
+  if (Observer) {
+    mptvOffAirObserver = new Observer(() => watchMedia(channelDocument));
+    mptvOffAirObserver.observe(channelDocument.documentElement || channelDocument.body, {childList:true,subtree:true});
+  }
+  // Se o canal declara um vídeo HTML5 mas ele não fica pronto, mostra a arte.
+  // Também cobre falha de carregamento do iframe interno (quando o navegador
+  // emite o evento de erro). Não tenta inspecionar conteúdo cross-origin do YouTube.
+  mptvOffAirTimer = setTimeout(() => {
+    if (generation !== mptvOffAirGeneration || hasPlayableMedia) return;
+    if (mediaError || hasVideoElement) {
+      setMptvOffAirVisible(true);
+    } else if (!innerFrameSeen) {
+      setMptvOffAirVisible(true);
+    } else if (!innerFrameLoaded) {
+      setMptvOffAirVisible(true);
+    }
+  }, 20000);
+}
+
 function injectPlayerOnlyStyle() {
   const frame = $('playerFrame');
   try {
@@ -3044,6 +3135,7 @@ function openChannel(channelId) {
   setStatus('Abrindo ' + channel.name + '...');
   $('loading').style.display = 'flex';
   $('playerFrame').dataset.autoStartPending = '';
+  setMptvOffAirVisible(false);
   $('playerFrame').onload = function() {
     if (switchSequence !== mptvChannelSwitchSequence) return;
     loadChannelCreatorEmailFromFrame();
@@ -3075,12 +3167,17 @@ function openChannel(channelId) {
     positionMptvCommercialIndicator();
     if (mptvCommercialPositionTimer) clearInterval(mptvCommercialPositionTimer);
     mptvCommercialPositionTimer = setInterval(positionMptvCommercialIndicator, 500);
+    // Monitora a mídia do canal e mostra a arte oficial caso o vídeo falhe.
+    try { resetMptvOffAirMonitor($('playerFrame').contentDocument); }
+    catch (offAirError) { console.warn('[MPTV] Não foi possível monitorar a mídia do canal:', offAirError); }
+
     // Só agora a programação do iframe pertence ao canal recém-selecionado.
     broadcastProgramSyncEnabled = true;
     $('loading').style.display = 'none';
     $('playerFrame').onload = null;
   };
   $('playerFrame').onerror = function() {
+    setMptvOffAirVisible(true);
     if (switchSequence === mptvChannelSwitchSequence) {
       mptvChannelSwitchInProgress = false;
       mptvTvWasOnBeforeChannelSwitch = false;
