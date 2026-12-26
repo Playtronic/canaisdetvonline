@@ -2990,21 +2990,22 @@ function suppressLegacyChannelLogin(doc) {
   }
 }
 const MPTV_OFF_AIR_IMAGE = 'https://raw.githubusercontent.com/Playtronic/canaisdetvonline/refs/heads/main/template/foradoar.png';
-// Baixa a imagem assim que o MPTV inicia, em vez de esperar a falha do canal.
-const mptvOffAirPreload = new Image();
-mptvOffAirPreload.decoding = 'async';
-try { mptvOffAirPreload.fetchPriority = 'high'; } catch (_) {}
-mptvOffAirPreload.src = MPTV_OFF_AIR_IMAGE;
 let mptvOffAirTimer = null;
 let mptvOffAirObserver = null;
 let mptvOffAirGeneration = 0;
 function setMptvOffAirVisible(visible) {
   let overlay = document.getElementById('mptvOffAirFallback');
+  // Não cria elemento, nem solicita a imagem, quando o overlay está sendo ocultado.
+  // Assim, canais do YouTube nunca baixam a imagem de fora do ar por antecipação.
+  if (!visible) {
+    if (overlay) overlay.style.display = 'none';
+    return;
+  }
   if (!overlay) {
     overlay = document.createElement('div');
     overlay.id = 'mptvOffAirFallback';
     overlay.setAttribute('aria-label', 'Canal temporariamente fora do ar');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483003;display:none;align-items:center;justify-content:center;background:#000;pointer-events:auto;';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483003;display:flex;align-items:center;justify-content:center;background:#000;pointer-events:auto;';
     const img = document.createElement('img');
     img.alt = 'Canal temporariamente fora do ar';
     img.decoding = 'async';
@@ -3014,8 +3015,9 @@ function setMptvOffAirVisible(visible) {
     img.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain;background:#000;';
     overlay.appendChild(img);
     document.body.appendChild(overlay);
+  } else {
+    overlay.style.display = 'flex';
   }
-  overlay.style.display = visible ? 'flex' : 'none';
 }
 function resetMptvOffAirMonitor(channelDocument) {
   const generation = ++mptvOffAirGeneration;
