@@ -2578,10 +2578,17 @@ function startMptvChannelPlaybackWhenReady() {
     if (main) main.style.setProperty('display', 'block', 'important');
 
     const playButton = doc.getElementById('autoplayButton');
-    if (playButton && !playButton.dataset.multichannelStarted) {
-      playButton.dataset.multichannelStarted = '1';
+    const autoplayOverlay = doc.getElementById('autoplayOverlay');
+    if (playButton && autoplayOverlay && !autoplayOverlay.classList.contains('hidden')) {
+      // Cada HTML de canal recria o overlay Ligar TV. Não marcar a tentativa
+      // como concluída antes de confirmar que o handler do canal realmente
+      // recebeu o clique e ocultou o overlay. Se o handler ainda não estiver
+      // pronto, retornamos false para tentar novamente no próximo intervalo.
       try { playButton.click(); } catch (error) { console.warn('[MPTV] Não foi possível iniciar o canal:', error); }
-      return true;
+      if (!autoplayOverlay.classList.contains('hidden')) return false;
+    }
+    if (playButton && autoplayOverlay && autoplayOverlay.classList.contains('hidden')) {
+      playButton.dataset.multichannelStarted = '1';
     }
 
     // Em uma reativação da TV, o botão original já pode ter sido usado.
@@ -2927,12 +2934,23 @@ function injectPlayerOnlyStyle() {
           let tvAlreadyStarted = !!(mptvTvSessionStarted || hasMptvTvStarted());
           try { tvAlreadyStarted = tvAlreadyStarted || sessionStorage.getItem(tvStartedKey) === '1'; } catch (_) {}
 
-          if (button && tvAlreadyStarted && !button.dataset.multichannelStarted) {
-            button.dataset.multichannelStarted = '1';
-            // Não mutar: o próprio handler do botão inicia o player com áudio.
-            button.click();
-            clearInterval(startTimer);
-            frame.dataset.autoStartPending = '';
+          if (button && tvAlreadyStarted) {
+            const channelOverlay = d.getElementById('autoplayOverlay');
+            // Não bloquear novas tentativas se o primeiro click() aconteceu
+            // antes de o canal registrar seu listener. O sucesso só é marcado
+            // quando o próprio HTML do canal adiciona a classe "hidden".
+            if (channelOverlay && !channelOverlay.classList.contains('hidden')) {
+              button.click();
+            }
+            const channelStarted = !channelOverlay || channelOverlay.classList.contains('hidden');
+            if (channelStarted) {
+              button.dataset.multichannelStarted = '1';
+              clearInterval(startTimer);
+              frame.dataset.autoStartPending = '';
+            } else if (attempts >= 80) {
+              clearInterval(startTimer);
+              frame.dataset.autoStartPending = '';
+            }
           } else if (button && !tvAlreadyStarted) {
             // Primeira entrada: não clicar programaticamente nem esconder o overlay.
             clearInterval(startTimer);
