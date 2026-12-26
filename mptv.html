@@ -2831,74 +2831,84 @@ function setMptvOffAirVisible(visible) {
 function resetMptvOffAirMonitor(channelDocument) {
   const generation = ++mptvOffAirGeneration;
   if (mptvOffAirTimer) clearTimeout(mptvOffAirTimer);
-  if (mptvOffAirObserver) { try { mptvOffAirObserver.disconnect(); } catch (_) {} mptvOffAirObserver = null; }
+  if (mptvOffAirObserver) {
+    try { mptvOffAirObserver.disconnect(); } catch (_) {}
+    mptvOffAirObserver = null;
+  }
   setMptvOffAirVisible(false);
   if (!channelDocument || !channelDocument.body) return;
 
   let hasPlayableMedia = false;
   let hasVideoElement = false;
+  let hasInnerFrame = false;
+  let hasYouTubeFrame = false;
   let mediaError = false;
-  let innerFrameSeen = false;
-  let innerFrameLoaded = false;
   const watched = new WeakSet();
+
   const markPlaying = () => {
     if (generation !== mptvOffAirGeneration) return;
     hasPlayableMedia = true;
     if (mptvOffAirTimer) clearTimeout(mptvOffAirTimer);
     setMptvOffAirVisible(false);
   };
+
+  const showConfirmedFailure = () => {
+    if (generation !== mptvOffAirGeneration || hasPlayableMedia) return;
+    setMptvOffAirVisible(true);
+  };
+
   const watchMedia = (root) => {
     if (!root || !root.querySelectorAll) return;
+
+    const frames = Array.from(root.querySelectorAll('iframe'));
+    if (frames.length) hasInnerFrame = true;
+    frames.forEach(inner => {
+      const src = inner.getAttribute('src') || inner.getAttribute('data-src') || '';
+      if (/youtube(?:-nocookie)?\.com|youtu\.be/i.test(src)) hasYouTubeFrame = true;
+      if (watched.has(inner)) return;
+      watched.add(inner);
+      inner.addEventListener('error', showConfirmedFailure);
+      // O evento load do iframe significa apenas que a página incorporada abriu;
+      // não comprova nem falha nem sucesso da reprodução.
+    });
+
     root.querySelectorAll('video,audio').forEach(media => {
       hasVideoElement = true;
       if (watched.has(media)) return;
       watched.add(media);
-      ['playing','canplay','loadeddata'].forEach(type => media.addEventListener(type, markPlaying, {once:false}));
+      ['playing', 'canplay', 'loadeddata'].forEach(type =>
+        media.addEventListener(type, markPlaying)
+      );
       media.addEventListener('error', () => {
-        if (generation !== mptvOffAirGeneration) return;
+        if (generation !== mptvOffAirGeneration || hasPlayableMedia) return;
+        // Algumas páginas mantêm um elemento HTML5 auxiliar junto do YouTube.
+        // O erro desse elemento não pode encobrir um iframe que é a fonte real.
+        if (hasYouTubeFrame) return;
         mediaError = true;
-        setMptvOffAirVisible(true);
+        showConfirmedFailure();
       });
       if (media.readyState >= 2 || (!media.paused && media.currentTime > 0)) markPlaying();
     });
-    root.querySelectorAll('iframe').forEach(inner => {
-      if (watched.has(inner)) return;
-      watched.add(inner);
-      innerFrameSeen = true;
-      inner.addEventListener('load', () => {
-        if (generation !== mptvOffAirGeneration) return;
-        innerFrameLoaded = true;
-        // A página do vídeo carregou; não confundir seu carregamento com falha
-        // de rede do canal. Erros de reprodução são tratados pelo player de mídia.
-      });
-      inner.addEventListener('error', () => {
-        if (generation !== mptvOffAirGeneration) return;
-        mediaError = true;
-        setMptvOffAirVisible(true);
-      });
-    });
   };
+
   watchMedia(channelDocument);
   const Observer = channelDocument.defaultView && channelDocument.defaultView.MutationObserver;
   if (Observer) {
     mptvOffAirObserver = new Observer(() => watchMedia(channelDocument));
-    mptvOffAirObserver.observe(channelDocument.documentElement || channelDocument.body, {childList:true,subtree:true});
+    mptvOffAirObserver.observe(channelDocument.documentElement || channelDocument.body, {
+      childList: true, subtree: true
+    });
   }
-  // Se o canal declara um vídeo HTML5 mas ele não fica pronto, mostra a arte.
-  // Também cobre falha de carregamento do iframe interno (quando o navegador
-  // emite o evento de erro). Não tenta inspecionar conteúdo cross-origin do YouTube.
+
+  // O prazo só é usado para fontes HTML5 diretas ou páginas sem player algum.
+  // Nunca se presume falha apenas porque um iframe do YouTube ainda não emitiu
+  // eventos observáveis: o navegador não expõe o estado interno desse iframe.
   mptvOffAirTimer = setTimeout(() => {
     if (generation !== mptvOffAirGeneration || hasPlayableMedia) return;
-    if (mediaError || hasVideoElement) {
-      setMptvOffAirVisible(true);
-    } else if (!innerFrameSeen) {
-      setMptvOffAirVisible(true);
-    } else if (!innerFrameLoaded) {
-      setMptvOffAirVisible(true);
-    }
+    if (hasYouTubeFrame || hasInnerFrame) return;
+    if (mediaError || hasVideoElement || !hasInnerFrame) showConfirmedFailure();
   }, 20000);
 }
-
 function injectPlayerOnlyStyle() {
   const frame = $('playerFrame');
   try {
