@@ -1,5 +1,19 @@
 <head> 
     <meta charset="UTF-8">
+<script id="__drive_patch__">
+(function(){
+  var RE = new RegExp("^https?://drive(?:[.]usercontent)?[.]google[.]com/[^#]*?(?:/d/|[?&]id=)([A-Za-z0-9_-]{10,})");
+  var D = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
+  Object.defineProperty(HTMLMediaElement.prototype, "src", {
+    configurable: true, enumerable: true, get: D.get,
+    set: function(v){
+      var m = RE.exec(String(v).trim());
+      if (m) v = "https://www.googleapis.com/drive/v3/files/" + m[1] + "?alt=media&key=AIzaSyCcWfX5bhWPXWxjpP8YAoxTXYxqA5QYlLA#/video.mp4";
+      D.set.call(this, v);
+    }
+  });
+})();
+</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gerador de TV Online</title>
     <!-- Favicon para o sistema -->
@@ -4372,6 +4386,20 @@ if (slotIndex === currentPlayingSlot) {
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
+<script id="__drive_patch__">
+(function(){
+  var RE = new RegExp("^https?://drive(?:[.]usercontent)?[.]google[.]com/[^#]*?(?:/d/|[?&]id=)([A-Za-z0-9_-]{10,})");
+  var D = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
+  Object.defineProperty(HTMLMediaElement.prototype, "src", {
+    configurable: true, enumerable: true, get: D.get,
+    set: function(v){
+      var m = RE.exec(String(v).trim());
+      if (m) v = "https://www.googleapis.com/drive/v3/files/" + m[1] + "?alt=media&key=AIzaSyCcWfX5bhWPXWxjpP8YAoxTXYxqA5QYlLA#/video.mp4";
+      D.set.call(this, v);
+    }
+  });
+})();
+<\/script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${dados.name}</title>
     <link rel="icon" href="${FAVICON_URL}" type="image/png">
