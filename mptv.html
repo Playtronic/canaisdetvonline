@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-mptv-version="34">
+<html lang="pt-BR" data-mptv-version="35">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,7 +9,7 @@
   <meta http-equiv="Expires" content="0">
   <title>Playtronic TV — Player Multicanal</title>
   <script>
-  // MPTV HTML v34: invalida apenas caches nomeados do próprio MPTV.
+  // MPTV HTML v35: invalida apenas caches nomeados do próprio MPTV.
   // Preserva login, Firebase Auth, contas, assinaturas e dados persistentes.
   (function(){
     try {
@@ -2740,6 +2740,28 @@ function startMptvChannelPlaybackWhenReady() {
 
     const playButton = doc.getElementById('autoplayButton');
     const autoplayOverlay = doc.getElementById('autoplayOverlay');
+    const liveModeMeta = doc.querySelector('meta[name="programming-mode"][content="youtube_live"]');
+    const isYoutubeLiveMode = !!liveModeMeta;
+
+    if (isYoutubeLiveMode && playButton) {
+      // O modo Live substitui o handler comum por um handler próprio que
+      // consulta o estado da transmissão no servidor. Clicar antes dessa
+      // substituição apenas fecha/atualiza o overlay comum e NÃO inicia a Live.
+      // O clone recebe __live=true somente depois que o handler especial está
+      // instalado; portanto, aguardamos esse sinal antes do primeiro clique.
+      if (playButton.__live !== true) return false;
+
+      // O handler Live mantém o overlay visível como indicador de carregamento
+      // enquanto consulta o servidor. Não podemos usar o desaparecimento do
+      // overlay como confirmação nem repetir o clique a cada 100 ms.
+      if (playButton.dataset.multichannelStarted !== '1') {
+        try { playButton.click(); }
+        catch (error) { console.warn('[MPTV] Não foi possível iniciar o canal Live:', error); return false; }
+        playButton.dataset.multichannelStarted = '1';
+      }
+      return true;
+    }
+
     if (playButton && autoplayOverlay && !autoplayOverlay.classList.contains('hidden')) {
       // Cada HTML de canal recria o overlay Ligar TV. Não marcar a tentativa
       // como concluída antes de confirmar que o handler do canal realmente
