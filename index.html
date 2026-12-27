@@ -336,6 +336,7 @@ main{position:relative;z-index:1}
   line-height:1.3;opacity:.9;margin-bottom:6px;
 }
 .card-viewers{font-size:0.72rem;color:#2ecc71;margin-bottom:8px;font-weight:bold;display:flex;align-items:center;gap:5px}
+.card-viewers[hidden]{display:none}
 .card-viewers::before{content:'';width:7px;height:7px;background:#e74c3c;border-radius:50%;animation:pulse 1.5s infinite;flex-shrink:0}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
 
@@ -833,7 +834,17 @@ function updateChannelOnlineCount(channel) {
 
 function recountAllOnlineCounts() {
   allChannels.forEach(updateChannelOnlineCount);
-  render();
+  updateViewerBadges();
+}
+
+function updateViewerBadges() {
+  document.querySelectorAll(".card-viewers[data-viewers-for]").forEach(el => {
+    const id = el.getAttribute("data-viewers-for");
+    const channel = allChannels.find(c => c.id === id);
+    const count = channel ? Number(channel.onlineCount) || 0 : 0;
+    el.textContent = count > 0 ? count + " assistindo" : "";
+    el.hidden = count <= 0;
+  });
 }
 
 function setupOnlineListeners(channels) {
@@ -849,7 +860,7 @@ function setupOnlineListeners(channels) {
     const listener = snapshot => {
       onlineViewerCache[channel.id] = snapshot.exists() ? (snapshot.val() || {}) : {};
       updateChannelOnlineCount(channel);
-      render();
+      updateViewerBadges();
     };
     onlineViewerListeners[channel.id] = listener;
     viewersRef.on('value', listener, error => {
@@ -877,7 +888,7 @@ const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
 function makeCard(c){
   const fav = isFavorite(c.id);
   const badge = c.isAdultContent ? '<div class="adult-badge">18+</div>' : '';
-  const viewers = c.onlineCount > 0 ? `<div class="card-viewers">${c.onlineCount} assistindo</div>` : '';
+  const viewers = `<div class="card-viewers" data-viewers-for="${escapeHtml(c.id)}"${c.onlineCount > 0 ? "" : " hidden"}>${c.onlineCount > 0 ? c.onlineCount + " assistindo" : ""}</div>`;
   const program = getCurrentProgram(c);
   return `
     <div class="card">
