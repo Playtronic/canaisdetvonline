@@ -4361,7 +4361,7 @@ if (slotIndex === currentPlayingSlot) {
 
            
             // HTML do canal
-            const html = `<!DOCTYPE html>
+            let html = `<!DOCTYPE html>
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
@@ -9784,7 +9784,7 @@ async function publicarCanal(nomeCanal, dadosGerador) {
             const nomeArquivo = nomeCanal.toLowerCase()
                 .replace(/[^a-z0-9]/g, '-')
                 .replace(/-+/g, '-') + '.html';
-            const urlCanal = `https://canaisdetv.online/canais/${nomeArquivo}`;
+            const urlCanal = resultado.url || `https://canaisdetv.online/canais/${nomeArquivo}`;
             
             return {
                 url: urlCanal,
