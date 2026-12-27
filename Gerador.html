@@ -9554,7 +9554,7 @@ init();
                 '  }, 500);\n' +
                 '})();\n' +
                 '';
-                html = html.replace('', _v16s + '\n');
+                html = html.replace(/<\/body\s*>/i, '<script>\n' + _v16s + '\n<\/script>\n</body>');
             } catch(e) { console.warn('[v16] fail:', e); }
             // [v18 Title Observer] - injeta observer no canal gerado
             try {
@@ -9600,7 +9600,7 @@ init();
                 + '  });'
                 + '})();'
                 + '';
-                html = html.replace('', _v18s + '\n');
+                html = html.replace(/<\/body\s*>/i, '<script>\n' + _v18s + '\n<\/script>\n</body>');
             } catch(e) { console.warn('[v18] fail:', e); }
             return html;
         }
@@ -9784,7 +9784,7 @@ async function publicarCanal(nomeCanal, dadosGerador) {
             const nomeArquivo = nomeCanal.toLowerCase()
                 .replace(/[^a-z0-9]/g, '-')
                 .replace(/-+/g, '-') + '.html';
-            const urlCanal = resultado.url || `https://canaisdetv.online/canais/${nomeArquivo}`;
+            const urlCanal = `https://playtronic.github.io/canaisdetvonline/canais/${nomeArquivo}`; // URL canonica do repositorio GitHub Pages
             
             return {
                 url: urlCanal,
@@ -10482,7 +10482,7 @@ async function iniciarPublicacao() {
             isAdultContent: !!dadosNormalizados.isAdultContent,
             isOffline: dadosNormalizados.isOffline === true,
             logo: dadosNormalizados.logo || DEFAULT_LOGO,
-            url: (typeof resultado !== 'undefined' && resultado && resultado.url) ? resultado.url : ((typeof tvData !== 'undefined' && tvData && tvData.url) ? tvData.url : dadosNormalizados.url) || ('https://canaisdetv.online/canais/' + channelId + '.html'),   /* [v74-patcher:p1] */
+            url: resultado.url, // URL canonica retornada pela publicacao
             programmingMode: dadosNormalizados.programmingMode || 'grade',
             releaseDate: releaseDate || dadosNormalizados.releaseDate || '',
             programNames: __programNames,
@@ -10681,7 +10681,7 @@ async function iniciarPublicacao() {
                             const nomeArquivo = channel.name.toLowerCase()
                                 .replace(/[^a-z0-9]/g, '-')
                                 .replace(/-+/g, '-') + '.html';
-                            const urlCanal = channel.url || `https://canaisdetv.online/canais/${nomeArquivo}`;
+                            const urlCanal = `https://playtronic.github.io/canaisdetvonline/canais/${nomeArquivo}`; // URL canonica
                             
                             const isOffline = channel.isOffline || false;
                             const visibility = channel.visibility || 'brazil';
