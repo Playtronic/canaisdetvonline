@@ -3,7 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- ═══════════ SEO BÁSICO ═══════════ -->
 <title>Canais de TV Online - Assista TV grátis, crie seu canal</title>
 <meta name="description" content="Assista canais de TV online grátis: notícias, esportes, filmes, séries, animes, desenhos e muito mais. Crie seu próprio canal de TV online de graça e monetize com assinaturas e anúncios.">
 <meta name="keywords" content="TV online, canais de TV online, assistir TV grátis, streaming grátis, TV ao vivo, criar canal de TV, canal online grátis, animes online, filmes online, esportes ao vivo, notícias online">
@@ -13,7 +12,6 @@
 <meta name="revisit-after" content="3 days">
 <link rel="canonical" href="https://playtronic.github.io/canaisdetvonline/">
 
-<!-- ═══════════ OPEN GRAPH ═══════════ -->
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://playtronic.github.io/canaisdetvonline/">
 <meta property="og:title" content="Canais de TV Online - Assista TV grátis, crie seu canal">
@@ -24,13 +22,11 @@
 <meta property="og:locale" content="pt_BR">
 <meta property="og:site_name" content="Canais de TV Online">
 
-<!-- ═══════════ TWITTER CARD ═══════════ -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Canais de TV Online - Assista TV grátis">
 <meta name="twitter:description" content="Assista canais de TV online grátis: notícias, esportes, filmes, séries, animes e muito mais.">
 <meta name="twitter:image" content="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/logotv.png">
 
-<!-- ═══════════ TEMA ═══════════ -->
 <meta name="theme-color" content="#0a0a1a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -39,7 +35,6 @@
 <link rel="icon" href="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/favicon.png">
 
-<!-- ═══════════ JSON-LD ESTRUTURADO ═══════════ -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -73,512 +68,304 @@
 
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-
-/* ═══════════ FUNDO — CORRIGIDO PARA MOBILE ═══════════ */
-html{
-  background:#0a0a1a;
-  min-height:100%;
-}
-body{
-  font-family:'Segoe UI',Tahoma,sans-serif;
-  color:#fff;
-  min-height:100vh;
-  position:relative;
-  overflow-x:hidden;
-}
+html{background:#0a0a1a;min-height:100%}
+body{font-family:'Segoe UI',Tahoma,sans-serif;color:#fff;min-height:100vh;position:relative;overflow-x:hidden}
 body::before{
-  content:'';
-  position:fixed;
-  top:0;left:0;right:0;bottom:0;
-  width:100vw;
-  height:100vh;
-  background:
-    radial-gradient(circle at 15% 20%, rgba(253,187,45,0.08) 0%, transparent 45%),
-    radial-gradient(circle at 85% 80%, rgba(155,89,182,0.10) 0%, transparent 50%),
-    linear-gradient(135deg,#0d1b3e 0%,#1a0d33 35%,#2a0d2a 65%,#0a0a1a 100%);
-  pointer-events:none;
-  z-index:-1;
-  -webkit-backface-visibility:hidden;
-  backface-visibility:hidden;
-  transform:translateZ(0);
+ content:'';position:fixed;inset:0;width:100vw;height:100vh;
+ background:
+ radial-gradient(circle at 15% 20%,rgba(253,187,45,.08) 0%,transparent 45%),
+ radial-gradient(circle at 85% 80%,rgba(155,89,182,.10) 0%,transparent 50%),
+ linear-gradient(135deg,#0d1b3e 0%,#1a0d33 35%,#2a0d2a 65%,#0a0a1a 100%);
+ pointer-events:none;z-index:-1;transform:translateZ(0);
 }
-
-/* ═══════════ HEADER ═══════════ */
 header{
-  padding:2px 32px;
-  display:flex;
-  align-items:center;
-  gap:24px;
-  flex-wrap:wrap;
-  position:sticky;
-  top:0;
-  background:rgba(90, 60, 140, 0.55);
-  backdrop-filter:blur(16px);
-  -webkit-backdrop-filter:blur(16px);
-  z-index:100;
-  border-bottom:1px solid rgba(180,150,220,0.20);
+ padding:2px 32px;display:flex;align-items:center;gap:24px;flex-wrap:wrap;
+ position:sticky;top:0;background:rgba(90,60,140,.55);
+ backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+ z-index:100;border-bottom:1px solid rgba(180,150,220,.20)
 }
-.logo-header{
-  display:flex;
-  align-items:center;
-  gap:16px;
-  white-space:nowrap;
-}
-.logo-header img{
-  width:110px;
-  height:110px;
-  object-fit:contain;
-  flex-shrink:0;
-  display:block;
-}
-.logo-header{transition:opacity .2s}
+.logo-header{display:flex;align-items:center;gap:16px;white-space:nowrap;transition:opacity .2s}
+.logo-header img{width:110px;height:110px;object-fit:contain;flex-shrink:0;display:block}
 .logo-header:hover img{opacity:.85;transform:scale(1.03);transition:transform .2s}
 .logo-header:active img{transform:scale(.98)}
-.logo-text{
-  display:flex;
-  flex-direction:column;
-  gap:2px;
-  line-height:1.15;
-}
-.logo-title{
-  font-size:1.65rem;
-  font-weight:bold;
-  color:#fdbb2d;
-  text-shadow:0 2px 12px rgba(253,187,45,0.45);
-  white-space:nowrap;
-}
-.logo-subtitle{
-  font-size:0.78rem;
-  font-weight:normal;
-  opacity:0.78;
-  color:#fff;
-  letter-spacing:0.02em;
-  white-space:nowrap;
-}
+.logo-text{display:flex;flex-direction:column;gap:2px;line-height:1.15}
+.logo-title{font-size:1.65rem;font-weight:bold;color:#fdbb2d;text-shadow:0 2px 12px rgba(253,187,45,.45);white-space:nowrap}
+.logo-subtitle{font-size:.78rem;opacity:.78;color:#fff;letter-spacing:.02em;white-space:nowrap}
 .header-right{display:flex;align-items:center;gap:14px;margin-left:auto}
 .search-box{width:280px}
 .search-box input{
-  width:100%;padding:11px 18px;border-radius:24px;
-  border:1px solid rgba(255,255,255,0.15);
-  background:rgba(255,255,255,0.06);
-  color:#fff;font-size:0.9rem;outline:none;
-  transition:all .2s;
+ width:100%;padding:11px 18px;border-radius:24px;border:1px solid rgba(255,255,255,.15);
+ background:rgba(255,255,255,.06);color:#fff;font-size:.9rem;outline:none;transition:all .2s
 }
-.search-box input:focus{border-color:#fdbb2d;background:rgba(255,255,255,0.1);box-shadow:0 0 0 3px rgba(253,187,45,0.15)}
-.search-box input::placeholder{color:rgba(255,255,255,0.4)}
-
+.search-box input:focus{border-color:#fdbb2d;background:rgba(255,255,255,.1);box-shadow:0 0 0 3px rgba(253,187,45,.15)}
+.search-box input::placeholder{color:rgba(255,255,255,.4)}
 .login-button{
-  background:#e67e22;border:none;color:#fff;
-  padding:9px 18px;border-radius:22px;cursor:pointer;
-  font-size:0.88rem;font-weight:bold;
-  transition:all .25s;
-  box-shadow:0 3px 10px rgba(230,126,34,0.3);
-  white-space:nowrap;
+ background:#e67e22;border:none;color:#fff;padding:9px 18px;border-radius:22px;
+ cursor:pointer;font-size:.88rem;font-weight:bold;transition:all .25s;
+ box-shadow:0 3px 10px rgba(230,126,34,.3);white-space:nowrap
 }
-.login-button:hover{background:#d35400;transform:translateY(-1px);box-shadow:0 5px 14px rgba(230,126,34,0.4)}
-
+.login-button:hover{background:#d35400;transform:translateY(-1px);box-shadow:0 5px 14px rgba(230,126,34,.4)}
 .user-info{display:none;align-items:center;position:relative}
 .user-info.active{display:flex}
-.user-avatar{
-  width:42px;height:42px;border-radius:50%;
-  border:2px solid #fdbb2d;cursor:pointer;
-  transition:transform .2s;
-  object-fit:cover;
-}
+.user-avatar{width:42px;height:42px;border-radius:50%;border:2px solid #fdbb2d;cursor:pointer;transition:transform .2s;object-fit:cover}
 .user-avatar:hover{transform:scale(1.06)}
 .user-card{
-  position:absolute;top:52px;right:0;
-  background:#e67e22;border-radius:10px;padding:14px 16px;
-  box-shadow:0 8px 24px rgba(0,0,0,0.45);
-  display:none;flex-direction:column;min-width:220px;
-  z-index:200;
+ position:absolute;top:52px;right:0;background:#e67e22;border-radius:10px;padding:14px 16px;
+ box-shadow:0 8px 24px rgba(0,0,0,.45);display:none;flex-direction:column;min-width:220px;z-index:200
 }
 .user-card.active{display:flex}
-.user-name{font-weight:bold;font-size:0.92rem;color:#fff;margin-bottom:2px}
-.user-email{font-size:0.78rem;color:rgba(255,255,255,0.85);margin-bottom:12px;word-break:break-all}
-.logout-btn{
-  background:#c0392b;color:#fff;border:none;
-  padding:8px 12px;border-radius:6px;
-  cursor:pointer;font-size:0.82rem;font-weight:bold;
-  transition:background .2s;
-}
+.user-name{font-weight:bold;font-size:.92rem;color:#fff;margin-bottom:2px}
+.user-email{font-size:.78rem;color:rgba(255,255,255,.85);margin-bottom:12px;word-break:break-all}
+.logout-btn{background:#c0392b;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;font-size:.82rem;font-weight:bold;transition:background .2s}
 .logout-btn:hover{background:#e74c3c}
-
-/* ═══════════ LOGIN MODAL ═══════════ */
-.login-overlay{
-  position:fixed;inset:0;background:rgba(0,0,0,0.85);
-  display:none;justify-content:center;align-items:center;
-  z-index:2000;padding:20px;
-}
+.login-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;justify-content:center;align-items:center;z-index:2000;padding:20px}
 .login-overlay.active{display:flex}
-.login-modal{
-  background:linear-gradient(135deg,#1a2a6c,#b21f1f);
-  padding:40px 32px;border-radius:16px;text-align:center;
-  max-width:420px;width:100%;
-  box-shadow:0 20px 60px rgba(0,0,0,0.6);
-}
+.login-modal{background:linear-gradient(135deg,#1a2a6c,#b21f1f);padding:40px 32px;border-radius:16px;text-align:center;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .login-modal h2{color:#fdbb2d;margin-bottom:16px;font-size:1.4rem}
-.login-modal p{color:rgba(255,255,255,0.9);margin-bottom:24px;line-height:1.5;font-size:0.95rem}
+.login-modal p{color:rgba(255,255,255,.9);margin-bottom:24px;line-height:1.5;font-size:.95rem}
 .google-login-btn{
-  background:#4285f4;color:#fff;border:none;
-  padding:13px 24px;border-radius:8px;cursor:pointer;
-  font-size:1rem;font-weight:bold;
-  display:flex;align-items:center;justify-content:center;gap:10px;
-  width:100%;margin-bottom:12px;transition:background .2s;
+ background:#4285f4;color:#fff;border:none;padding:13px 24px;border-radius:8px;
+ cursor:pointer;font-size:1rem;font-weight:bold;display:flex;align-items:center;
+ justify-content:center;gap:10px;width:100%;margin-bottom:12px;transition:background .2s
 }
 .google-login-btn:hover{background:#3367d6}
-.close-login-btn{
-  background:rgba(255,255,255,0.1);color:#fff;
-  border:1px solid #fdbb2d;padding:11px 20px;border-radius:8px;
-  cursor:pointer;width:100%;transition:background .2s;
-  font-size:0.95rem;
-}
-.close-login-btn:hover{background:rgba(253,187,45,0.15)}
-
-/* ═══════════ CTA BANNER ═══════════ */
+.close-login-btn{background:rgba(255,255,255,.1);color:#fff;border:1px solid #fdbb2d;padding:11px 20px;border-radius:8px;cursor:pointer;width:100%;transition:background .2s;font-size:.95rem}
+.close-login-btn:hover{background:rgba(253,187,45,.15)}
 .cta-banner{
-  margin:20px 32px 10px;
-  padding:22px 28px;
-  background:linear-gradient(120deg,rgba(155,89,182,0.25),rgba(253,187,45,0.18),rgba(230,126,34,0.22));
-  border:1px solid rgba(253,187,45,0.35);
-  border-radius:16px;
-  display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;
-  box-shadow:0 8px 30px rgba(0,0,0,0.35);
-  position:relative;
-  overflow:hidden;
+ margin:20px 32px 10px;padding:22px 28px;
+ background:linear-gradient(120deg,rgba(155,89,182,.25),rgba(253,187,45,.18),rgba(230,126,34,.22));
+ border:1px solid rgba(253,187,45,.35);border-radius:16px;
+ display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;
+ box-shadow:0 8px 30px rgba(0,0,0,.35);position:relative;overflow:hidden
 }
-.cta-banner::before{
-  content:'';position:absolute;top:-50%;right:-10%;
-  width:300px;height:300px;
-  background:radial-gradient(circle,rgba(253,187,45,0.25),transparent 70%);
-  pointer-events:none;
-}
+.cta-banner::before{content:'';position:absolute;top:-50%;right:-10%;width:300px;height:300px;background:radial-gradient(circle,rgba(253,187,45,.25),transparent 70%);pointer-events:none}
 .cta-text{position:relative;z-index:1;flex:1;min-width:240px}
 .cta-title{font-size:1.25rem;font-weight:bold;color:#fdbb2d;margin-bottom:6px}
-.cta-desc{font-size:0.92rem;opacity:.88;line-height:1.5}
+.cta-desc{font-size:.92rem;opacity:.88;line-height:1.5}
 .cta-button{
-  position:relative;z-index:1;
-  background:linear-gradient(135deg,#2ecc71,#27ae60);
-  color:#fff;border:none;
-  padding:14px 28px;border-radius:10px;
-  font-size:1rem;font-weight:bold;
-  cursor:pointer;text-decoration:none;
-  transition:all .25s;
-  box-shadow:0 4px 14px rgba(46,204,113,0.35);
-  white-space:nowrap;
-  display:inline-block;
+ position:relative;z-index:1;background:linear-gradient(135deg,#2ecc71,#27ae60);
+ color:#fff;border:none;padding:14px 28px;border-radius:10px;font-size:1rem;font-weight:bold;
+ cursor:pointer;text-decoration:none;transition:all .25s;box-shadow:0 4px 14px rgba(46,204,113,.35);
+ white-space:nowrap;display:inline-block
 }
-.cta-button:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(46,204,113,0.5);background:linear-gradient(135deg,#27ae60,#229954)}
+.cta-button:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(46,204,113,.5);background:linear-gradient(135deg,#27ae60,#229954)}
 .cta-banner-bottom{margin:40px 32px 24px}
-
-/* ═══════════ STATUS ═══════════ */
 #status{padding:60px 20px;text-align:center;opacity:.7}
-.spinner{width:40px;height:40px;border:4px solid rgba(255,255,255,0.1);border-top-color:#fdbb2d;border-radius:50%;animation:spin 1s linear infinite;margin:20px auto}
+.spinner{width:40px;height:40px;border:4px solid rgba(255,255,255,.1);border-top-color:#fdbb2d;border-radius:50%;animation:spin 1s linear infinite;margin:20px auto}
 @keyframes spin{to{transform:rotate(360deg)}}
-
-/* ═══════════ SECTIONS ═══════════ */
 main{position:relative;z-index:1}
 .section{margin:26px 0}
 .section-header{display:flex;align-items:center;justify-content:space-between;padding:0 32px;margin-bottom:14px}
-.section-title{font-size:1.22rem;font-weight:bold;color:#fdbb2d;display:flex;align-items:center;gap:10px;text-shadow:0 2px 6px rgba(0,0,0,0.35)}
-.section-title small{font-size:0.78rem;opacity:.6;color:#fff;font-weight:normal;margin-left:6px}
+.section-title{font-size:1.22rem;font-weight:bold;color:#fdbb2d;display:flex;align-items:center;gap:10px;text-shadow:0 2px 6px rgba(0,0,0,.35)}
+.section-title small{font-size:.78rem;opacity:.6;color:#fff;font-weight:normal;margin-left:6px}
 .carousel-nav{display:flex;gap:6px}
 .carousel-nav button{
-  background:rgba(255,255,255,0.08);
-  border:1px solid rgba(255,255,255,0.15);
-  color:#fff;width:36px;height:36px;border-radius:50%;
-  cursor:pointer;font-size:1.2rem;font-weight:bold;
-  transition:all .2s;display:flex;align-items:center;justify-content:center;
-  padding-bottom:2px;
+ background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:#fff;
+ width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.2rem;font-weight:bold;
+ transition:all .2s;display:flex;align-items:center;justify-content:center;padding-bottom:2px
 }
 .carousel-nav button:hover{background:#fdbb2d;color:#000;border-color:#fdbb2d}
 .carousel-nav button:disabled{opacity:.25;cursor:not-allowed}
-
-.carousel{
-  display:flex;gap:14px;overflow-x:auto;
-  padding:6px 32px 16px;
-  scroll-behavior:smooth;
-  scroll-snap-type:x mandatory;
-  scrollbar-width:none;
-}
+.carousel{display:flex;gap:14px;overflow-x:auto;padding:6px 32px 16px;scroll-behavior:smooth;scroll-snap-type:x mandatory;scrollbar-width:none}
 .carousel::-webkit-scrollbar{display:none}
-
-/* ═══════════ CARD ═══════════ */
 .card{
-  flex:0 0 200px;scroll-snap-align:start;
-  background:rgba(255,255,255,0.055);
-  border:1px solid rgba(255,255,255,0.1);
-  border-radius:14px;padding:14px 12px;
-  display:flex;flex-direction:column;align-items:center;
-  transition:all .25s;position:relative;
+ flex:0 0 200px;scroll-snap-align:start;background:rgba(255,255,255,.055);
+ border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:14px 12px;
+ display:flex;flex-direction:column;align-items:center;transition:all .25s;position:relative
 }
-.card:hover{
-  transform:translateY(-4px);
-  background:rgba(255,255,255,0.09);
-  border-color:rgba(253,187,45,0.45);
-  box-shadow:0 14px 28px rgba(0,0,0,0.4);
-}
-.card-logo{
-  width:88px;height:88px;border-radius:12px;object-fit:cover;
-  background:#222;
-  border:2px solid rgba(255,255,255,0.12);
-  margin-bottom:10px;
-}
-.card-name{
-  font-size:0.92rem;font-weight:bold;text-align:center;
-  width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  margin-bottom:4px;
-}
-.card-program{
-  font-size:0.76rem;text-align:center;color:#fdbb2d;
-  width:100%;height:30px;overflow:hidden;text-overflow:ellipsis;
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
-  line-height:1.3;opacity:.9;margin-bottom:6px;
-}
-.card-viewers{font-size:0.72rem;color:#2ecc71;margin-bottom:8px;font-weight:bold;display:flex;align-items:center;gap:5px}
+.card:hover{transform:translateY(-4px);background:rgba(255,255,255,.09);border-color:rgba(253,187,45,.45);box-shadow:0 14px 28px rgba(0,0,0,.4)}
+.card-logo{width:88px;height:88px;border-radius:12px;object-fit:cover;background:#222;border:2px solid rgba(255,255,255,.12);margin-bottom:10px}
+.card-name{font-size:.92rem;font-weight:bold;text-align:center;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:4px}
+.card-program{font-size:.76rem;text-align:center;color:#fdbb2d;width:100%;height:30px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;opacity:.9;margin-bottom:6px}
+.card-viewers{font-size:.72rem;color:#2ecc71;margin-bottom:8px;font-weight:bold;display:flex;align-items:center;gap:5px}
 .card-viewers[hidden]{display:none}
 .card-viewers::before{content:'';width:7px;height:7px;background:#e74c3c;border-radius:50%;animation:pulse 1.5s infinite;flex-shrink:0}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
-
 .card-actions{display:flex;gap:6px;width:100%;margin-top:auto}
-.card-actions button,.card-actions a{
-  padding:8px 10px;border:none;border-radius:8px;
-  font-size:0.82rem;font-weight:bold;cursor:pointer;
-  transition:all .2s;text-decoration:none;
-  display:flex;align-items:center;justify-content:center;gap:5px;
-  font-family:inherit;
-}
-.fav-btn{
-  background:rgba(255,255,255,0.1);color:#fff;
-  border:1px solid rgba(255,255,255,0.2)!important;
-  flex:0 0 38px!important;padding:8px!important;
-}
+.card-actions button,.card-actions a{padding:8px 10px;border:none;border-radius:8px;font-size:.82rem;font-weight:bold;cursor:pointer;transition:all .2s;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:5px;font-family:inherit}
+.fav-btn{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2)!important;flex:0 0 38px!important;padding:8px!important}
 .fav-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
-.fav-btn:hover{background:rgba(253,187,45,0.25);border-color:#fdbb2d!important}
+.fav-btn:hover{background:rgba(253,187,45,.25);border-color:#fdbb2d!important}
 .fav-btn.active{background:#fdbb2d;color:#000;border-color:#fdbb2d!important}
 .fav-btn.active svg{fill:currentColor}
 .fav-btn:disabled{opacity:.4;cursor:not-allowed}
 .watch-btn{background:linear-gradient(135deg,#2ecc71,#27ae60);color:#fff;flex:1!important}
 .watch-btn svg{width:14px;height:14px;fill:currentColor}
 .watch-btn:hover{background:linear-gradient(135deg,#27ae60,#229954);transform:scale(1.02)}
-.adult-badge{
-  position:absolute;top:8px;right:8px;background:#e74c3c;color:#fff;
-  font-size:.65rem;font-weight:bold;padding:2px 6px;border-radius:4px;z-index:2;
-}
+.adult-badge{position:absolute;top:8px;right:8px;background:#e74c3c;color:#fff;font-size:.65rem;font-weight:bold;padding:2px 6px;border-radius:4px;z-index:2}
 .empty-msg{padding:12px 32px;font-size:.9rem;opacity:.5;font-style:italic}
-
-/* ═══════════ RODAPÉ ═══════════ */
 footer.site-footer{
-  margin-top:60px;
-  padding:34px 32px 26px;
-  background:linear-gradient(180deg, #2d1b4e 0%, #1e1238 60%, #150c2a 100%);
-  border-top:1px solid rgba(180,150,220,0.25);
-  text-align:center;
-  position:relative;
-  z-index:1;
-  box-shadow:0 -8px 30px rgba(0,0,0,0.35);
+ margin-top:60px;padding:34px 32px 26px;
+ background:linear-gradient(180deg,#2d1b4e 0%,#1e1238 60%,#150c2a 100%);
+ border-top:1px solid rgba(180,150,220,.25);text-align:center;position:relative;z-index:1;
+ box-shadow:0 -8px 30px rgba(0,0,0,.35)
 }
-.footer-line{
-  font-size:0.82rem;
-  letter-spacing:0.08em;
-  color:rgba(255,255,255,0.82);
-  margin-bottom:0;
-  text-transform:uppercase;
-  font-weight:600;
-}
-.footer-line.footer-contact{
-  font-size:0.68rem;
-  color:rgba(253,187,45,0.85);
-  letter-spacing:0.06em;
-  font-weight:500;
-  text-transform:none;
-}
-.footer-line.footer-contact a{
-  color:rgba(253,187,45,0.9);
-  text-decoration:none;
-  transition:color .2s;
-}
+.footer-line{font-size:.82rem;letter-spacing:.08em;color:rgba(255,255,255,.82);text-transform:uppercase;font-weight:600}
+.footer-line.footer-contact{font-size:.68rem;color:rgba(253,187,45,.85);letter-spacing:.06em;font-weight:500;text-transform:none}
+.footer-line.footer-contact a{color:rgba(253,187,45,.9);text-decoration:none;transition:color .2s}
 .footer-line.footer-contact a:hover{color:#fdbb2d}
-.footer-divider{
-  width:60px;height:1px;
-  background:rgba(180,150,220,0.35);
-  margin:14px auto;
-}
-.footer-logo{
-  display:flex;
-  justify-content:center;
-  align-items:center;
-  margin-top:20px;
-  text-decoration:none;
-  cursor:pointer;
-}
-.footer-logo img{
-  height:26px;
-  width:auto;
-  max-width:150px;
-  object-fit:contain;
-  opacity:0.85;
-  transition:opacity .25s, transform .25s;
-  display:block;
-}
-.footer-logo:hover img{
-  opacity:1;
-  transform:scale(1.03);
-}
-
-/* ═══════════ RESPONSIVE ═══════════ */
+.footer-divider{width:60px;height:1px;background:rgba(180,150,220,.35);margin:14px auto}
+.footer-logo{display:flex;justify-content:center;align-items:center;margin-top:20px;text-decoration:none;cursor:pointer}
+.footer-logo img{height:26px;width:auto;max-width:150px;object-fit:contain;opacity:.85;transition:opacity .25s,transform .25s;display:block}
+.footer-logo:hover img{opacity:1;transform:scale(1.03)}
 @media(max-width:820px){
-  header{padding:2px 18px;gap:14px}
-  .carousel-nav{display:none !important}
-  .logo-header{gap:10px}
-  .logo-header img{width:64px;height:64px}
-  .logo-title{font-size:1.05rem;white-space:normal;line-height:1.15}
-  .logo-subtitle{font-size:0.7rem;white-space:normal}
-  .header-right{width:100%;gap:10px}
-  .search-box{flex:1;width:auto;min-width:0}
-  .cta-banner{margin:16px 18px 8px;padding:18px 20px}
-  .cta-banner-bottom{margin:28px 18px 18px}
-  .cta-title{font-size:1.1rem}
-  .section-header{padding:0 18px}
-  .carousel{padding:6px 18px 14px}
-  .card{flex:0 0 165px;padding:12px 10px}
-  .card-logo{width:68px;height:68px}
-  .card-name{font-size:.85rem}
-  .section-title{font-size:1.05rem}
-  .empty-msg{padding:12px 18px}
-  footer.site-footer{padding:26px 18px 20px;margin-top:44px}
-  .footer-line{font-size:0.7rem;letter-spacing:0.05em}
-  .footer-line.footer-contact{font-size:0.6rem}
-  .footer-logo{margin-top:16px}
-  .footer-logo img{height:22px;max-width:120px}
+ header{padding:2px 18px;gap:14px}
+ .carousel-nav{display:none!important}
+ .logo-header{gap:10px}
+ .logo-header img{width:64px;height:64px}
+ .logo-title{font-size:1.05rem;white-space:normal;line-height:1.15}
+ .logo-subtitle{font-size:.7rem;white-space:normal}
+ .header-right{width:100%;gap:10px}
+ .search-box{flex:1;width:auto;min-width:0}
+ .cta-banner{margin:16px 18px 8px;padding:18px 20px}
+ .cta-banner-bottom{margin:28px 18px 18px}
+ .cta-title{font-size:1.1rem}
+ .section-header{padding:0 18px}
+ .carousel{padding:6px 18px 14px}
+ .card{flex:0 0 165px;padding:12px 10px}
+ .card-logo{width:68px;height:68px}
+ .card-name{font-size:.85rem}
+ .section-title{font-size:1.05rem}
+ .empty-msg{padding:12px 18px}
+ footer.site-footer{padding:26px 18px 20px;margin-top:44px}
+ .footer-line{font-size:.7rem;letter-spacing:.05em}
+ .footer-line.footer-contact{font-size:.6rem}
+ .footer-logo{margin-top:16px}
+ .footer-logo img{height:22px;max-width:120px}
 }
 </style>
 
 <script>
 (function(){
-  var _origAlert = window.alert;
-  function isPopupClosed(msg){
-    var s = String(msg || '').toLowerCase();
-    return s.indexOf('popup-closed-by-user') !== -1
-        || s.indexOf('popup has been closed') !== -1
-        || s.indexOf('cancelled-popup-request') !== -1
-        || s.indexOf('auth/popup') !== -1;
+ const originalAlert = window.alert;
+ function isPopupClosed(msg){
+  const s = String(msg || '').toLowerCase();
+  return s.includes('popup-closed-by-user') ||
+         s.includes('popup has been closed') ||
+         s.includes('cancelled-popup-request') ||
+         s.includes('auth/popup');
+ }
+ window.alert = function(msg){
+  if(isPopupClosed(msg)){
+   console.log('[Auth] Popup fechado/cancelado - alerta suprimido.');
+   return;
   }
-  window.alert = function(msg){
-    if (isPopupClosed(msg)) {
-      console.log('[Auth] Popup fechado/cancelado - alerta suprimido.');
-      return;
-    }
-    return _origAlert.apply(window, arguments);
-  };
+  return originalAlert.apply(window,arguments);
+ };
 })();
 </script>
 </head>
+
 <body>
-
 <header>
-  <a href="/" class="logo-header" id="logoHomeLink" title="Clique para atualizar a página" style="text-decoration:none;color:inherit;cursor:pointer;">
-    <img src="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/logotv.png" alt="Canais de TV Online">
-    <div class="logo-text">
-      <span class="logo-title">Canais de TV Online</span>
-      <span class="logo-subtitle" id="channelCount">Carregando canais...</span>
-    </div>
-  </a>
-
-  <div class="header-right">
-    <div class="search-box">
-      <input type="text" id="searchInput" placeholder="Buscar canal ou categoria...">
-    </div>
-
-    <button id="loginButton" class="login-button">Entrar</button>
-
-    <div id="userInfo" class="user-info">
-      <img id="userAvatar" class="user-avatar" src="" alt="Avatar">
-      <div id="userCard" class="user-card">
-        <div id="userName" class="user-name"></div>
-        <div id="userEmail" class="user-email"></div>
-        <button id="logoutButton" class="logout-btn">Sair</button>
-      </div>
-    </div>
+ <a href="/" class="logo-header" id="logoHomeLink" title="Clique para atualizar a página" style="text-decoration:none;color:inherit;cursor:pointer;">
+  <img src="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/logotv.png" alt="Canais de TV Online">
+  <div class="logo-text">
+   <span class="logo-title">Canais de TV Online</span>
+   <span class="logo-subtitle" id="channelCount">Carregando canais...</span>
   </div>
+ </a>
+ <div class="header-right">
+  <div class="search-box"><input type="text" id="searchInput" placeholder="Buscar canal ou categoria..."></div>
+  <button id="loginButton" class="login-button">Entrar</button>
+  <div id="userInfo" class="user-info">
+   <img id="userAvatar" class="user-avatar" src="" alt="Avatar">
+   <div id="userCard" class="user-card">
+    <div id="userName" class="user-name"></div>
+    <div id="userEmail" class="user-email"></div>
+    <button id="logoutButton" class="logout-btn">Sair</button>
+   </div>
+  </div>
+ </div>
 </header>
 
 <div id="loginOverlay" class="login-overlay">
-  <div class="login-modal">
-    <h2>Entrar</h2>
-    <p>Faça login com sua conta Google para salvar seus favoritos e acessá-los em qualquer dispositivo.</p>
-    <button id="googleLoginBtn" class="google-login-btn">
-      <svg width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-        <path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"/>
-        <path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"/>
-        <path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"/>
-        <path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571c0.001-0.001,0.002-0.001,0.003-0.002l6.19,5.238C36.971,39.205,44,34,44,24C44,22.659,43.862,21.35,43.611,20.083z"/>
-      </svg>
-      Entrar com Google
-    </button>
-    <button id="closeLoginBtn" class="close-login-btn">Cancelar</button>
-  </div>
+ <div class="login-modal">
+  <h2>Entrar</h2>
+  <p>Faça login com sua conta Google para salvar seus favoritos e acessá-los em qualquer dispositivo.</p>
+  <button id="googleLoginBtn" class="google-login-btn">
+   <svg width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+    <path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"/>
+    <path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"/>
+    <path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"/>
+    <path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-.792,2.237-2.231,4.166-4.087,5.571l6.19,5.238C36.971,39.205,44,34,44,24C44,22.659,43.862,21.35,43.611,20.083z"/>
+   </svg>
+   Entrar com Google
+  </button>
+  <button id="closeLoginBtn" class="close-login-btn">Cancelar</button>
+ </div>
 </div>
 
-<!-- ═══════════ CTA TOPO ═══════════ -->
 <div class="cta-banner">
-  <div class="cta-text">
-    <div class="cta-title">Crie seu próprio canal de TV online de graça!</div>
-    <div class="cta-desc">Monte sua programação, adicione comerciais e ganhe dinheiro com assinaturas e anúncios.</div>
-  </div>
-  <a href="https://playtronic.github.io/canaisdetvonline/Gerador" class="cta-button" target="_blank" rel="noopener">Criar meu canal</a>
+ <div class="cta-text">
+  <div class="cta-title">Crie seu próprio canal de TV online de graça!</div>
+  <div class="cta-desc">Monte sua programação, adicione comerciais e ganhe dinheiro com assinaturas e anúncios.</div>
+ </div>
+ <a href="https://playtronic.github.io/canaisdetvonline/Gerador" class="cta-button" target="_blank" rel="noopener">Criar meu canal</a>
 </div>
 
 <div id="status"><div class="spinner"></div><p>Carregando canais...</p></div>
 <main id="main"></main>
 
-<!-- ═══════════ CTA RODAPÉ ═══════════ -->
 <div class="cta-banner cta-banner-bottom">
-  <div class="cta-text">
-    <div class="cta-title">Pronto para ter seu próprio canal de TV?</div>
-    <div class="cta-desc">É grátis, rápido e sem complicação. Monte sua programação, adicione comerciais e comece a monetizar hoje.</div>
-  </div>
-  <a href="https://playtronic.github.io/canaisdetvonline/Gerador" class="cta-button" target="_blank" rel="noopener">Criar meu canal agora</a>
+ <div class="cta-text">
+  <div class="cta-title">Pronto para ter seu próprio canal de TV?</div>
+  <div class="cta-desc">É grátis, rápido e sem complicação. Monte sua programação, adicione comerciais e comece a monetizar hoje.</div>
+ </div>
+ <a href="https://playtronic.github.io/canaisdetvonline/Gerador" class="cta-button" target="_blank" rel="noopener">Criar meu canal agora</a>
 </div>
 
-<!-- ═══════════ RODAPÉ ═══════════ -->
 <footer class="site-footer">
-  <div class="footer-line">CANAIS DE TV ONLINE - TODOS OS DIREITOS RESERVADOS</div>
-  <div class="footer-divider"></div>
-  <div class="footer-line footer-contact">
-    Contato: <a href="mailto:playtronic@mail.com">playtronic@mail.com</a>
-  </div>
-  <a class="footer-logo" href="https://playtronicgames.com.br" target="_blank" rel="noopener" title="Playtronic Games">
-    <img src="https://i.ibb.co/pjVXNp4P/Playtronic.png" alt="Playtronic">
-  </a>
+ <div class="footer-line">CANAIS DE TV ONLINE - TODOS OS DIREITOS RESERVADOS</div>
+ <div class="footer-divider"></div>
+ <div class="footer-line footer-contact">Contato: <a href="mailto:playtronic@mail.com">playtronic@mail.com</a></div>
+ <a class="footer-logo" href="https://playtronicgames.com.br" target="_blank" rel="noopener" title="Playtronic Games">
+  <img src="https://i.ibb.co/pjVXNp4P/Playtronic.png" alt="Playtronic">
+ </a>
 </footer>
 
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
 <script>
 const firebaseConfig = {
-  apiKey: "AIzaSyAfD0QOlAVb50612u6siwCxzfZfGmgEB2E",
-  authDomain: "playtronic-tv.firebaseapp.com",
-  projectId: "playtronic-tv",
-  storageBucket: "playtronic-tv.firebasestorage.app",
-  messagingSenderId: "272337341020",
-  appId: "1:272337341020:web:a30d949985fd614b5c7499",
-  databaseURL: "https://playtronic-tv-default-rtdb.firebaseio.com"
+ apiKey:"AIzaSyAfD0QOlAVb50612u6siwCxzfZfGmgEB2E",
+ authDomain:"playtronic-tv.firebaseapp.com",
+ projectId:"playtronic-tv",
+ storageBucket:"playtronic-tv.firebasestorage.app",
+ messagingSenderId:"272337341020",
+ appId:"1:272337341020:web:a30d949985fd614b5c7499",
+ databaseURL:"https://playtronic-tv-default-rtdb.firebaseio.com"
 };
-if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+
+if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+
 const db = firebase.firestore();
 const rtdb = firebase.database();
 const auth = firebase.auth();
 
 const DEFAULT_LOGO = "https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/logotv.png";
+
 const CATEGORY_NAMES = {
-  noticias:'Notícias', esportes:'Esportes', filmes:'Filmes', series:'Séries',
-  novelas:'Novelas', animes:'Animes e Tokusatsus', desenhos:'Desenhos Animados',
-  infantil:'Infantil', documentarios:'Documentários', musica:'Música',
-  variedades:'Variedades', humor:'Humor', games:'Games', religioso:'Religioso',
-  retransmissoes:'Retransmissões', adulto:'Adulto (18+)', outros:'Outros'
+ noticias:'Notícias',
+ esportes:'Esportes',
+ filmes:'Filmes',
+ series:'Séries',
+ novelas:'Novelas',
+ animes:'Animes e Tokusatsus',
+ desenhos:'Desenhos Animados',
+ infantil:'Infantil',
+ documentarios:'Documentários',
+ musica:'Música',
+ variedades:'Variedades',
+ humor:'Humor',
+ games:'Games',
+ religioso:'Religioso',
+ retransmissoes:'Retransmissões',
+ adulto:'Adulto (18+)',
+ outros:'Outros'
 };
 
 let allChannels = [];
@@ -588,478 +375,599 @@ let currentUser = null;
 let favoritesLoaded = false;
 
 function setupAuth(){
-  auth.onAuthStateChanged(async user => {
-    currentUser = user;
-    const loginBtn = document.getElementById('loginButton');
-    const userInfo = document.getElementById('userInfo');
+ auth.onAuthStateChanged(async user=>{
+  currentUser=user;
+  const loginBtn=document.getElementById('loginButton');
+  const userInfo=document.getElementById('userInfo');
 
-    if (user) {
-      loginBtn.style.display = 'none';
-      userInfo.classList.add('active');
-      document.getElementById('userAvatar').src = user.photoURL || 'https://www.gravatar.com/avatar/?d=mp';
-      document.getElementById('userName').textContent = user.displayName || 'Usuário';
-      document.getElementById('userEmail').textContent = user.email || '';
-      await loadFavoritesFromAccount();
-    } else {
-      loginBtn.style.display = 'inline-block';
-      userInfo.classList.remove('active');
-      document.getElementById('userCard').classList.remove('active');
-      favorites = [];
-      favoritesLoaded = true;
-      render();
-    }
-  });
+  if(user){
+   loginBtn.style.display='none';
+   userInfo.classList.add('active');
+   document.getElementById('userAvatar').src=user.photoURL || 'https://www.gravatar.com/avatar/?d=mp';
+   document.getElementById('userName').textContent=user.displayName || 'Usuário';
+   document.getElementById('userEmail').textContent=user.email || '';
+   await loadFavoritesFromAccount();
+  }else{
+   loginBtn.style.display='inline-block';
+   userInfo.classList.remove('active');
+   document.getElementById('userCard').classList.remove('active');
+   favorites=[];
+   favoritesLoaded=true;
+   render();
+  }
+ });
 }
 
 async function loadFavoritesFromAccount(){
-  if (!currentUser) { favorites = []; favoritesLoaded = true; render(); return; }
-  try {
-    const ref = db.collection('users').doc(currentUser.uid)
-      .collection('preferences').doc('favorites');
-    const snap = await ref.get();
-    if (snap.exists) {
-      const d = snap.data() || {};
-      favorites = Array.isArray(d.channelIds) ? d.channelIds.slice() : [];
-    } else {
-      favorites = [];
-    }
-    favoritesLoaded = true;
-    render();
-  } catch(e){
-    console.warn('Erro ao carregar favoritos:', e.message);
-    favorites = [];
-    favoritesLoaded = true;
-    render();
-  }
+ if(!currentUser){
+  favorites=[];
+  favoritesLoaded=true;
+  render();
+  return;
+ }
+ try{
+  const ref=db.collection('users').doc(currentUser.uid).collection('preferences').doc('favorites');
+  const snap=await ref.get();
+  if(snap.exists){
+   const d=snap.data() || {};
+   favorites=Array.isArray(d.channelIds)?d.channelIds.slice():[];
+  }else favorites=[];
+  favoritesLoaded=true;
+  render();
+ }catch(e){
+  console.warn('Erro ao carregar favoritos:',e.message);
+  favorites=[];
+  favoritesLoaded=true;
+  render();
+ }
 }
 
 async function saveFavoritesToAccount(){
-  if (!currentUser) return;
-  try {
-    const ref = db.collection('users').doc(currentUser.uid)
-      .collection('preferences').doc('favorites');
-    await ref.set({
-      channelIds: favorites.slice(),
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
-  } catch(e){
-    console.warn('Erro ao salvar favoritos:', e.message);
-    alert('Erro ao salvar favoritos. Tente novamente.');
-  }
+ if(!currentUser)return;
+ try{
+  const ref=db.collection('users').doc(currentUser.uid).collection('preferences').doc('favorites');
+  await ref.set({
+   channelIds:favorites.slice(),
+   updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+  },{merge:true});
+ }catch(e){
+  console.warn('Erro ao salvar favoritos:',e.message);
+  alert('Erro ao salvar favoritos. Tente novamente.');
+ }
 }
 
-function isFavorite(id){ return favorites.indexOf(id) !== -1; }
+function isFavorite(id){return favorites.indexOf(id)!==-1}
 
-async function toggleFavorite(id, btn){
-  if (!currentUser) {
-    document.getElementById('loginOverlay').classList.add('active');
-    return;
-  }
-  if (btn) btn.disabled = true;
-  const i = favorites.indexOf(id);
-  const adding = i === -1;
-  if (adding) favorites.push(id); else favorites.splice(i, 1);
-  render();
-  await saveFavoritesToAccount();
-}
-
-document.getElementById('loginButton').addEventListener('click', () => {
+async function toggleFavorite(id,btn){
+ if(!currentUser){
   document.getElementById('loginOverlay').classList.add('active');
+  return;
+ }
+ if(btn)btn.disabled=true;
+ const i=favorites.indexOf(id);
+ if(i===-1)favorites.push(id);
+ else favorites.splice(i,1);
+ render();
+ await saveFavoritesToAccount();
+}
+
+document.getElementById('loginButton').addEventListener('click',()=>{
+ document.getElementById('loginOverlay').classList.add('active');
 });
-document.getElementById('closeLoginBtn').addEventListener('click', () => {
+document.getElementById('closeLoginBtn').addEventListener('click',()=>{
+ document.getElementById('loginOverlay').classList.remove('active');
+});
+document.getElementById('googleLoginBtn').addEventListener('click',async()=>{
+ try{
+  const provider=new firebase.auth.GoogleAuthProvider();
+  provider.addScope('profile');
+  provider.addScope('email');
+  provider.setCustomParameters({prompt:'select_account'});
+  await auth.signInWithPopup(provider);
   document.getElementById('loginOverlay').classList.remove('active');
+ }catch(e){alert('Erro no login: '+e.message)}
 });
-document.getElementById('googleLoginBtn').addEventListener('click', async () => {
-  try {
-    const provider = new firebase.auth.GoogleAuthProvider();
-    provider.addScope('profile'); provider.addScope('email');
-    provider.setCustomParameters({ prompt: 'select_account' });
-    await auth.signInWithPopup(provider);
-    document.getElementById('loginOverlay').classList.remove('active');
-  } catch(e){ alert('Erro no login: ' + e.message); }
+document.getElementById('logoutButton').addEventListener('click',()=>{
+ auth.signOut().then(()=>document.getElementById('userCard').classList.remove('active'));
 });
-document.getElementById('logoutButton').addEventListener('click', () => {
-  auth.signOut().then(() => document.getElementById('userCard').classList.remove('active'));
+document.getElementById('userAvatar').addEventListener('click',e=>{
+ e.stopPropagation();
+ document.getElementById('userCard').classList.toggle('active');
 });
-document.getElementById('userAvatar').addEventListener('click', e => {
-  e.stopPropagation();
-  document.getElementById('userCard').classList.toggle('active');
-});
-document.addEventListener('click', e => {
-  const card = document.getElementById('userCard');
-  const av = document.getElementById('userAvatar');
-  if (card && card.classList.contains('active') && !card.contains(e.target) && e.target !== av){
-    card.classList.remove('active');
-  }
+document.addEventListener('click',e=>{
+ const card=document.getElementById('userCard');
+ const av=document.getElementById('userAvatar');
+ if(card && card.classList.contains('active') && !card.contains(e.target) && e.target!==av){
+  card.classList.remove('active');
+ }
 });
 
 function escapeHtml(s){
-  return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+ return String(s==null?'':s)
+  .replace(/&/g,'&amp;')
+  .replace(/</g,'&lt;')
+  .replace(/>/g,'&gt;')
+  .replace(/"/g,'&quot;')
+  .replace(/'/g,'&#39;');
 }
 
 function getCurrentProgram(c){
-  const SLOT = 25;
-  const now = new Date();
+ const SLOT=25;
+ const now=new Date();
 
-  // Modo Live do YouTube: mostra o título da live se disponível
-  if (c.programmingMode === 'youtube_live') {
-    return c.liveTitle || c.slogan || 'Transmissão ao vivo';
+ if(c.programmingMode==='youtube_live'){
+  return c.liveTitle || c.slogan || 'Transmissão ao vivo';
+ }
+
+ if(!c.programNames || c.programNames.length===0){
+  return c.slogan || 'Programação ao vivo';
+ }
+
+ let slotIndex=0;
+
+ if(c.programmingMode==='playlist' && c.releaseDate){
+  const p=String(c.releaseDate).split('-').map(Number);
+  if(p.length===3 && !isNaN(p[0])){
+   const rel=new Date(p[0],p[1]-1,p[2],6,0,0,0);
+   const d=Math.floor((now.getTime()-rel.getTime())/60000);
+   if(d>=0)slotIndex=Math.floor(d/SLOT);
   }
+ }else{
+  const a=new Date(now);
+  if(a.getHours()<6)a.setDate(a.getDate()-1);
+  a.setHours(6,0,0,0);
+  const d=Math.floor((now.getTime()-a.getTime())/60000);
+  slotIndex=Math.floor(d/SLOT);
+ }
 
-  if (!c.programNames || c.programNames.length === 0) {
-    return c.slogan || 'Programação ao vivo';
-  }
+ if(c.programmingMode==='grade' && Array.isArray(c.grade) && c.grade.length>0){
+  const idx=((slotIndex%c.grade.length)+c.grade.length)%c.grade.length;
+  const progIdx=c.grade[idx];
+  return c.programNames[progIdx] || c.programNames[0] || c.slogan || 'Programação ao vivo';
+ }
 
-  let slotIndex = 0;
-
-  if (c.programmingMode === 'playlist' && c.releaseDate) {
-    const p = String(c.releaseDate).split('-').map(Number);
-    if (p.length === 3 && !isNaN(p[0])) {
-      const rel = new Date(p[0], p[1]-1, p[2], 6, 0, 0, 0);
-      const d = Math.floor((now.getTime() - rel.getTime()) / 60000);
-      if (d >= 0) slotIndex = Math.floor(d / SLOT);
-    }
-  } else {
-    const a = new Date(now);
-    if (a.getHours() < 6) a.setDate(a.getDate() - 1);
-    a.setHours(6, 0, 0, 0);
-    const d = Math.floor((now.getTime() - a.getTime()) / 60000);
-    slotIndex = Math.floor(d / SLOT);
-  }
-
-  // MODO GRADE: usa a GRADE real salva no Firestore
-  if (c.programmingMode === 'grade' && Array.isArray(c.grade) && c.grade.length > 0) {
-    const totalSlots = c.grade.length;
-    const idx = ((slotIndex % totalSlots) + totalSlots) % totalSlots;
-    const progIdx = c.grade[idx];
-    return c.programNames[progIdx] || c.programNames[0] || c.slogan || 'Programação ao vivo';
-  }
-
-  // MODO PLAYLIST: índice módulo o total de nomes
-  const idxPlaylist = ((slotIndex % c.programNames.length) + c.programNames.length) % c.programNames.length;
-  return c.programNames[idxPlaylist] || c.programNames[0];
+ const idx=((slotIndex%c.programNames.length)+c.programNames.length)%c.programNames.length;
+ return c.programNames[idx] || c.programNames[0];
 }
 
 function updateHeaderCount(){
-  const el = document.getElementById('channelCount');
-  if (!el) return;
-  const n = allChannels.length;
-  if (n === 0) {
-    el.textContent = 'Nenhum canal disponível';
-  } else if (n === 1) {
-    el.textContent = '1 canal ativo agora';
-  } else {
-    el.textContent = n + ' canais ativos agora';
+ const el=document.getElementById('channelCount');
+ if(!el)return;
+ const n=allChannels.length;
+ if(n===0)el.textContent='Nenhum canal disponível';
+ else if(n===1)el.textContent='1 canal ativo agora';
+ else el.textContent=n+' canais ativos agora';
+}
+
+/*
+ * VALIDAÇÃO DO CANAL
+ *
+ * 1. O documento público precisa informar ownerId.
+ * 2. O cadastro original precisa existir em users/{ownerId}/channels/{channelId}.
+ * 3. O cadastro original precisa estar publicado (published === true).
+ * 4. O arquivo HTML indicado na URL precisa responder com sucesso.
+ *
+ * Se qualquer etapa falhar, o canal não é exibido.
+ * Nenhum documento é apagado ou alterado.
+ */
+
+async function verifyCreatorPublication(channelId,publicData){
+ const ownerId=publicData.ownerId;
+
+ if(typeof ownerId!=='string' || !ownerId.trim()){
+  console.warn('[HOME] Canal sem ownerId; ocultado:',channelId);
+  return false;
+ }
+
+ try{
+  const creatorRef=db.collection('users')
+   .doc(ownerId)
+   .collection('channels')
+   .doc(channelId);
+
+  const creatorSnap=await creatorRef.get();
+
+  if(!creatorSnap.exists){
+   console.warn('[HOME] Cadastro original não existe; ocultado:',channelId);
+   return false;
   }
+
+  const creatorData=creatorSnap.data() || {};
+
+  if(creatorData.published!==true){
+   console.warn('[HOME] Canal não está marcado como publicado; ocultado:',channelId);
+   return false;
+  }
+
+  return true;
+ }catch(error){
+  console.warn('[HOME] Não foi possível validar o cadastro do criador:',channelId,error);
+  return false;
+ }
+}
+
+async function verifyPublishedHtml(url){
+ try{
+  const parsed=new URL(url,location.href);
+
+  if(parsed.protocol!=='https:' && parsed.protocol!=='http:'){
+   return false;
+  }
+
+  let response=await fetch(parsed.href,{
+   method:'HEAD',
+   cache:'no-store',
+   redirect:'follow'
+  });
+
+  if(response.status===405 || response.status===501){
+   response=await fetch(parsed.href,{
+    method:'GET',
+    cache:'no-store',
+    redirect:'follow'
+   });
+  }
+
+  return response.ok;
+ }catch(error){
+  console.warn('[HOME] Arquivo publicado inacessível:',url,error);
+  return false;
+ }
+}
+
+async function validatePublicChannel(doc){
+ const d=doc.data() || {};
+
+ if(d.isOffline===true || !d.url)return null;
+
+ const creatorValid=await verifyCreatorPublication(doc.id,d);
+ if(!creatorValid)return null;
+
+ const htmlValid=await verifyPublishedHtml(d.url);
+ if(!htmlValid){
+  console.warn('[HOME] HTML não encontrado ou inacessível; canal ocultado:',doc.id,d.url);
+  return null;
+ }
+
+ return {
+  id:doc.id,
+  name:d.name || 'Sem nome',
+  slogan:d.slogan || '',
+  logo:d.logo || DEFAULT_LOGO,
+  category:d.category || 'outros',
+  url:d.url,
+  isAdultContent:!!d.isAdultContent,
+  programmingMode:d.programmingMode || 'grade',
+  releaseDate:d.releaseDate || '',
+  programNames:Array.isArray(d.programNames)?d.programNames:[],
+  grade:Array.isArray(d.grade)?d.grade:[],
+  programDurations:Array.isArray(d.programDurations)?d.programDurations:[],
+  liveTitle:d.liveTitle || '',
+  createdAt:d.createdAt?(d.createdAt.toMillis?d.createdAt.toMillis():Number(d.createdAt)):0,
+  updatedAt:d.updatedAt?(d.updatedAt.toMillis?d.updatedAt.toMillis():Number(d.updatedAt)):0,
+  onlineCount:0,
+  likes:0,
+  dislikes:0,
+  totalVotes:0
+ };
 }
 
 async function loadAll(){
-  const statusEl = document.getElementById('status');
-  statusEl.style.display = 'block';
-  statusEl.innerHTML = '<div class="spinner"></div><p>Carregando canais...</p>';
-  try {
-    const snap = await db.collection('channels').get();
-    const channels = [];
-    snap.forEach(doc => {
-      const d = doc.data();
-      if (d.isOffline === true) return;
-      if (!d.url) return;
-      channels.push({
-        id: doc.id,
-        name: d.name || 'Sem nome',
-        slogan: d.slogan || '',
-        logo: d.logo || DEFAULT_LOGO,
-        category: d.category || 'outros',
-        url: d.url,
-        isAdultContent: !!d.isAdultContent,
-        programmingMode: d.programmingMode || 'grade',
-        releaseDate: d.releaseDate || '',
-        programNames: Array.isArray(d.programNames) ? d.programNames : [],
-        grade: Array.isArray(d.grade) ? d.grade : [],
-        programDurations: Array.isArray(d.programDurations) ? d.programDurations : [],
-        liveTitle: d.liveTitle || '',
-        createdAt: d.createdAt ? (d.createdAt.toMillis ? d.createdAt.toMillis() : Number(d.createdAt)) : 0,
-        updatedAt: d.updatedAt ? (d.updatedAt.toMillis ? d.updatedAt.toMillis() : Number(d.updatedAt)) : 0,
-        onlineCount: 0, likes: 0, dislikes: 0, totalVotes: 0
-      });
-    });
+ const statusEl=document.getElementById('status');
+ statusEl.style.display='block';
+ statusEl.innerHTML='<div class="spinner"></div><p>Carregando canais...</p>';
 
-    await Promise.all(channels.map(async c => {
-      try {
-        const s = await rtdb.ref('channelStats/' + c.id).once('value');
-        if (s.exists()){
-          const v = s.val() || {};
-          c.likes = Number(v.likes) || 0;
-          c.dislikes = Number(v.dislikes) || 0;
-          c.totalVotes = c.likes + c.dislikes;
-        }
-      } catch(e){}
-    }));
+ try{
+  const snap=await db.collection('channels').get();
 
-    allChannels = channels;
-    updateHeaderCount();
-    render();
-    statusEl.style.display = 'none';
+  const docs=[];
+  snap.forEach(doc=>docs.push(doc));
 
-    setupOnlineListeners(channels);
-  } catch(e){
-    console.error(e);
-    statusEl.innerHTML = '<p style="color:#ef4444">Erro ao carregar canais. Recarregue a página.</p>';
-    const el = document.getElementById('channelCount');
-    if (el) el.textContent = 'Erro ao carregar';
-  }
+  const validationResults=await Promise.all(
+   docs.map(doc=>validatePublicChannel(doc))
+  );
+
+  const channels=validationResults.filter(Boolean);
+
+  await Promise.all(channels.map(async c=>{
+   try{
+    const stats=await rtdb.ref('channelStats/'+c.id).once('value');
+    if(stats.exists()){
+     const v=stats.val() || {};
+     c.likes=Number(v.likes) || 0;
+     c.dislikes=Number(v.dislikes) || 0;
+     c.totalVotes=c.likes+c.dislikes;
+    }
+   }catch(e){
+    console.warn('[HOME] Erro ao carregar avaliações:',c.id,e);
+   }
+  }));
+
+  allChannels=channels;
+  updateHeaderCount();
+  render();
+  statusEl.style.display='none';
+
+  setupOnlineListeners(channels);
+
+  console.log(
+   '[HOME] Validação concluída:',
+   channels.length,
+   'canais válidos de',
+   docs.length,
+   'registros públicos.'
+  );
+
+ }catch(e){
+  console.error('[HOME] Erro ao carregar canais:',e);
+  statusEl.innerHTML='<p style="color:#ef4444">Erro ao carregar canais. Recarregue a página.</p>';
+  const el=document.getElementById('channelCount');
+  if(el)el.textContent='Erro ao carregar';
+ }
 }
 
-// Contagem em tempo real dos espectadores usando listeners do Realtime Database.
-const onlineViewerCache = Object.create(null);
-const onlineViewerListeners = Object.create(null);
-let onlineExpiryTimer = null;
+const onlineViewerCache=Object.create(null);
+const onlineViewerListeners=Object.create(null);
+let onlineExpiryTimer=null;
 
-function countActiveViewers(viewers) {
-  if (!viewers || typeof viewers !== 'object') return 0;
-  const now = Date.now();
-  let count = 0;
-  Object.keys(viewers).forEach(key => {
-    const viewer = viewers[key];
-    if (!viewer) return;
-    const heartbeat = Number(viewer.lastHeartbeat || viewer.timestamp || 0);
-    if (heartbeat > 0 && now - heartbeat < 45000) count++;
+function countActiveViewers(viewers){
+ if(!viewers || typeof viewers!=='object')return 0;
+ const now=Date.now();
+ let count=0;
+
+ Object.keys(viewers).forEach(key=>{
+  const viewer=viewers[key];
+  if(!viewer)return;
+  const heartbeat=Number(viewer.lastHeartbeat || viewer.timestamp || 0);
+  if(heartbeat>0 && now-heartbeat<45000)count++;
+ });
+
+ return count;
+}
+
+function updateChannelOnlineCount(channel){
+ channel.onlineCount=countActiveViewers(onlineViewerCache[channel.id]);
+}
+
+function recountAllOnlineCounts(){
+ allChannels.forEach(updateChannelOnlineCount);
+ updateViewerBadges();
+}
+
+function updateViewerBadges(){
+ document.querySelectorAll('.card-viewers[data-viewers-for]').forEach(el=>{
+  const id=el.getAttribute('data-viewers-for');
+  const channel=allChannels.find(c=>c.id===id);
+  const count=channel?Number(channel.onlineCount)||0:0;
+  el.textContent=count>0?count+' assistindo':'';
+  el.hidden=count<=0;
+ });
+}
+
+function setupOnlineListeners(channels){
+ Object.keys(onlineViewerListeners).forEach(channelId=>{
+  try{
+   rtdb.ref('onlineUsers/'+channelId).off('value',onlineViewerListeners[channelId]);
+  }catch(e){}
+  delete onlineViewerListeners[channelId];
+  delete onlineViewerCache[channelId];
+ });
+
+ channels.forEach(channel=>{
+  const viewersRef=rtdb.ref('onlineUsers/'+channel.id);
+  const listener=snapshot=>{
+   onlineViewerCache[channel.id]=snapshot.exists()?(snapshot.val() || {}):{};
+   updateChannelOnlineCount(channel);
+   updateViewerBadges();
+  };
+
+  onlineViewerListeners[channel.id]=listener;
+  viewersRef.on('value',listener,error=>{
+   console.warn('[HOME] Erro no acompanhamento de espectadores:',channel.name,error);
   });
-  return count;
-}
+ });
 
-function updateChannelOnlineCount(channel) {
-  channel.onlineCount = countActiveViewers(onlineViewerCache[channel.id]);
-}
-
-function recountAllOnlineCounts() {
-  allChannels.forEach(updateChannelOnlineCount);
-  updateViewerBadges();
-}
-
-function updateViewerBadges() {
-  document.querySelectorAll(".card-viewers[data-viewers-for]").forEach(el => {
-    const id = el.getAttribute("data-viewers-for");
-    const channel = allChannels.find(c => c.id === id);
-    const count = channel ? Number(channel.onlineCount) || 0 : 0;
-    el.textContent = count > 0 ? count + " assistindo" : "";
-    el.hidden = count <= 0;
-  });
-}
-
-function setupOnlineListeners(channels) {
-  // Remove listeners anteriores para evitar duplicações.
-  Object.keys(onlineViewerListeners).forEach(channelId => {
-    try { rtdb.ref('onlineUsers/' + channelId).off('value', onlineViewerListeners[channelId]); } catch (e) {}
-    delete onlineViewerListeners[channelId];
-    delete onlineViewerCache[channelId];
-  });
-
-  channels.forEach(channel => {
-    const viewersRef = rtdb.ref('onlineUsers/' + channel.id);
-    const listener = snapshot => {
-      onlineViewerCache[channel.id] = snapshot.exists() ? (snapshot.val() || {}) : {};
-      updateChannelOnlineCount(channel);
-      updateViewerBadges();
-    };
-    onlineViewerListeners[channel.id] = listener;
-    viewersRef.on('value', listener, error => {
-      console.warn('Não foi possível acompanhar espectadores em tempo real do canal ' + channel.name + ':', error);
-    });
-  });
-
-  // O listener recebe alterações instantaneamente. Esta verificação local faz
-  // espectadores sem heartbeat expirarem mesmo quando o nó não recebe novos eventos.
-  if (onlineExpiryTimer) clearInterval(onlineExpiryTimer);
-  onlineExpiryTimer = setInterval(recountAllOnlineCounts, 10000);
+ if(onlineExpiryTimer)clearInterval(onlineExpiryTimer);
+ onlineExpiryTimer=setInterval(recountAllOnlineCounts,10000);
 }
 
 function matchesSearch(c){
-  if (!searchTerm) return true;
-  const t = searchTerm.toLowerCase();
-  return c.name.toLowerCase().includes(t)
-      || (c.slogan || '').toLowerCase().includes(t)
-      || (CATEGORY_NAMES[c.category] || '').toLowerCase().includes(t);
+ if(!searchTerm)return true;
+ const t=searchTerm.toLowerCase();
+
+ return c.name.toLowerCase().includes(t) ||
+  (c.slogan || '').toLowerCase().includes(t) ||
+  (CATEGORY_NAMES[c.category] || '').toLowerCase().includes(t);
 }
 
-const ICON_HEART = '<svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
-const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+const ICON_HEART='<svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
+const ICON_PLAY='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
 
 function makeCard(c){
-  const fav = isFavorite(c.id);
-  const badge = c.isAdultContent ? '<div class="adult-badge">18+</div>' : '';
-  const viewers = `<div class="card-viewers" data-viewers-for="${escapeHtml(c.id)}"${c.onlineCount > 0 ? "" : " hidden"}>${c.onlineCount > 0 ? c.onlineCount + " assistindo" : ""}</div>`;
-  const program = getCurrentProgram(c);
-  return `
-    <div class="card">
-      ${badge}
-      <img class="card-logo" src="${escapeHtml(c.logo)}" alt="${escapeHtml(c.name)}"
-           onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';">
-      <div class="card-name" title="${escapeHtml(c.name)}">${escapeHtml(String(c.name).length > 20 ? String(c.name).substring(0, 20).trim() + "..." : String(c.name))}</div>
-      <div class="card-program" title="${escapeHtml(program)}">${escapeHtml(program)}</div>
-      ${viewers}
-      <div class="card-actions">
-        <button class="fav-btn ${fav?'active':''}" data-fav="${escapeHtml(c.id)}" title="${fav?'Remover dos favoritos':'Adicionar aos favoritos'}">${ICON_HEART}</button>
-        <a class="watch-btn" href="${escapeHtml(c.url)}" target="_blank" rel="noopener">${ICON_PLAY} Assistir</a>
-      </div>
-    </div>`;
+ const fav=isFavorite(c.id);
+ const badge=c.isAdultContent?'<div class="adult-badge">18+</div>':'';
+ const viewers=`<div class="card-viewers" data-viewers-for="${escapeHtml(c.id)}"${c.onlineCount>0?'':' hidden'}>${c.onlineCount>0?c.onlineCount+' assistindo':''}</div>`;
+ const program=getCurrentProgram(c);
+
+ return `
+  <div class="card">
+   ${badge}
+   <img class="card-logo" src="${escapeHtml(c.logo)}" alt="${escapeHtml(c.name)}"
+    onerror="this.onerror=null;this.src='${DEFAULT_LOGO}';">
+   <div class="card-name" title="${escapeHtml(c.name)}">${escapeHtml(String(c.name).length>20?String(c.name).substring(0,20).trim()+'...':String(c.name))}</div>
+   <div class="card-program" title="${escapeHtml(program)}">${escapeHtml(program)}</div>
+   ${viewers}
+   <div class="card-actions">
+    <button class="fav-btn ${fav?'active':''}" data-fav="${escapeHtml(c.id)}" title="${fav?'Remover dos favoritos':'Adicionar aos favoritos'}">${ICON_HEART}</button>
+    <a class="watch-btn" href="${escapeHtml(c.url)}" target="_blank" rel="noopener">${ICON_PLAY} Assistir</a>
+   </div>
+  </div>`;
 }
 
-function makeSection(title, channels, opts){
-  opts = opts || {};
-  if (!channels || channels.length === 0){
-    if (opts.hideIfEmpty) return '';
-    return `<section class="section">
-      <div class="section-header"><div class="section-title">${escapeHtml(title)}</div></div>
-      <div class="empty-msg">${opts.emptyMsg || 'Nenhum canal nesta seção.'}</div>
-    </section>`;
-  }
-  const cards = channels.map(makeCard).join('');
-  const cnt = opts.countLabel
-    ? `<small>${channels.length} ${channels.length !== 1 ? 'canais' : 'canal'}</small>`
-    : '';
-  const showNav = channels.length >= 8;
-  const navHtml = showNav
-    ? `<div class="carousel-nav">
-        <button data-scroll="left" data-target="sec-${escapeHtml(opts.key)}" aria-label="Anterior">&lsaquo;</button>
-        <button data-scroll="right" data-target="sec-${escapeHtml(opts.key)}" aria-label="Próximo">&rsaquo;</button>
-      </div>`
-    : '';
+function makeSection(title,channels,opts){
+ opts=opts || {};
+
+ if(!channels || channels.length===0){
+  if(opts.hideIfEmpty)return '';
   return `<section class="section">
-    <div class="section-header">
-      <div class="section-title">${escapeHtml(title)}${cnt}</div>
-      ${navHtml}
-    </div>
-    <div class="carousel" id="sec-${escapeHtml(opts.key)}">${cards}</div>
+   <div class="section-header"><div class="section-title">${escapeHtml(title)}</div></div>
+   <div class="empty-msg">${opts.emptyMsg || 'Nenhum canal nesta seção.'}</div>
   </section>`;
+ }
+
+ const cards=channels.map(makeCard).join('');
+ const cnt=opts.countLabel?`<small>${channels.length} ${channels.length!==1?'canais':'canal'}</small>`:'';
+ const showNav=channels.length>=8;
+
+ const navHtml=showNav?`
+  <div class="carousel-nav">
+   <button data-scroll="left" data-target="sec-${escapeHtml(opts.key)}" aria-label="Anterior">&lsaquo;</button>
+   <button data-scroll="right" data-target="sec-${escapeHtml(opts.key)}" aria-label="Próximo">&rsaquo;</button>
+  </div>`:'';
+
+ return `<section class="section">
+  <div class="section-header">
+   <div class="section-title">${escapeHtml(title)}${cnt}</div>
+   ${navHtml}
+  </div>
+  <div class="carousel" id="sec-${escapeHtml(opts.key)}">${cards}</div>
+ </section>`;
 }
 
 function render(){
-  const main = document.getElementById('main');
-  const visible = allChannels.filter(matchesSearch);
+ const main=document.getElementById('main');
+ const visible=allChannels.filter(matchesSearch);
 
-  if (visible.length === 0){
-    main.innerHTML = ``;
-    return;
-  }
+ if(visible.length===0){
+  main.innerHTML='';
+  return;
+ }
 
-  const now = Date.now();
-  const DAY = 24*60*60*1000;
-  const favChannels = visible.filter(c => isFavorite(c.id));
+ const now=Date.now();
+ const DAY=24*60*60*1000;
+ const favChannels=visible.filter(c=>isFavorite(c.id));
 
-  const online = visible.filter(c => c.onlineCount > 0)
-    .sort((a,b) => b.onlineCount - a.onlineCount).slice(0,20);
+ const online=visible.filter(c=>c.onlineCount>0)
+  .sort((a,b)=>b.onlineCount-a.onlineCount).slice(0,20);
 
-  const topRated = visible.filter(c => c.totalVotes >= 5)
-    .sort((a,b) => {
-      const ra = a.likes/a.totalVotes, rb = b.likes/b.totalVotes;
-      if (rb !== ra) return rb - ra;
-      return b.totalVotes - a.totalVotes;
-    }).slice(0,20);
-
-  const newChannels = visible.filter(c => c.createdAt > 0 && (now - c.createdAt) < 30*DAY)
-    .sort((a,b) => b.createdAt - a.createdAt).slice(0,20);
-
-  const byCategory = {};
-  visible.forEach(c => {
-    const cat = c.category || 'outros';
-    if (!byCategory[cat]) byCategory[cat] = [];
-    byCategory[cat].push(c);
-  });
-
-  const abandoned = visible.filter(c => {
-    if (c.onlineCount > 0) return false;
-    if (c.totalVotes > 0) return false;
-    const ref = c.createdAt > 0 ? c.createdAt : c.updatedAt;
-    if (!ref) return false;
-    return (now - ref) > 3*DAY;
+ const topRated=visible.filter(c=>c.totalVotes>=5)
+  .sort((a,b)=>{
+   const ra=a.likes/a.totalVotes;
+   const rb=b.likes/b.totalVotes;
+   if(rb!==ra)return rb-ra;
+   return b.totalVotes-a.totalVotes;
   }).slice(0,20);
 
-  let html = '';
+ const newChannels=visible.filter(c=>c.createdAt>0 && (now-c.createdAt)<30*DAY)
+  .sort((a,b)=>b.createdAt-a.createdAt).slice(0,20);
 
-  if (searchTerm){
-    if (favChannels.length > 0){
-      html += makeSection('Seus Favoritos', favChannels, { key:'fav-s', countLabel:true });
-    }
-    html += makeSection(`Resultados: "${searchTerm}"`, visible, { key:'search', countLabel:true });
-    main.innerHTML = html;
-    wireEvents(main);
-    return;
+ const byCategory={};
+
+ visible.forEach(c=>{
+  const cat=c.category || 'outros';
+  if(!byCategory[cat])byCategory[cat]=[];
+  byCategory[cat].push(c);
+ });
+
+ const abandoned=visible.filter(c=>{
+  if(c.onlineCount>0)return false;
+  if(c.totalVotes>0)return false;
+  const ref=c.createdAt>0?c.createdAt:c.updatedAt;
+  if(!ref)return false;
+  return (now-ref)>3*DAY;
+ }).slice(0,20);
+
+ let html='';
+
+ if(searchTerm){
+  if(favChannels.length>0){
+   html+=makeSection('Seus Favoritos',favChannels,{key:'fav-s',countLabel:true});
   }
-
-  if (!currentUser){
-    html += `<section class="section">
-      <div class="section-header"><div class="section-title">Seus Favoritos</div></div>
-      <div class="empty-msg">Faça login para salvar seus favoritos e acessá-los em qualquer dispositivo.</div>
-    </section>`;
-  } else if (favChannels.length > 0){
-    html += makeSection('Seus Favoritos', favChannels, { key:'favorites', countLabel:true });
-  } else {
-    html += `<section class="section">
-      <div class="section-header"><div class="section-title">Seus Favoritos</div></div>
-      <div class="empty-msg">Clique no coração de qualquer canal para adicioná-lo aos seus favoritos.</div>
-    </section>`;
-  }
-
-  html += makeSection('Assistindo Agora', online, { key:'online', hideIfEmpty:true, countLabel:true });
-  html += makeSection('Melhores Avaliados', topRated, { key:'top', hideIfEmpty:true, countLabel:true });
-  html += makeSection('Novos Canais', newChannels, { key:'new', hideIfEmpty:true, countLabel:true });
-
-  Object.keys(CATEGORY_NAMES).forEach(cat => {
-    const list = byCategory[cat];
-    if (!list || list.length === 0) return;
-    html += makeSection(CATEGORY_NAMES[cat], list, { key:'cat-'+cat, countLabel:true });
-  });
-
-  html += makeSection('Canais Esquecidos', abandoned, { key:'abandoned', hideIfEmpty:true, countLabel:true });
-
-  main.innerHTML = html;
+  html+=makeSection(`Resultados: "${searchTerm}"`,visible,{key:'search',countLabel:true});
+  main.innerHTML=html;
   wireEvents(main);
+  return;
+ }
+
+ if(!currentUser){
+  html+=`<section class="section">
+   <div class="section-header"><div class="section-title">Seus Favoritos</div></div>
+   <div class="empty-msg">Faça login para salvar seus favoritos e acessá-los em qualquer dispositivo.</div>
+  </section>`;
+ }else if(favChannels.length>0){
+  html+=makeSection('Seus Favoritos',favChannels,{key:'favorites',countLabel:true});
+ }else{
+  html+=`<section class="section">
+   <div class="section-header"><div class="section-title">Seus Favoritos</div></div>
+   <div class="empty-msg">Clique no coração de qualquer canal para adicioná-lo aos seus favoritos.</div>
+  </section>`;
+ }
+
+ html+=makeSection('Assistindo Agora',online,{key:'online',hideIfEmpty:true,countLabel:true});
+ html+=makeSection('Melhores Avaliados',topRated,{key:'top',hideIfEmpty:true,countLabel:true});
+ html+=makeSection('Novos Canais',newChannels,{key:'new',hideIfEmpty:true,countLabel:true});
+
+ Object.keys(CATEGORY_NAMES).forEach(cat=>{
+  const list=byCategory[cat];
+  if(!list || list.length===0)return;
+  html+=makeSection(CATEGORY_NAMES[cat],list,{key:'cat-'+cat,countLabel:true});
+ });
+
+ html+=makeSection('Canais Esquecidos',abandoned,{key:'abandoned',hideIfEmpty:true,countLabel:true});
+
+ main.innerHTML=html;
+ wireEvents(main);
 }
 
 function wireEvents(main){
-  main.querySelectorAll('.fav-btn').forEach(btn => {
-    btn.addEventListener('click', e => {
-      e.preventDefault(); e.stopPropagation();
-      toggleFavorite(btn.getAttribute('data-fav'), btn);
-    });
+ main.querySelectorAll('.fav-btn').forEach(btn=>{
+  btn.addEventListener('click',e=>{
+   e.preventDefault();
+   e.stopPropagation();
+   toggleFavorite(btn.getAttribute('data-fav'),btn);
   });
-  main.querySelectorAll('.carousel-nav button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const id = btn.getAttribute('data-target');
-      const car = document.getElementById(id);
-      if (!car) return;
-      const dir = btn.getAttribute('data-scroll') === 'right' ? 1 : -1;
-      car.scrollBy({ left: dir * 450, behavior: 'smooth' });
-    });
+ });
+
+ main.querySelectorAll('.carousel-nav button').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+   const id=btn.getAttribute('data-target');
+   const car=document.getElementById(id);
+   if(!car)return;
+   const dir=btn.getAttribute('data-scroll')==='right'?1:-1;
+   car.scrollBy({left:dir*450,behavior:'smooth'});
   });
-  setTimeout(updateNavButtons, 100);
-  main.querySelectorAll('.carousel').forEach(c => c.addEventListener('scroll', updateNavButtons));
+ });
+
+ setTimeout(updateNavButtons,100);
+ main.querySelectorAll('.carousel').forEach(c=>{
+  c.addEventListener('scroll',updateNavButtons);
+ });
 }
 
 function updateNavButtons(){
-  document.querySelectorAll('.carousel').forEach(car => {
-    const nav = document.querySelector(`.carousel-nav [data-target="${car.id}"]`);
-    if (!nav) return;
-    const p = nav.parentElement;
-    const l = p.querySelector('[data-scroll="left"]');
-    const r = p.querySelector('[data-scroll="right"]');
-    if (!l || !r) return;
-    l.disabled = car.scrollLeft <= 5;
-    r.disabled = car.scrollLeft + car.clientWidth >= car.scrollWidth - 5;
-  });
+ document.querySelectorAll('.carousel').forEach(car=>{
+  const nav=document.querySelector(`.carousel-nav [data-target="${car.id}"]`);
+  if(!nav)return;
+
+  const p=nav.parentElement;
+  const l=p.querySelector('[data-scroll="left"]');
+  const r=p.querySelector('[data-scroll="right"]');
+  if(!l || !r)return;
+
+  l.disabled=car.scrollLeft<=5;
+  r.disabled=car.scrollLeft+car.clientWidth>=car.scrollWidth-5;
+ });
 }
 
-document.getElementById('searchInput').addEventListener('input', e => {
-  searchTerm = e.target.value.trim();
-  render();
+document.getElementById('searchInput').addEventListener('input',e=>{
+ searchTerm=e.target.value.trim();
+ render();
 });
 
-// Logo do topo — recarrega a página ao clicar (respeita ctrl/cmd/shift/middle-click)
-document.getElementById('logoHomeLink').addEventListener('click', function(e){
-  if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-  e.preventDefault();
-  location.reload();
+document.getElementById('logoHomeLink').addEventListener('click',function(e){
+ if(e.button!==0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)return;
+ e.preventDefault();
+ location.reload();
 });
 
 setupAuth();
