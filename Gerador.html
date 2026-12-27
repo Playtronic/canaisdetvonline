@@ -11645,8 +11645,7 @@ showScreen('screen6');
             }
 
             if (tvData.programmingMode === 'grade') {
-                // Sincroniza os campos antes de validar para não usar dados antigos.
-                updatePrograms();
+                // A validacao apenas le os cartoes; nao altera tvData durante a abertura/edicao.
                 const cards = Array.from(document.querySelectorAll('#programsContainer .program-card'));
                 let firstInvalid = null;
                 let valid = cards.length > 0;
@@ -11698,8 +11697,7 @@ showScreen('screen6');
             }
 
             if (tvData.programmingMode === 'playlist') {
-                // Corrige a falha anterior: ter um cartão vazio não significa ter um episódio válido.
-                updatePlaylistVideos();
+                // A validacao apenas le os cartoes; nao altera tvData durante a abertura/edicao.
                 const cards = Array.from(document.querySelectorAll('#playlistContainer .playlist-video-card'));
                 let firstInvalid = null;
                 let valid = cards.length > 0;
