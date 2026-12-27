@@ -159,23 +159,6 @@ select option {
   #rpModal .rp-pct{font-size:1.6rem}
   .quota-numbers{font-size:.9rem}
 }
-
-/* PATCH_GOOGLE_DRIVE_QUOTA_V1 */
-.drive-quota-widget{max-width:1400px;margin:0 auto 20px;background:linear-gradient(120deg,rgba(46,204,113,.10),rgba(66,133,244,.08));border:1px solid rgba(46,204,113,.30);border-radius:12px;padding:16px 20px;display:flex;flex-direction:column;gap:12px}
-.drive-quota-widget.warn{border-color:rgba(253,187,45,.65)}
-.drive-quota-widget.danger{border-color:rgba(231,76,60,.7);background:linear-gradient(120deg,rgba(231,76,60,.14),rgba(200,50,50,.08))}
-.drive-quota-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
-.drive-quota-title{display:flex;align-items:center;gap:10px;font-size:.95rem;font-weight:bold;color:#fff}
-.drive-quota-numbers{display:flex;gap:12px;align-items:baseline;font-family:Consolas,monospace;flex-wrap:wrap}
-.drive-quota-used{font-size:1.4rem;font-weight:bold;color:#8ce5ad}
-.drive-quota-limit{font-size:1rem;opacity:.8}
-.drive-quota-pct{font-size:.85rem;opacity:.75}
-.drive-quota-track{height:10px;background:rgba(0,0,0,.35);border-radius:6px;overflow:hidden}
-.drive-quota-bar{height:100%;width:0;background:linear-gradient(90deg,#2ecc71,#fdbb2d);transition:width .4s;border-radius:6px}
-.drive-quota-bar.warn{background:#f39c12}.drive-quota-bar.danger{background:#e74c3c}
-.drive-quota-footer{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;opacity:.8;flex-wrap:wrap;gap:8px}
-.drive-quota-breakdown{font-family:Consolas,monospace;opacity:.75;font-size:.75rem}
-
 </style>
 <script>
 (function(){
@@ -251,7 +234,7 @@ select option {
       <div class="quota-header">
         <div class="quota-title">
           <span class="icon">📊</span>
-          <span>YouTube Data API v3</span>
+          <span>YouTube Data API v3 — controle interno</span>
         </div>
         <div class="quota-numbers">
           <span class="used" id="qUsed">—</span>
@@ -269,23 +252,23 @@ select option {
       </div>
     </div>
 
-    
-<!-- PATCH_GOOGLE_DRIVE_QUOTA_V1 -->
-<div class="drive-quota-widget" id="driveQuotaWidget">
- <div class="drive-quota-header">
-  <div class="drive-quota-title"><span class="icon">📁</span><span>Google Drive API</span></div>
-  <div class="drive-quota-numbers">
-   <span class="drive-quota-used" id="driveQUsed">—</span>
-   <span class="drive-quota-limit" id="driveQLimit">requisições hoje</span>
-   <span class="drive-quota-pct" id="driveQPct"></span>
-  </div>
- </div>
- <div class="drive-quota-track" id="driveQTrack" style="display:none"><div class="drive-quota-bar" id="driveQBar"></div></div>
- <div class="drive-quota-footer">
-  <span id="driveQStatus">Aguardando registros do backend</span>
-  <span class="drive-quota-breakdown" id="driveQBreakdown"></span>
- </div>
-</div>
+    <!-- WIDGET DE CONSUMO OFICIAL GOOGLE DRIVE -->
+    <div class="quota-widget" id="driveQuotaWidget">
+      <div class="quota-header">
+        <div class="quota-title">
+          <span class="icon">☁️</span>
+          <span>Google Drive API — requisições oficiais</span>
+        </div>
+        <div class="quota-numbers">
+          <span class="used" id="driveQUsed">—</span>
+          <span class="limit">requisições hoje</span>
+        </div>
+      </div>
+      <div class="quota-footer">
+        <span class="reset-info" id="driveQStatus">Consultando Google Cloud Monitoring…</span>
+        <span class="breakdown" id="driveQLastUpdate"></span>
+      </div>
+    </div>
 
     <div class="stats" id="statsChannels"></div>
     <div class="list" id="listChannels"><div class="loading"><div class="spinner"></div>Carregando canais…</div></div>
@@ -475,7 +458,7 @@ async function refreshQuota(){
     const resetText = reset.h > 0
       ? 'Renova em ' + reset.h + 'h ' + reset.m + 'min'
       : 'Renova em ' + reset.m + 'min';
-    document.getElementById('qReset').textContent = '🔄 ' + resetText + ' (meia-noite PT) — ' + fmtNum(available) + ' disponíveis';
+    document.getElementById('qReset').textContent = 'Controle interno (não é leitura oficial do Google). ' + resetText + ' (meia-noite PT) — ' + fmtNum(available) + ' disponíveis';
 
     // Breakdown
     const parts = [];
@@ -491,61 +474,29 @@ async function refreshQuota(){
   }
 }
 
-
-// PATCH_GOOGLE_DRIVE_QUOTA_V1
-const DRIVE_QUOTA_COLLECTION = 'googleDriveQuota';
-
-function getDriveQuotaDateKey(){
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Sao_Paulo', year:'numeric', month:'2-digit', day:'2-digit'
-  }).formatToParts(new Date());
-  const get = t => parts.find(p => p.type === t).value;
-  return get('year') + '-' + get('month') + '-' + get('day');
-}
-
-async function refreshDriveQuota(){
+// Consulta direta à métrica oficial do Google Cloud Monitoring para o Drive API.
+async function refreshDriveUsage(){
   const usedEl = document.getElementById('driveQUsed');
-  if (!usedEl || !currentUser) return;
+  const statusEl = document.getElementById('driveQStatus');
+  const updateEl = document.getElementById('driveQLastUpdate');
   try {
-    const dateKey = getDriveQuotaDateKey();
-    const snap = await dbAdmin.collection(DRIVE_QUOTA_COLLECTION).doc(dateKey).get();
-    const d = snap.exists ? (snap.data() || {}) : {};
-    const requests = Math.max(0, Number(d.requests) || 0);
-    const limit = Math.max(0, Number(d.limit) || 0);
-    usedEl.textContent = fmtNum(requests);
-    const limitEl = document.getElementById('driveQLimit');
-    const pctEl = document.getElementById('driveQPct');
-    const track = document.getElementById('driveQTrack');
-    const bar = document.getElementById('driveQBar');
-    const widget = document.getElementById('driveQuotaWidget');
-    if (limit > 0) {
-      const pct = Math.min(100, requests / limit * 100);
-      limitEl.textContent = '/ ' + fmtNum(limit) + ' requisições';
-      pctEl.textContent = '(' + pct.toFixed(1) + '%)';
-      track.style.display = 'block';
-      bar.style.width = pct.toFixed(1) + '%';
-      bar.className = 'drive-quota-bar' + (pct >= 90 ? ' danger' : pct >= 70 ? ' warn' : '');
-      widget.className = 'drive-quota-widget' + (pct >= 90 ? ' danger' : pct >= 70 ? ' warn' : '');
-    } else {
-      limitEl.textContent = 'requisições registradas hoje';
-      pctEl.textContent = '';
-      track.style.display = 'none';
-      widget.className = 'drive-quota-widget';
+    const data = await callCF('getGoogleDriveUsage', {});
+    if (!data.dataAvailable) {
+      usedEl.textContent = '—';
+      statusEl.textContent = 'Aguardando a primeira amostragem oficial do Google.';
+      updateEl.textContent = 'Consulta: ' + fmtDate(Date.parse(data.queriedAt));
+      return;
     }
-    document.getElementById('driveQStatus').textContent = snap.exists
-      ? 'Registros de hoje (' + dateKey + ') · atualização automática'
-      : 'Nenhum registro encontrado hoje (' + dateKey + '). Configure o registro no backend.';
-    const breakdown = d.breakdown && typeof d.breakdown === 'object' ? d.breakdown : {};
-    const parts = Object.keys(breakdown).filter(k => Number(breakdown[k]) > 0)
-      .map(k => k + ': ' + fmtNum(breakdown[k]));
-    document.getElementById('driveQBreakdown').textContent = parts.join(' · ');
-  } catch (e) {
-    console.warn('[drive quota] erro:', e.message);
-    usedEl.textContent = '—';
-    document.getElementById('driveQStatus').textContent = 'Erro ao consultar googleDriveQuota: ' + e.message;
+    usedEl.textContent = fmtNum(data.requests);
+    statusEl.textContent = 'Fonte oficial: Google Cloud Monitoring · projeto inteiro · ' + data.dateKey + ' (horário PT).';
+    updateEl.textContent = 'Última amostra: ' + (data.lastSampleAt ? fmtDate(Date.parse(data.lastSampleAt)) : '—');
+  } catch(e) {
+    usedEl.textContent = '?';
+    statusEl.textContent = 'Não foi possível consultar: ' + e.message;
+    updateEl.textContent = '';
+    console.warn('[Drive usage] erro:', e.message);
   }
 }
-
 
 // ═══════════════════════════════════════════════════════════════
 // IFRAME DO GERADOR
@@ -994,11 +945,9 @@ auth.onAuthStateChanged(async u => {
   await loadChannels();
   await loadUsers();
   refreshQuota();
-  refreshDriveQuota();
+  refreshDriveUsage();
   if (quotaInterval) clearInterval(quotaInterval);
-  quotaInterval = setInterval(() => { refreshQuota(); refreshDriveQuota(); }, 30000);
-  if (driveQuotaInterval) clearInterval(driveQuotaInterval);
-  driveQuotaInterval = setInterval(refreshDriveQuota, 30000);
+  quotaInterval = setInterval(() => { refreshQuota(); refreshDriveUsage(); }, 30000);
 });
 
 document.getElementById('btnLogin').addEventListener('click', async () => {
