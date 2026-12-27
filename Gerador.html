@@ -6645,6 +6645,29 @@ function atualizarIconeVolume(volume) {
         }
     }
     
+    // ☁️ Google Drive: encaminhar o arquivo ao proxy de streaming.
+    // O link /file/d/.../view é uma página HTML, não uma mídia compatível com <video>.
+    // O proxy googleDriveMedia usa Drive API e preserva requisições HTTP Range.
+    if (url && typeof url === 'string' && url.indexOf('googleDriveMedia') === -1) {
+        try {
+            let driveFileId = null;
+            const drivePathMatch = url.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/i);
+            if (drivePathMatch) {
+                driveFileId = drivePathMatch[1];
+            } else if (/drive\.google\.com/i.test(url)) {
+                const parsedDriveUrl = new URL(url);
+                driveFileId = parsedDriveUrl.searchParams.get('id');
+            }
+            if (driveFileId && /^[A-Za-z0-9_-]{10,}$/.test(driveFileId)) {
+                url = 'https://us-central1-playtronic-tv.cloudfunctions.net/googleDriveMedia?fileId=' + encodeURIComponent(driveFileId);
+                console.log('☁️ [GOOGLE DRIVE] URL encaminhada ao proxy de streaming:', url);
+            }
+        } catch (driveUrlError) {
+            console.error('❌ [GOOGLE DRIVE] Não foi possível interpretar a URL:', driveUrlError);
+            return;
+        }
+    }
+
     // 🎬 HLS (m3u8) — suporte a streams
     if (url && typeof url === 'string' && /\\.m3u8(\\?|$|#)/i.test(url)) {
         return carregarVideoHLS(url, iniciarNoPercentual, autoplay);
