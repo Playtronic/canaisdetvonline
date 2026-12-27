@@ -5539,12 +5539,15 @@ if (slotIndex === currentPlayingSlot) {
             <script data-playtronic-mkv-patch="1">
             (function(){
               var v=document.getElementById('myVideo'); if(!v)return;
+              function clearNotice(){var old=document.getElementById('mkvCompatibilityNotice');if(old)old.remove();}
+              v.addEventListener('playing',clearNotice);
+              v.addEventListener('loadedmetadata',clearNotice);
               v.addEventListener('error',function(){
-                var u=''; try{u=v.currentSrc||v.src||'';}catch(e){}
-                if(!/\.mkv(?:[?#]|$)/i.test(u) && u.indexOf('googleDriveMedia')<0)return;
-                console.error('[MPTV] Falha ao decodificar vídeo MKV. O navegador/WebView pode não suportar o contêiner ou os codecs internos.',{url:u,mediaError:v.error&&v.error.code});
+                var u='';try{u=v.currentSrc||v.src||'';}catch(e){}
+                if(!/\.mkv(?:[?#]|$)/i.test(u))return;
+                console.error('[MPTV] Falha de reprodução em fonte MKV identificada.',{url:u,mediaError:v.error&&v.error.code});
                 var box=document.getElementById('mkvCompatibilityNotice');
-                if(!box){box=document.createElement('div');box.id='mkvCompatibilityNotice';box.style.cssText='position:absolute;z-index:9999;left:5%;right:5%;top:20%;padding:16px;background:rgba(15,20,30,.96);color:#fff;border:1px solid #e5a33b;border-radius:10px;text-align:center;font:14px/1.5 Arial,sans-serif';box.textContent='Este arquivo MKV não pôde ser reproduzido neste dispositivo. O formato ou os codecs internos podem não ser compatíveis. Converta o vídeo para MP4 com vídeo H.264 e áudio AAC para maior compatibilidade.';(v.parentElement||document.body).appendChild(box);}
+                if(!box){box=document.createElement('div');box.id='mkvCompatibilityNotice';box.style.cssText='position:absolute;z-index:9999;left:5%;right:5%;top:20%;padding:16px;background:rgba(15,20,30,.96);color:#fff;border:1px solid #e5a33b;border-radius:10px;text-align:center;font:14px/1.5 Arial,sans-serif';box.textContent='Este arquivo MKV não pôde ser reproduzido neste dispositivo. O navegador pode não aceitar o contêiner ou os codecs internos. Converta para MP4 com vídeo H.264 e áudio AAC.';(v.parentElement||document.body).appendChild(box);}
               });
             })();
             <\/script>
