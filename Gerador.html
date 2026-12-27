@@ -8,7 +8,7 @@
     configurable: true, enumerable: true, get: D.get,
     set: function(v){
       var m = RE.exec(String(v).trim());
-      if (m) v = "https://www.googleapis.com/drive/v3/files/" + m[1] + "?alt=media&key=AIzaSyCcWfX5bhWPXWxjpP8YAoxTXYxqA5QYlLA#/video.mp4";
+      if (m) v = "https://us-central1-playtronic-tv.cloudfunctions.net/googleDriveMedia?fileId=" + encodeURIComponent(m[1]) + "#/video.mp4";
       D.set.call(this, v);
     }
   });
@@ -4394,7 +4394,7 @@ if (slotIndex === currentPlayingSlot) {
     configurable: true, enumerable: true, get: D.get,
     set: function(v){
       var m = RE.exec(String(v).trim());
-      if (m) v = "https://www.googleapis.com/drive/v3/files/" + m[1] + "?alt=media&key=AIzaSyCcWfX5bhWPXWxjpP8YAoxTXYxqA5QYlLA#/video.mp4";
+      if (m) v = "https://us-central1-playtronic-tv.cloudfunctions.net/googleDriveMedia?fileId=" + encodeURIComponent(m[1]) + "#/video.mp4";
       D.set.call(this, v);
     }
   });
