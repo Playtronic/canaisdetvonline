@@ -48,16 +48,6 @@ select option {
 .toolbar .status{font-size:13px;opacity:.8;color:#fdbb2d}
 
 
-.drive-monitor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:8px}
-.drive-monitor-card{background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:14px;min-width:0}
-.drive-monitor-card h3{font-size:.88rem;color:#fdbb2d;margin-bottom:10px}
-.drive-monitor-value{font:700 1.25rem Consolas,monospace;overflow-wrap:anywhere;margin-bottom:6px}
-.drive-monitor-meta,.drive-monitor-card p{font-size:.76rem;line-height:1.45;opacity:.78;margin-top:5px}
-.drive-monitor-card a{display:inline-block;color:#8ecbff;font-size:.78rem;margin-top:10px;text-decoration:underline}
-.drive-mini-track{height:8px;background:rgba(0,0,0,.4);border-radius:8px;overflow:hidden;margin-top:10px}
-.drive-mini-track>div{height:100%;width:0;background:linear-gradient(90deg,#2ecc71,#fdbb2d);transition:width .3s}
-.drive-monitor-footnote{font-size:.75rem;opacity:.7;line-height:1.45;margin-top:12px}
-
 /* WIDGET QUOTA YOUTUBE */
 .quota-widget{max-width:1400px;margin:0 auto 20px;background:linear-gradient(120deg,rgba(255,0,0,.08),rgba(253,187,45,.06));border:1px solid rgba(253,187,45,.25);border-radius:12px;padding:16px 20px;display:flex;flex-direction:column;gap:12px;transition:border-color .3s}
 .quota-widget.danger{border-color:rgba(231,76,60,.6);background:linear-gradient(120deg,rgba(231,76,60,.15),rgba(200,50,50,.08))}
@@ -263,23 +253,23 @@ select option {
       </div>
     </div>
 
-    <!-- MONITORAMENTO OFICIAL GOOGLE DRIVE API -->
-    <section class="quota-widget" id="driveQuotaWidget">
+    <!-- GOOGLE DRIVE API: contador oficial de requisições -->
+    <div class="quota-widget" id="driveQuotaWidget">
       <div class="quota-header">
-        <div class="quota-title"><span class="icon">☁️</span><span>Google Drive API — consumo oficial</span></div>
-        <div class="quota-numbers"><span class="used" id="driveQUsed">—</span><span class="limit">requisições concluídas hoje</span></div>
+        <div class="quota-title">
+          <span class="icon">☁️</span>
+          <span>Google Drive API — requisições oficiais</span>
+        </div>
+        <div class="quota-numbers">
+          <span class="used" id="driveQUsed">—</span>
+          <span class="limit">requisições hoje</span>
+        </div>
       </div>
-      <div class="quota-footer"><span class="reset-info" id="driveQStatus">Consultando Google Cloud Monitoring…</span><span class="breakdown" id="driveQLastUpdate"></span></div>
-      <div class="drive-monitor-grid">
-        <article class="drive-monitor-card"><h3>Cota por minuto — unidades</h3><div class="drive-monitor-value" id="driveQuotaUnits">—</div><div class="drive-monitor-meta" id="driveQuotaPct">Aguardando métrica oficial</div><div class="drive-mini-track"><div id="driveQuotaBar"></div></div><p id="driveQuotaNote">Limite de referência do projeto: 1.000.000 unidades/min. O limite efetivo pode variar conforme a configuração do projeto.</p></article>
-        <article class="drive-monitor-card"><h3>Dados enviados nas requisições</h3><div class="drive-monitor-value" id="driveRequestBytes">—</div><div class="drive-monitor-meta">Tamanho das requisições registradas pelo Google Cloud Monitoring</div><p>Não equivale exclusivamente a uploads de arquivos.</p></article>
-        <article class="drive-monitor-card"><h3>Dados recebidos nas respostas</h3><div class="drive-monitor-value" id="driveResponseBytes">—</div><div class="drive-monitor-meta">Tamanho das respostas registradas pelo Google Cloud Monitoring</div><p>Não equivale necessariamente ao egress total de conteúdo do Drive.</p></article>
-        <article class="drive-monitor-card"><h3>Egress diário oficial do Drive</h3><div class="drive-monitor-value" id="driveEgressValue">Consulta no Google Workspace</div><div class="drive-monitor-meta" id="driveEgressPct">A métrica oficial é exibida no painel Workspace.</div><p>Limite de referência: 1 TiB/dia; a documentação informa que ainda não é aplicado como bloqueio.</p><a href="https://console.cloud.google.com/workspace/dashboard?project=playtronic-tv" target="_blank" rel="noopener">Abrir painel oficial do Google Workspace ↗</a></article>
-        <article class="drive-monitor-card"><h3>Uploads de arquivos</h3><div class="drive-monitor-value" id="driveUploadValue">Não disponível nesta métrica</div><div class="drive-monitor-meta">O Monitoring genérico não separa com precisão bytes de upload de outros corpos de requisição.</div><p>O limite de 750 GB/24h é por usuário do Google Workspace, não uma cota global da API do projeto.</p><a href="https://developers.google.com/workspace/drive/api/guides/quotas?hl=pt" target="_blank" rel="noopener">Ver limites oficiais de upload ↗</a></article>
-        <article class="drive-monitor-card"><h3>Consumo por usuário</h3><div class="drive-monitor-value" id="drivePerUserValue">Ver painel Workspace</div><div class="drive-monitor-meta">Limite publicado de referência: 325.000 unidades/min por usuário. A utilização média real por usuário é apresentada no painel oficial do Google Workspace.</div><a href="https://console.cloud.google.com/workspace/dashboard?project=playtronic-tv" target="_blank" rel="noopener">Consultar utilização por usuário ↗</a></article>
+      <div class="quota-footer">
+        <span class="reset-info" id="driveQStatus">Consultando Google Cloud Monitoring…</span>
+        <span class="breakdown" id="driveQLastUpdate"></span>
       </div>
-      <div class="drive-monitor-footnote" id="driveMetricNote">As métricas de tamanho representam os bytes dos corpos das requisições e respostas observados pelo Cloud Monitoring. Não substituem o indicador específico de Drive egress do Google Workspace.</div>
-    </section>
+    </div>
 
     <div class="stats" id="statsChannels"></div>
     <div class="list" id="listChannels"><div class="loading"><div class="spinner"></div>Carregando canais…</div></div>
@@ -485,44 +475,35 @@ async function refreshQuota(){
   }
 }
 
-// Consulta métricas oficiais do Drive no Cloud Monitoring.
-// Os indicadores que só existem no painel Google Workspace são identificados como tal,
-// sem estimativas ou conversões indevidas.
-function formatDriveBytes(value){
-  const n=Number(value);
-  if(!Number.isFinite(n)||n<0)return '—';
-  const units=['B','KB','MB','GB','TB'];let v=n,i=0;
-  while(v>=1024&&i<units.length-1){v/=1024;i++;}
-  return v.toLocaleString('pt-BR',{maximumFractionDigits:2})+' '+units[i];
-}
+// Consulta somente a métrica oficial de requisições concluídas da Google Drive API.
+// Não exibe estimativas de tráfego, egress, uploads ou unidades de quota que
+// não estejam disponíveis de forma confiável nesta consulta.
 async function refreshDriveUsage(){
-  const usedEl=document.getElementById('driveQUsed');
-  const statusEl=document.getElementById('driveQStatus');
-  const updateEl=document.getElementById('driveQLastUpdate');
-  try{
-    const response=await callCF('getGoogleDriveUsage',{});
-    const data=response&&response.data?response.data:response;
-    if(!data||data.success===false)throw new Error(data&&data.error||'Resposta inválida do monitoramento');
-    usedEl.textContent=fmtNum(data.requests||0);
-    statusEl.textContent=data.dataAvailable?'Fonte: Google Cloud Monitoring · projeto playtronic-tv · dia PT.':'Aguardando a primeira amostragem oficial do Google.';
-    updateEl.textContent='Última amostra: '+(data.lastSampleAt?fmtDate(Date.parse(data.lastSampleAt)):'—');
-    const quota=Number(data.quotaUnitsPerMinute);
-    const quotaLimit=Number(data.quotaProjectLimit||1000000);
-    const quotaPct=Number.isFinite(quota)&&quotaLimit>0?Math.min(100,quota/quotaLimit*100):null;
-    document.getElementById('driveQuotaUnits').textContent=Number.isFinite(quota)?fmtNum(quota)+' unidades/min':'Não disponível';
-    document.getElementById('driveQuotaPct').textContent=quotaPct===null?'Métrica de quota não retornada pelo Monitoring':quotaPct.toFixed(3).replace('.',',')+'% do limite informado/indicado para o projeto';
-    document.getElementById('driveQuotaBar').style.width=quotaPct===null?'0%':quotaPct+'%';
-    document.getElementById('driveQuotaNote').textContent='Pico observado na janela consultada. Referência publicada: '+fmtNum(quotaLimit)+' unidades/min por projeto; confirme a cota efetiva no Console.';
-    document.getElementById('driveRequestBytes').textContent=formatDriveBytes(data.requestBytes);
-    document.getElementById('driveResponseBytes').textContent=formatDriveBytes(data.responseBytes);
-    document.getElementById('driveMetricNote').textContent=(data.metricNote||'Os tamanhos são métricas de requisição/resposta do Cloud Monitoring, não uma substituição do indicador específico Drive egress do Workspace.')+' Última consulta: '+(data.queriedAt?fmtDate(Date.parse(data.queriedAt)):'—');
-  }catch(e){
-    usedEl.textContent='?';statusEl.textContent='Falha na consulta oficial: '+e.message;updateEl.textContent='';
-    document.getElementById('driveQuotaUnits').textContent='Indisponível';
-    document.getElementById('driveQuotaPct').textContent='Verifique a permissão Monitoring Viewer e as métricas do projeto.';
-    document.getElementById('driveRequestBytes').textContent='Indisponível';
-    document.getElementById('driveResponseBytes').textContent='Indisponível';
-    console.warn('[Drive usage] erro:',e.message);
+  const usedEl = document.getElementById('driveQUsed');
+  const statusEl = document.getElementById('driveQStatus');
+  const updateEl = document.getElementById('driveQLastUpdate');
+  try {
+    const response = await callCF('getGoogleDriveUsage', {});
+    const data = response && response.data ? response.data : response;
+    if (!data || data.success === false) {
+      throw new Error(data && data.error ? data.error : 'Resposta inválida do monitoramento');
+    }
+    if (!data.dataAvailable) {
+      usedEl.textContent = '—';
+      statusEl.textContent = 'Aguardando a primeira amostragem oficial do Google.';
+      updateEl.textContent = data.queriedAt
+        ? 'Consulta: ' + fmtDate(Date.parse(data.queriedAt))
+        : '';
+      return;
+    }
+    usedEl.textContent = fmtNum(data.requests);
+    statusEl.textContent = 'Fonte oficial: Google Cloud Monitoring · projeto inteiro · ' + (data.dateKey || 'hoje') + ' (horário PT).';
+    updateEl.textContent = 'Última amostra: ' + (data.lastSampleAt ? fmtDate(Date.parse(data.lastSampleAt)) : '—');
+  } catch(e) {
+    usedEl.textContent = '?';
+    statusEl.textContent = 'Não foi possível consultar: ' + e.message;
+    updateEl.textContent = '';
+    console.warn('[Drive usage] erro:', e.message);
   }
 }
 
