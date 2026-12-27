@@ -970,12 +970,19 @@ auth.onAuthStateChanged(async u => {
   document.getElementById('mainContent').style.display = 'block';
   document.getElementById('userLabel').textContent = u.email || u.uid;
 
-  await loadChannels();
-  await loadUsers();
+  // Inicia os indicadores independentes antes de carregar canais/usuários.
+  // Se alguma dessas leituras do Firestore demorar ou falhar, o painel do Drive
+  // não fica preso eternamente em "Consultando Google Cloud Monitoring…".
   refreshQuota();
   refreshDriveUsage();
   if (quotaInterval) clearInterval(quotaInterval);
   quotaInterval = setInterval(() => { refreshQuota(); refreshDriveUsage(); }, 30000);
+
+  // As listas administrativas são carregadas em seguida, sem bloquear o monitoramento.
+  try { await loadChannels(); }
+  catch (e) { console.warn('[admin] falha ao carregar canais:', e.message); }
+  try { await loadUsers(); }
+  catch (e) { console.warn('[admin] falha ao carregar usuários:', e.message); }
 });
 
 document.getElementById('btnLogin').addEventListener('click', async () => {
