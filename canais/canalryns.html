@@ -2,20 +2,6 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-<script id="__drive_patch__">
-(function(){
-  var RE = new RegExp("^https?://drive(?:[.]usercontent)?[.]google[.]com/[^#]*?(?:/d/|[?&]id=)([A-Za-z0-9_-]{10,})");
-  var D = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
-  Object.defineProperty(HTMLMediaElement.prototype, "src", {
-    configurable: true, enumerable: true, get: D.get,
-    set: function(v){
-      var m = RE.exec(String(v).trim());
-      if (m) v = "https://us-central1-playtronic-tv.cloudfunctions.net/googleDriveMedia?fileId=" + encodeURIComponent(m[1]) + "#/video.mp4";
-      D.set.call(this, v);
-    }
-  });
-})();
-</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Canalryns</title>
     <link rel="icon" href="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/favicon.png" type="image/png">
@@ -30,11 +16,11 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.0.1">
+    <meta name="version" content="1.0.0.2">
     <meta name="channel-category" content="filmes">
     <meta name="channel-id" content="kbrVBavSxM3hlIqp3mTw">
     <meta name="channel-name" content="Canalryns">
-    <meta name="channel-slogan" content="Ex programação 24 horas">
+    <meta name="channel-slogan" content="Programação 24 horas">
     <meta name="channel-logo" content="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/logotv.png">
     <meta name="channel-adult" content="false">
     <meta name="generator" content="Gerador de TV Online">
@@ -1129,7 +1115,7 @@
     <h1 style="font-size: 2rem; text-align: center; margin: 0;">Canalryns</h1>
 </div>
 
-        <p class="subtitle">Ex programação 24 horas</p>
+        <p class="subtitle">Programação 24 horas</p>
         
         <div class="video-wrapper" oncontextmenu="return false;" style="position: relative;">
 
@@ -1149,24 +1135,8 @@
             </div>
             
             <video id="myVideo" playsinline style="display: none;">
-                <!-- data-playtronic-mkv-patch="1" -->
                 Seu navegador não suporta a reprodução de vídeos HTML5.
             </video>
-            <script data-playtronic-mkv-patch="1">
-            (function(){
-              var v=document.getElementById('myVideo'); if(!v)return;
-              function clearNotice(){var old=document.getElementById('mkvCompatibilityNotice');if(old)old.remove();}
-              v.addEventListener('playing',clearNotice);
-              v.addEventListener('loadedmetadata',clearNotice);
-              v.addEventListener('error',function(){
-                var u='';try{u=v.currentSrc||v.src||'';}catch(e){}
-                if(!/.mkv(?:[?#]|$)/i.test(u))return;
-                console.error('[MPTV] Falha de reprodução em fonte MKV identificada.',{url:u,mediaError:v.error&&v.error.code});
-                var box=document.getElementById('mkvCompatibilityNotice');
-                if(!box){box=document.createElement('div');box.id='mkvCompatibilityNotice';box.style.cssText='position:absolute;z-index:9999;left:5%;right:5%;top:20%;padding:16px;background:rgba(15,20,30,.96);color:#fff;border:1px solid #e5a33b;border-radius:10px;text-align:center;font:14px/1.5 Arial,sans-serif';box.textContent='Este arquivo MKV não pôde ser reproduzido neste dispositivo. O navegador pode não aceitar o contêiner ou os codecs internos. Converta para MP4 com vídeo H.264 e áudio AAC.';(v.parentElement||document.body).appendChild(box);}
-              });
-            })();
-            </script>
             
             <div id="youtubeContainer" class="youtube-container" style="display: none;"></div>
             
@@ -1279,7 +1249,7 @@
         
  <div class="contact-info">Contato: ryansrgv@gmail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.0.1
+            Versão 1.0.0.2
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -2462,7 +2432,7 @@ function calculateExpectedTime(duration) {
         // CONFIGURAÇÕES DO CANAL
 
         const TV_PROGRAMS = [];
-        const TV_PLAYLIST = [{"id":0,"name":"","url":"PTVX::qNtOYKHoO+hLA0O4H02qt49CD1eaIChqTyzMhmCrGOSbjWDu+c9MU+A/MIody8Rd5L6XIGboFMhOCjsYzXh3PL0s5TaQqMOjsF8vq22qghhh0kGV1r/PFQ=="}];
+        const TV_PLAYLIST = [{"id":0,"name":"","url":"PTVX::l1NA154JQEJMLrUBH+HJoxXD+eCXXUSv2Gqxa/EJnQKUptb74yKX+VMw+BIUH0iaWdG9yyO3UymAJL4ovqbZHeq8++2JW776vpMrIsfc0Hi4Dlu9/6Zgtw=="}];
         const PROGRAMMING_MODE = "youtube_live";const TOTAL_PROGRAMS = 0;
         const TOTAL_PLAYLIST_VIDEOS = 1;
         const PROGRAM_VIDEO_COUNTS = [];
@@ -2482,7 +2452,7 @@ function calculateExpectedTime(duration) {
         
         const RELEASE_DATE = "2026-12-26";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.0.1";
+        const CHANNEL_VERSION = "1.0.0.2";
         const CHANNEL_ID = "kbrVBavSxM3hlIqp3mTw";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
@@ -2703,7 +2673,7 @@ function calculateExpectedTime(duration) {
             btn.addEventListener('click', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
-                var url = new URL('../comercial.html?channelId=kbrVBavSxM3hlIqp3mTw', window.location.href).href;
+                var url = 'https://canaisdetv.online/comercial.html?channelId=kbrVBavSxM3hlIqp3mTw';
                 if (currentUserChannel && currentUserChannel.uid) {
                     window.open(url, '_blank');
                     return;
@@ -2835,164 +2805,86 @@ function calculateExpectedTime(duration) {
         // Inicializar Firebase para contagem de espectadores
         function inicializarContagemEspectadores() {
             if (!CHANNEL_ID) {
-                console.error('[VIEWERS] Channel ID não definido.');
+                console.error('Channel ID não definido para contagem de espectadores');
                 return;
             }
-            if (viewerSessionId) return;
-
-            // Usa explicitamente o Realtime Database do projeto do canal.
-            try {
-                const rtdbViewers = firebase.database();
-                onlineViewersRef = rtdbViewers.ref('onlineUsers/' + CHANNEL_ID);
-            } catch (error) {
-                console.error('[VIEWERS] Não foi possível inicializar o Realtime Database:', error);
-                if (onlineViewersElement) onlineViewersElement.textContent = '—';
-                return;
-            }
-
-            viewerSessionId = 'viewer_' + Date.now() + '_' + Math.random().toString(36).slice(2, 11);
-            viewerRef = onlineViewersRef.child(viewerSessionId);
-
-            const agora = Date.now();
+            
+            viewerSessionId = 'viewer_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            
+            onlineViewersRef = database.ref('onlineUsers/' + CHANNEL_ID);
+            viewerRef = database.ref('onlineUsers/' + CHANNEL_ID + '/' + viewerSessionId);
+            
+            // 🔥 SISTEMA CORRIGIDO DE HEARTBEAT
             const viewerData = {
-                timestamp: agora,
-                lastHeartbeat: agora,
-                userAgent: (navigator.userAgent || '').substring(0, 100),
+                timestamp: Date.now(),
+                lastHeartbeat: Date.now(), // 🔥 NOVO CAMPO
+                userAgent: navigator.userAgent.substring(0, 100),
                 isActive: true,
-                sessionStart: agora
+                sessionStart: Date.now()
             };
-
-            let heartbeatInterval = null;
-            let registrationInProgress = false;
-            let registered = false;
-
-            const atualizarPresenca = () => {
-                if (!viewerRef || !registered) return;
-                const timestamp = Date.now();
-                viewerRef.update({
-                    lastHeartbeat: timestamp,
-                    timestamp: timestamp,
-                    isActive: true
-                }).catch(err => {
-                    console.error('[VIEWERS] Falha no heartbeat:', err.code || '', err.message || err);
-                });
-            };
-
-            const iniciarHeartbeat = () => {
-                if (heartbeatInterval) return;
-                heartbeatInterval = setInterval(atualizarPresenca, 10000);
-            };
-
-            const registrarSessao = async () => {
-                const usuarioAutenticado = firebase.auth().currentUser;
-                if (!usuarioAutenticado) {
-                    console.warn('[VIEWERS] Aguardando autenticação antes de registrar o espectador.');
-                    return;
-                }
-                if (registrationInProgress || registered) return;
-                registrationInProgress = true;
-                try {
-                    // Primeiro tenta configurar a limpeza automática. Se essa operação
-                    // falhar por regra/permissão, ainda tenta gravar a presença.
-                    try {
-                        // Agenda a limpeza em segundo plano. Não aguarda essa promessa:
-                        // uma negociação pendente de onDisconnect não pode impedir a presença.
-                        const disconnectPromise = viewerRef.onDisconnect().remove();
-                        if (disconnectPromise && typeof disconnectPromise.catch === 'function') {
-                            disconnectPromise.catch(disconnectError => {
-                                console.warn('[VIEWERS] onDisconnect falhou (não bloqueia o registro):',
-                                    disconnectError.code || '', disconnectError.message || disconnectError);
+            
+            // Registra o espectador
+            viewerRef.set(viewerData)
+                .then(() => {
+                    console.log('Espectador registrado:', viewerSessionId);
+                    
+                    // 🔥 HEARTBEAT A CADA 10 SEGUNDOS (não 30)
+                    const heartbeatInterval = setInterval(() => {
+                        if (viewerRef) {
+                            viewerRef.update({
+                                lastHeartbeat: Date.now(),
+                                timestamp: Date.now()
+                            }).catch(err => {
+                                console.log('Heartbeat falhou, limpando...');
+                                clearInterval(heartbeatInterval);
                             });
                         }
-                    } catch (disconnectError) {
-                        console.warn('[VIEWERS] onDisconnect indisponível (não bloqueia o registro):',
-                            disconnectError.code || '', disconnectError.message || disconnectError);
-                    }
-
-                    await viewerRef.set({
-                        uid: usuarioAutenticado.uid,
-                        timestamp: Date.now(),
-                        lastHeartbeat: Date.now(),
-                        userAgent: viewerData.userAgent,
-                        isActive: true,
-                        sessionStart: viewerData.sessionStart
+                    }, 10000); // 🔥 10 SEGUNDOS
+                    
+                    // 🔥 REMOVE AO FECHAR A ABA
+                    window.addEventListener('beforeunload', function() {
+                        if (viewerRef) {
+                            viewerRef.remove().catch(() => {});
+                        }
+                        clearInterval(heartbeatInterval);
                     });
-
-                    registered = true;
-                    iniciarHeartbeat();
-                    console.log('[VIEWERS] PRESENÇA REGISTRADA:', {
-                        channelId: CHANNEL_ID,
-                        firestoreDocumentId: CHANNEL_ID,
-                        path: 'onlineUsers/' + CHANNEL_ID + '/' + viewerSessionId
+                    
+                    // Remove no disconnect
+                    viewerRef.onDisconnect().remove();
+                    
+                    // 🔥 MONITORA APENAS ESPECTADORES ATIVOS
+                    onlineViewersRef.on('value', (snapshot) => {
+                        if (!snapshot.exists()) {
+                            if (onlineViewersElement) {
+                                onlineViewersElement.textContent = '0';
+                            }
+                            return;
+                        }
+                        
+                        const viewers = snapshot.val();
+                        const now = Date.now();
+                        let activeCount = 0;
+                        
+                        // Conta apenas espectadores com heartbeat recente
+                        Object.keys(viewers).forEach(key => {
+                            const viewer = viewers[key];
+                            if (viewer && viewer.lastHeartbeat) {
+                                const timeDiff = now - viewer.lastHeartbeat;
+                                if (timeDiff < 45000) { // 🔥 45 segundos (com margem)
+                                    activeCount++;
+                                }
+                            }
+                        });
+                        
+                        if (onlineViewersElement) {
+                            onlineViewersElement.textContent = activeCount;
+                        }
                     });
-                } catch (error) {
-                    console.error('[VIEWERS] ERRO AO REGISTRAR PRESENÇA:', {
-                        channelId: CHANNEL_ID,
-                        path: 'onlineUsers/' + CHANNEL_ID + '/' + viewerSessionId,
-                        code: error.code || '',
-                        message: error.message || String(error)
-                    });
-                    if (onlineViewersElement) onlineViewersElement.textContent = '—';
-                } finally {
-                    registrationInProgress = false;
-                }
-            };
-
-            // Se a conexão RTDB chegar antes da autenticação, tenta registrar
-            // novamente assim que o Firebase Auth confirmar o usuário.
-            firebase.auth().onAuthStateChanged(user => {
-                if (user) registrarSessao();
-            });
-
-            // O listener é instalado antes do registro para refletir imediatamente
-            // qualquer sessão já existente no mesmo canal.
-            onlineViewersRef.on('value', snapshot => {
-                const viewers = snapshot.val() || {};
-                const now = Date.now();
-                let activeCount = 0;
-
-                Object.keys(viewers).forEach(key => {
-                    const viewer = viewers[key];
-                    if (!viewer || viewer.isActive === false) return;
-                    const lastSeen = Number(viewer.lastHeartbeat || viewer.timestamp || 0);
-                    if (lastSeen > 0 && now - lastSeen <= 60000) activeCount++;
+                    
+                })
+                .catch(error => {
+                    console.error('Erro ao registrar espectador:', error);
                 });
-
-                if (onlineViewersElement) {
-                    onlineViewersElement.textContent = String(activeCount);
-                }
-                console.log('[VIEWERS] Contagem atualizada:', activeCount, 'canal:', CHANNEL_ID);
-            }, error => {
-                console.error('[VIEWERS] ERRO AO LER PRESENÇAS:', {
-                    channelId: CHANNEL_ID,
-                    path: 'onlineUsers/' + CHANNEL_ID,
-                    code: error.code || '',
-                    message: error.message || String(error)
-                });
-                if (onlineViewersElement) onlineViewersElement.textContent = '—';
-            });
-
-            // Re-registra a sessão quando o Firebase informar que reconectou.
-            const connectionRef = firebase.database().ref('.info/connected');
-            connectionRef.on('value', snapshot => {
-                if (snapshot.val() === true) {
-                    console.log('[VIEWERS] RTDB conectado; registrando/renovando sessão:', CHANNEL_ID);
-                    registrarSessao();
-                } else {
-                    console.warn('[VIEWERS] RTDB desconectado:', CHANNEL_ID);
-                }
-            });
-
-            const encerrarSessao = () => {
-                if (heartbeatInterval) clearInterval(heartbeatInterval);
-                if (viewerRef && registered) {
-                    viewerRef.remove().catch(err => {
-                        console.warn('[VIEWERS] Não foi possível remover a sessão ao sair:', err.code || '', err.message || err);
-                    });
-                }
-            };
-            window.addEventListener('pagehide', encerrarSessao, { once: true });
-            window.addEventListener('beforeunload', encerrarSessao, { once: true });
         }
         
             // ==================== FUNÇÕES PRINCIPAIS ====================
@@ -3072,11 +2964,6 @@ function onYouTubeIframeAPIReady() {
 
 // Função para criar player do YouTube
 function criarPlayerYouTube(videoId, startSeconds = 0, autoplay = true) {
-    // Barreira final: não criar o player (nem permitir pre-roll) sem clique explícito.
-    if (typeof userStartedPlayback === 'undefined' || userStartedPlayback !== true) {
-        console.warn('[PLAYLIST-GUARD] criação do player bloqueada antes de Ligar TV.');
-        return;
-    }
     // Destruir player anterior se existir
     if (youtubePlayer) {
         youtubePlayer.destroy();
@@ -3236,13 +3123,6 @@ function _iniciarMonitorQualidade() {
 }
 
 function onYouTubePlayerStateChange(event) {
-    /* [PTV-PLAYLIST-AUTOPLAY-GUARD-v1] */
-    // Nunca permitir que o YouTube toque antes do clique explícito em Ligar TV.
-    if (event && event.data === 1 && userStartedPlayback !== true) {
-        try { if (event.target && typeof event.target.pauseVideo === 'function') event.target.pauseVideo(); } catch (e) {}
-        console.warn('[PLAYLIST-GUARD] Reprodução bloqueada antes do clique em Ligar TV.');
-        return;
-    }
     console.log('Estado do YouTube:', event.data, '| currentState:', currentState);
     
     if (event.data === 1 && !_qualidadeMonitor) {
@@ -3979,11 +3859,6 @@ videoElement.setAttribute('playsinline', '');
 }
 
 function _carregarVideoYouTube_raw(url, iniciarNoPercentual = 0, autoplay = true) {
-    // Bloqueio absoluto: nenhum iframe/preroll do YouTube antes do clique em Ligar TV.
-    if (typeof userStartedPlayback === 'undefined' || userStartedPlayback !== true) {
-        console.warn('[PLAYLIST-GUARD] YouTube bloqueado antes do clique em Ligar TV.');
-        return;
-    }
     // Evitar múltiplos carregamentos
     if (isLoadingVideo) {
         console.log('Já está carregando vídeo (YouTube), ignorando chamada duplicada');
@@ -4992,19 +4867,20 @@ function verificarFimDoVideo() {
                 
                 const videoUrl = videoInfo.videoUrl || (videoInfo.programa ? videoInfo.programa.videos[currentVideoIndex] : '');
                 
-                // YouTube: não criar o iframe antes do clique.
-                // Mesmo com autoplay=0, o carregamento do player pode iniciar um anúncio pre-roll.
-                // O botão Ligar TV carregará o vídeo sob gesto explícito do usuário.
                 if (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) {
-                    console.log('[TV] YouTube aguardando clique em Ligar TV; iframe ainda não foi criado.');
+                    carregarVideoYouTube(videoUrl, 0);
                 } else {
-                    carregarVideoHTML5(videoUrl, 0, false);
+                    carregarVideoHTML5(videoUrl, 0);
+                }
+                
+                if (videoElement) {
+                    videoElement.pause();
                 }
             }
             
             const aoVivoRecarregado = sessionStorage.getItem('aoVivoRecarregado');
             
-            if (false && aoVivoRecarregado === 'true') { // [PATCH-LIGAR-TV] exige clique explícito em Ligar TV
+            if (aoVivoRecarregado === 'true') {
                 // Caso de recarregamento pelo botão "AO VIVO"
                 userStartedPlayback = true;
                 if (autoplayOverlay) {
@@ -5027,10 +4903,9 @@ function verificarFimDoVideo() {
                 if (videoInfo) {
                     const videoUrl = videoInfo.videoUrl || (videoInfo.programa ? videoInfo.programa.videos[currentVideoIndex] : '');
                     
-                    // YouTube: adiar a criação do iframe até o clique em Ligar TV.
-                    // Assim nenhum anúncio ou vídeo pode começar durante a tela inicial.
+                    // Para o primeiro vídeo, autoplay deve ser false
                     if (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be')) {
-                        console.log('[TV] Player YouTube será criado somente após Ligar TV.');
+                        carregarVideoYouTube(videoUrl, percentualSlot, false);
                     } else {
                         carregarVideoHTML5(videoUrl, percentualSlot, false);
                     }
@@ -5049,8 +4924,7 @@ function verificarFimDoVideo() {
                 setInterval(atualizarHora, 1000);
             }
             
-            // Contagem de espectadores é funcionalidade principal, independente do modo DEBUG.
-            if (CHANNEL_ID) {
+            if (ENABLE_DEBUG && CHANNEL_ID) {
                 inicializarContagemEspectadores();
             }
                 if (PROGRAMMING_MODE === 'grade') {
@@ -6007,7 +5881,7 @@ let donationSystem = {
                     channelId: CHANNEL_ID,
                     amount: amount,
                     paymentType: 'donation',
-                    payerEmail: (currentUserChannel && currentUserChannel.email) ? currentUserChannel.email : ('anon-' + Date.now() + '@anonymous.invalid'),
+                    payerEmail: (currentUserChannel && currentUserChannel.email) ? currentUserChannel.email : ('anon-' + Date.now() + '@canaisdetv.online'),
                     payerId: (currentUserChannel && currentUserChannel.uid) ? currentUserChannel.uid : 'anon-' + Date.now(),
                     payerName: (currentUserChannel && (currentUserChannel.displayName || currentUserChannel.email)) ? (currentUserChannel.displayName || currentUserChannel.email) : 'Visitante Anonimo'
                 })
@@ -6935,48 +6809,7 @@ init();
     lvc.onclick = function(e){ if(e){e.preventDefault();e.stopPropagation();} goToLiveEdge(); return false; };
   }
   function setText(id, t){ var el = document.getElementById(id); if (el) el.textContent = (t == null ? "-" : t); }
-  function atualizarIndicadorReprise(){
-    var wrapper = document.querySelector(".video-wrapper");
-    if (!wrapper) return;
-
-    var clock = document.getElementById("timeDisplay");
-    var badge = document.getElementById("repriseIndicator");
-
-    if (!badge){
-      badge = document.createElement("div");
-      badge.id = "repriseIndicator";
-      badge.textContent = "REPRISE";
-      wrapper.appendChild(badge);
-    } else if (badge.parentElement !== wrapper) {
-      wrapper.appendChild(badge);
-    }
-
-    badge.style.cssText = "position:absolute;display:none;z-index:2147483001;text-align:center;font-family:Arial,sans-serif;font-size:12px;font-weight:800;letter-spacing:2px;color:#ffd54a;text-shadow:0 1px 3px #000;line-height:1.2;pointer-events:none;white-space:nowrap;padding:2px 5px;background:rgba(0,0,0,.45);border-radius:3px;";
-
-    var top = 10;
-    var left = 10;
-    if (clock && clock.offsetHeight > 0 && clock.closest(".video-wrapper") === wrapper){
-      var wr = wrapper.getBoundingClientRect();
-      var cr = clock.getBoundingClientRect();
-      top = Math.max(0, cr.bottom - wr.top + 3);
-      left = Math.max(0, cr.left - wr.left);
-    }
-
-    badge.style.top = top + "px";
-    badge.style.left = left + "px";
-
-    // O vídeo carregado é a referência: não depende do array videos estar preenchido.
-    var idAtual = (typeof loadedVideoId !== "undefined" && loadedVideoId) ? String(loadedVideoId) : "";
-    var ehVideoGravado = !isLive && !!idAtual && idAtual.indexOf("live_stream?channel=") !== 0;
-    badge.style.setProperty("display", ehVideoGravado ? "block" : "none", "important");
-  }
-  function setLiveBadge(on){
-    var d = document.getElementById("liveDot");
-    if (d) { if (on) d.classList.add("active"); else d.classList.remove("active"); }
-    atualizarIndicadorReprise();
-  }
-  var _repriseIndicatorTimer = setInterval(atualizarIndicadorReprise, 1000);
-
+  function setLiveBadge(on){ var d = document.getElementById("liveDot"); if (d) { if (on) d.classList.add("active"); else d.classList.remove("active"); } }
   function fixModePanel(){ var m = document.getElementById("programmingModeDisplay"); if (m && m.textContent !== "Live do YouTube") m.textContent = "Live do YouTube"; }
   function ensureVisible(){ var pi = document.querySelector(".program-info"); if (pi) pi.style.display = ""; var di = document.querySelector(".debug-info"); if (di) di.style.display = ""; }
   function computeCurrentSlot(){   /* [v65-patcher:p2] */
@@ -6996,11 +6829,6 @@ init();
     return { idx: idx, seek: seekSec };
   }
   function playWhenReady(){
-    // A rotina de espera também respeita a autorização explícita do usuário.
-    if (userStartedPlayback !== true) {
-      console.log('[PLAYLIST-GUARD] playWhenReady bloqueado: aguardando Ligar TV.');
-      return;
-    }
     var tries = 0;
     var iv = setInterval(function(){
       tries++;
@@ -7038,7 +6866,7 @@ init();
   // ═══════════════════════════════════════════════════════════════
   // v9 — iframe para live_stream com origin + referrerpolicy (CORRIGIDO)
   // ═══════════════════════════════════════════════════════════════
-  function carregarLiveStream(videoId, autoPlay) {
+  function carregarLiveStream(videoId) {
     var channelId = String(videoId).replace('live_stream?channel=', '').trim();
     if (!channelId) return false;
 
@@ -7051,10 +6879,10 @@ init();
     yc.style.display = 'block';
     yc.innerHTML = '';
 
-    var origin = window.location.origin;
+    var origin = window.location.origin || 'https://canaisdetv.online';
     var url = 'https://www.youtube.com/embed/live_stream' +
               '?channel=' + encodeURIComponent(channelId) +
-              '&autoplay=' + ((autoPlay === true && userStartedPlayback === true) ? '1' : '0') +
+              '&autoplay=1' +
               '&controls=0' +   /* [v74-patcher:p3] sem controles nativos */
               '&playsinline=1' +
               '&modestbranding=1' +
@@ -7084,7 +6912,7 @@ init();
   function loadIntoPlayer(videoId, seekSec, autoPlay){
     _cancelarSeekPendente();   /* [v76-patcher:p3] */
     if (typeof videoId === 'string' && videoId.indexOf('live_stream?channel=') === 0) {
-      return carregarLiveStream(videoId, autoPlay);
+      return carregarLiveStream(videoId);
     }
 
     if (typeof criarPlayerYouTube !== "function") return false;
@@ -7165,8 +6993,6 @@ init();
       isLive = novoIsLive;
       isUpcoming = novoIsUpcoming;
       if (s.videos && s.videos.length && (!videos.length || novoIsLive)) videos = _sortVideosDeterministic(s.videos);
-      setLiveBadge(novoIsLive);
-      atualizarIndicadorReprise();
       return;
     }
     // Live ativa — servidor já decide qual é a correta (a mais antiga).
