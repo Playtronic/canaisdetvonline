@@ -16,7 +16,7 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.0.2">
+    <meta name="version" content="1.0.0.3">
     <meta name="channel-category" content="filmes">
     <meta name="channel-id" content="kbrVBavSxM3hlIqp3mTw">
     <meta name="channel-name" content="Canalryns">
@@ -1249,7 +1249,7 @@
         
  <div class="contact-info">Contato: ryansrgv@gmail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.0.2
+            Versão 1.0.0.3
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -2432,7 +2432,7 @@ function calculateExpectedTime(duration) {
         // CONFIGURAÇÕES DO CANAL
 
         const TV_PROGRAMS = [];
-        const TV_PLAYLIST = [{"id":0,"name":"","url":"PTVX::l1NA154JQEJMLrUBH+HJoxXD+eCXXUSv2Gqxa/EJnQKUptb74yKX+VMw+BIUH0iaWdG9yyO3UymAJL4ovqbZHeq8++2JW776vpMrIsfc0Hi4Dlu9/6Zgtw=="}];
+        const TV_PLAYLIST = [{"id":0,"name":"","url":"PTVX::Xc5DAU7JGubP70bQX4uK3Fr3txAZQm3CvBmAyLrnI2ou9+CaaYSM2/pS3DZEoJYtllVVq5U7iw9TcqLbg+oBZHgRjon20qRqk1NHf9qL5U+ITGUh0/z4jA=="}];
         const PROGRAMMING_MODE = "youtube_live";const TOTAL_PROGRAMS = 0;
         const TOTAL_PLAYLIST_VIDEOS = 1;
         const PROGRAM_VIDEO_COUNTS = [];
@@ -2452,7 +2452,7 @@ function calculateExpectedTime(duration) {
         
         const RELEASE_DATE = "2026-12-26";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.0.2";
+        const CHANNEL_VERSION = "1.0.0.3";
         const CHANNEL_ID = "kbrVBavSxM3hlIqp3mTw";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
@@ -3464,6 +3464,34 @@ function atualizarIconeVolume(volume) {
         }
     }
     
+    // ☁️ Google Drive: encaminhar o arquivo ao proxy de streaming.
+    // O link /file/d/.../view é uma página HTML, não uma mídia compatível com <video>.
+    // O proxy googleDriveMedia usa Drive API e preserva requisições HTTP Range.
+    if (url && typeof url === 'string' && url.indexOf('googleDriveMedia') === -1) {
+        try {
+            let driveFileId = null;
+            // Evita regex com barras invertidas dentro do template HTML do Gerador:
+            // no canal final, essas barras eram consumidas pelo template literal.
+            if (url.indexOf('drive.google.com') !== -1) {
+                const parsedDriveUrl = new URL(url);
+                const pathParts = parsedDriveUrl.pathname.split('/').filter(Boolean);
+                const fileMarker = pathParts.indexOf('d');
+                if (fileMarker !== -1 && pathParts[fileMarker + 1]) {
+                    driveFileId = pathParts[fileMarker + 1];
+                } else {
+                    driveFileId = parsedDriveUrl.searchParams.get('id');
+                }
+            }
+            if (driveFileId && /^[A-Za-z0-9_-]{10,}$/.test(driveFileId)) {
+                url = 'https://us-central1-playtronic-tv.cloudfunctions.net/googleDriveMedia?fileId=' + encodeURIComponent(driveFileId);
+                console.log('☁️ [GOOGLE DRIVE] URL encaminhada ao proxy de streaming:', url);
+            }
+        } catch (driveUrlError) {
+            console.error('❌ [GOOGLE DRIVE] Não foi possível interpretar a URL:', driveUrlError);
+            return;
+        }
+    }
+
     // 🎬 HLS (m3u8) — suporte a streams
     if (url && typeof url === 'string' && /\.m3u8(\?|$|#)/i.test(url)) {
         return carregarVideoHLS(url, iniciarNoPercentual, autoplay);
@@ -6586,6 +6614,36 @@ init();
 })();
 </script>
 
+<script>
+
+(function(){
+  try {
+    var m = document.querySelector(String.fromCharCode(109,101,116,97) + String.fromCharCode(91) + String.fromCharCode(110,97,109,101,61,34) + "programming-mode" + String.fromCharCode(34) + String.fromCharCode(93));
+    var mode = m ? m.getAttribute(String.fromCharCode(99,111,110,116,101,110,116)) : "";
+    if (mode !== "youtube_live") return;
+  } catch(e) { return; }
+  var tries = 0;
+  var iv = setInterval(function(){
+    tries++;
+    var el = document.getElementById("programmingModeDisplay");
+    if (el) el.textContent = "Live do YouTube";
+    try {
+      if (typeof youtubePlayer !== "undefined" && youtubePlayer && typeof playerReady !== "undefined" && playerReady){
+        var d = youtubePlayer.getVideoData ? youtubePlayer.getVideoData() : null;
+        if (d && d.title){
+          var cur = document.getElementById("currentProgram");
+          if (cur) cur.textContent = (d.isLive ? "AO VIVO: " : "") + d.title;
+        }
+      }
+    } catch(e){}
+    if (tries > 600) clearInterval(iv);
+  }, 500);
+})();
+
+</script>
+<script>
+/* [v18 Title Observer] - cobre o caso em que o v8 escreve "Video" (fallback) */(function(){  "use strict";  try {    var meta = document.querySelector(String.fromCharCode(109,101,116,97) + String.fromCharCode(91,110,97,109,101,61,34,112,114,111,103,114,97,109,109,105,110,103,45,109,111,100,101,34,93));    var mode = meta ? meta.getAttribute(String.fromCharCode(99,111,110,116,101,110,116)) : "";    if (mode !== "youtube_live") return;  } catch(e){ return; }  function isFallback(t){    if (!t) return true;    var c = t.trim();    return c === "" || c === "-" || c === "Video" || c === "Video:" ||           c === String.fromCharCode(86,237,100,101,111) || c === String.fromCharCode(86,237,100,101,111,58);  }  function getPlayerTitle(){    try {      if (typeof youtubePlayer === "undefined" || !youtubePlayer) return "";      if (typeof playerReady === "undefined" || !playerReady) return "";      var d = youtubePlayer.getVideoData ? youtubePlayer.getVideoData() : null;      if (!d || !d.title) return "";      return (d.isLive ? "AO VIVO: " : "") + d.title;    } catch(e){ return ""; }  }  function tick(){    var m = document.getElementById("programmingModeDisplay");    if (m && m.textContent !== "Live do YouTube") m.textContent = "Live do YouTube";    var cur = document.getElementById("currentProgram");    if (cur && isFallback(cur.textContent)){      var t = getPlayerTitle();      if (t) cur.textContent = t;    }  }  tick();  setInterval(tick, 800);  ["currentProgram","nextProgram","afterNextProgram"].forEach(function(id){    var el = document.getElementById(id);    if (!el) return;    try { var o = new MutationObserver(tick); o.observe(el, {childList:true,characterData:true,subtree:true}); } catch(e){}  });})();
+</script>
 <script>
 (function(){
   "use strict";
