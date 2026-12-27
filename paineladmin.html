@@ -1267,7 +1267,6 @@ document.getElementById('fSearchUser').addEventListener('input', renderUsers);
 document.querySelectorAll('.modal-overlay').forEach(m => {
   m.addEventListener('click', e => { if (e.target === m) m.classList.remove('active'); });
 });
-
 // [ADMIN-EDIT-FIX] Recarrega canais + quota quando o admin volta da aba do Gerador
 document.addEventListener('visibilitychange', function(){
   if (!document.hidden && currentUser) {
