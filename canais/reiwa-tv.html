@@ -30,7 +30,7 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.0.6">
+    <meta name="version" content="1.0.0.7">
     <meta name="channel-category" content="animes">
     <meta name="channel-id" content="Qb0TM73PRS7rmV5A9T6i">
     <meta name="channel-name" content="Reiwa TV">
@@ -1155,12 +1155,15 @@
             <script data-playtronic-mkv-patch="1">
             (function(){
               var v=document.getElementById('myVideo'); if(!v)return;
+              function clearNotice(){var old=document.getElementById('mkvCompatibilityNotice');if(old)old.remove();}
+              v.addEventListener('playing',clearNotice);
+              v.addEventListener('loadedmetadata',clearNotice);
               v.addEventListener('error',function(){
-                var u=''; try{u=v.currentSrc||v.src||'';}catch(e){}
-                if(!/.mkv(?:[?#]|$)/i.test(u) && u.indexOf('googleDriveMedia')<0)return;
-                console.error('[MPTV] Falha ao decodificar vídeo MKV. O navegador/WebView pode não suportar o contêiner ou os codecs internos.',{url:u,mediaError:v.error&&v.error.code});
+                var u='';try{u=v.currentSrc||v.src||'';}catch(e){}
+                if(!/.mkv(?:[?#]|$)/i.test(u))return;
+                console.error('[MPTV] Falha de reprodução em fonte MKV identificada.',{url:u,mediaError:v.error&&v.error.code});
                 var box=document.getElementById('mkvCompatibilityNotice');
-                if(!box){box=document.createElement('div');box.id='mkvCompatibilityNotice';box.style.cssText='position:absolute;z-index:9999;left:5%;right:5%;top:20%;padding:16px;background:rgba(15,20,30,.96);color:#fff;border:1px solid #e5a33b;border-radius:10px;text-align:center;font:14px/1.5 Arial,sans-serif';box.textContent='Este arquivo MKV não pôde ser reproduzido neste dispositivo. O formato ou os codecs internos podem não ser compatíveis. Converta o vídeo para MP4 com vídeo H.264 e áudio AAC para maior compatibilidade.';(v.parentElement||document.body).appendChild(box);}
+                if(!box){box=document.createElement('div');box.id='mkvCompatibilityNotice';box.style.cssText='position:absolute;z-index:9999;left:5%;right:5%;top:20%;padding:16px;background:rgba(15,20,30,.96);color:#fff;border:1px solid #e5a33b;border-radius:10px;text-align:center;font:14px/1.5 Arial,sans-serif';box.textContent='Este arquivo MKV não pôde ser reproduzido neste dispositivo. O navegador pode não aceitar o contêiner ou os codecs internos. Converta para MP4 com vídeo H.264 e áudio AAC.';(v.parentElement||document.body).appendChild(box);}
               });
             })();
             </script>
@@ -1266,7 +1269,7 @@
         
  <div class="contact-info">Contato: tvmanchete@mail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.0.6
+            Versão 1.0.0.7
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -2448,7 +2451,7 @@ function calculateExpectedTime(duration) {
     <script>
         // CONFIGURAÇÕES DO CANAL
 
-        const TV_PROGRAMS = [{"id":0,"name":"Kamen Rider Gotchard","totalVideos":1,"videos":["PTVX::amZZUCmhyP04rBeKJeZ02YALbVgEl9Efc7c6KEBkCpebMdL9zHm4EuvqYNY4EaZskhryhlv9tvIXwgF+vaWcPd1axhBZDAnjbc+IfLQyt2nN7+D3akYgzrXQdM56vmsccdRCfLzX4R3BxxXHxuI="]}];
+        const TV_PROGRAMS = [{"id":0,"name":"Kamen Rider Gotchard","totalVideos":1,"videos":["PTVX::vEG0pDb1qB4kh5r+h6QM8ubFIKoA2s8PZwXUbW5aQsbLBrJaoBM6nupRxRYGVEj24l+/pLHhFoJOza3iOLb6uqcn6m5T7hKV6sVUc31eWjGr8UnJpap9V4C2k9gh9C+SJwnB9+ykAfYr0unNUtbd1yg="]}];
         const TV_PLAYLIST = [];
         const PROGRAMMING_MODE = "grade";const TOTAL_PROGRAMS = 1;
         const TOTAL_PLAYLIST_VIDEOS = 0;
@@ -2469,7 +2472,7 @@ function calculateExpectedTime(duration) {
         
         const RELEASE_DATE = "2026-12-26";
         const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.0.6";
+        const CHANNEL_VERSION = "1.0.0.7";
         const CHANNEL_ID = "Qb0TM73PRS7rmV5A9T6i";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
