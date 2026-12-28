@@ -2713,15 +2713,31 @@ function isMptvFullscreen() {
   return !!(document.fullscreenElement || document.webkitFullscreenElement);
 }
 
+// Reconhece a página Live mesmo durante a inicialização, inclusive se o botão
+// especializado ainda não foi criado pelo script do canal. Nessas páginas o
+// elemento <video> é apenas um fallback/legado: o conteúdo real usa o YouTube
+// Player API. Chamar video.play() e logo depois video.pause() gera AbortError.
+function isMptvYoutubeLiveDocument(doc) {
+  if (!doc) return false;
+  try {
+    if (doc.querySelector('meta[name="programming-mode"][content="youtube_live"]')) return true;
+    return !!(doc.getElementById('currentProgram') && doc.getElementById('youtubeContainer'));
+  } catch (_) {
+    return false;
+  }
+}
+
 function pauseMptvChannelMedia() {
-  // Proteção central: nenhuma rotina externa do MPTV pode pausar o canal
-  // enquanto a TV está ligada, exceto quando um modal realmente precisa
-  // bloquear a reprodução. Isso evita interromper play() durante o boot Live.
+  // A mídia de páginas Live é controlada pelo YouTube Player API do próprio
+  // canal. Não tocar no <video> auxiliar evita cancelar uma tentativa de play.
+  try {
+    const doc = $('playerFrame') && $('playerFrame').contentDocument;
+    if (!doc || isMptvYoutubeLiveDocument(doc)) return;
+  } catch (_) { return; }
+
   let modalVisible = false;
   try { modalVisible = isAnyMptvModalVisible(); } catch (_) {}
-  if (tvIsOn && !modalVisible) {
-    return;
-  }
+  if (tvIsOn && !modalVisible) return;
 
   try {
     const doc = $('playerFrame') && $('playerFrame').contentDocument;
@@ -3036,15 +3052,14 @@ function startMptvChannelPlaybackWhenReady() {
 
     const playButton = doc.getElementById('autoplayButton');
     const autoplayOverlay = doc.getElementById('autoplayOverlay');
-    const liveModeMeta = doc.querySelector('meta[name="programming-mode"][content="youtube_live"]');
-    const isYoutubeLiveMode = !!liveModeMeta;
+    const isYoutubeLiveMode = isMptvYoutubeLiveDocument(doc);
 
-    if (isYoutubeLiveMode && playButton) {
+    if (isYoutubeLiveMode) {
       installMptvLiveApiTracker(doc);
 
-      // Espera o handler especializado do canal. Se ainda não estiver pronto,
-      // mantém o watchdog ativo em vez de encerrar a inicialização.
-      if (playButton.__live !== true) return false;
+      // Nunca cair no fluxo genérico video.play() em uma página Live.
+      // O botão/handler pode demorar a aparecer; nesse caso o watchdog espera.
+      if (!playButton || playButton.__live !== true) return false;
 
       if (playButton.dataset.multichannelStarted !== '1') {
         try {
