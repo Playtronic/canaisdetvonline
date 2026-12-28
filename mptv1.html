@@ -315,6 +315,42 @@
     body.account-menu-open #channelControls{z-index:2147483012!important}
 
 
+
+    /* Logo do canal: quadrada, centralizada logo abaixo do número do canal. */
+    #broadcastLogo{
+      position:fixed!important;
+      top:66px!important;
+      left:50%!important;
+      right:auto!important;
+      bottom:auto!important;
+      transform:translateX(-50%)!important;
+      width:clamp(38px,5vw,62px)!important;
+      height:clamp(38px,5vw,62px)!important;
+      max-width:none!important;
+      max-height:none!important;
+      aspect-ratio:1/1!important;
+      object-fit:cover!important;
+      border-radius:18%!important;
+      overflow:hidden!important;
+      filter:drop-shadow(0 3px 9px rgba(0,0,0,.72));
+      z-index:2147483011!important;
+    }
+    #broadcastLogo[hidden]{display:none!important}
+    @media(max-width:560px){
+      #broadcastLogo{
+        top:59px!important;
+        width:clamp(34px,9.5vw,47px)!important;
+        height:clamp(34px,9.5vw,47px)!important;
+      }
+    }
+    @media(max-height:420px) and (orientation:landscape){
+      #broadcastLogo{
+        top:55px!important;
+        width:32px!important;
+        height:32px!important;
+      }
+    }
+
 </style>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
