@@ -2276,6 +2276,50 @@ function stopBroadcastPresence() {
   }
 }
 
+// O HTML do canal também registra presença. Canais nunca republicados usam o
+// nome (ex.: "meu-canal") como ID, e não o ID do documento: lemos os dois.
+let broadcastChannelSelfCounts = null; // null = canal ainda carregando
+let broadcastFrameRef = null;
+let broadcastFrameValue = {};
+
+function detectBroadcastChannelCounter(doc) {
+  let frameId = '';
+  let selfCounts = false;
+  try {
+    const meta = doc.querySelector('meta[name="channel-id"]');
+    frameId = String((meta && meta.content) || '').trim();
+    selfCounts = !!frameId && Array.from(doc.scripts).some(script =>
+      script.textContent.includes('function inicializarContagemEspectadores') &&
+      /const ENABLE_DEBUG = true\b/.test(script.textContent));
+  } catch (error) {
+    console.warn('[PLAYER MULTICANAL] Não foi possível ler o contador do canal:', error);
+  }
+  broadcastChannelSelfCounts = selfCounts;
+
+  if (selfCounts && frameId !== broadcastOnlineChannelId && !/[.#$\[\]\/]/.test(frameId)) {
+    broadcastFrameRef = firebase.database().ref('onlineUsers/' + frameId);
+    broadcastFrameRef.on('value', snapshot => {
+      broadcastFrameValue = snapshot.val() || {};
+      updateBroadcastOnlineCount();
+    }, error => console.warn('[PLAYER MULTICANAL] Falha ao ler onlineUsers/' + frameId + ':', error));
+  }
+  // Canal sem contador próprio: o MPTV registra a presença por ele.
+  if (!selfCounts && broadcastOnlineChannelId) {
+    registerBroadcastPresence(broadcastOnlineChannelId, firebase.auth().currentUser || null);
+  }
+  updateBroadcastOnlineCount();
+}
+
+function countChannelSessions(viewers) {
+  const now = Date.now();
+  return Object.keys(viewers).filter(key => {
+    // Entradas "mptv_" repetem a sessão que o próprio canal já registrou.
+    if (key.startsWith('mptv_')) return false;
+    const lastSeen = Number(viewers[key] && viewers[key].lastHeartbeat || 0);
+    return lastSeen > 0 && now - lastSeen < 45000;
+  }).length;
+}
+
 function countBroadcastOnlineUsers(viewers) {
   const now = Date.now();
   const activeUsers = new Set();
@@ -2292,10 +2336,15 @@ function countBroadcastOnlineUsers(viewers) {
 }
 
 function updateBroadcastOnlineCount() {
-  $('broadcastOnlineCount').textContent = String(Math.max(1, countBroadcastOnlineUsers(broadcastOnlineLastValue)));
+  $('broadcastOnlineCount').textContent = String(Math.max(1, broadcastChannelSelfCounts
+    ? countChannelSessions({...broadcastOnlineLastValue, ...broadcastFrameValue})
+    : countBroadcastOnlineUsers(broadcastOnlineLastValue)));
 }
 
 function detachBroadcastOnlineListener() {
+  if (broadcastFrameRef) broadcastFrameRef.off();
+  broadcastFrameRef = null;
+  broadcastFrameValue = {};
   if (broadcastOnlineRef && broadcastOnlineHandler) {
     broadcastOnlineRef.off('value', broadcastOnlineHandler);
   }
@@ -2340,7 +2389,7 @@ function attachBroadcastOnlineListener(channelId) {
 }
 
 async function registerBroadcastPresence(channelId, user = null) {
-  if (!channelId) return;
+  if (!channelId || broadcastChannelSelfCounts !== false) return;
   if (broadcastPresenceChannelId === channelId && broadcastPresenceRef) return;
   if (broadcastPresencePendingChannelId === channelId) return;
 
@@ -2435,6 +2484,7 @@ function initializeBroadcastAuthentication() {
 function setupBroadcastInfo(channel) {
   // Bloqueia a sincronização até o novo HTML do canal terminar de carregar.
   broadcastProgramSyncEnabled = false;
+  broadcastChannelSelfCounts = null;
   $('broadcastChannelName').textContent = channel && channel.name ? channel.name : 'Canal';
   $('broadcastOnlineCount').textContent = '1';
   $('broadcastCurrent').textContent = 'Você está assistindo: —';
@@ -3396,6 +3446,7 @@ function openChannel(channelId) {
     catch (httpsUpgradeError) { console.warn('[MPTV] Não foi possível atualizar fontes HTTP para HTTPS:', httpsUpgradeError); }
     loadChannelCreatorEmailFromFrame();
     injectPlayerOnlyStyle();
+    detectBroadcastChannelCounter($('playerFrame').contentDocument);
 
     // Reconsulta a autorização persistente no carregamento de cada canal.
     // Não depende de o estado antigo do iframe ou da memória ainda existir.
