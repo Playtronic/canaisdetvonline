@@ -2918,101 +2918,150 @@ function installMptvLiveApiTracker(channelDocument) {
 }
 
 function scheduleMptvLiveApiRetry(channelDocument, playButton) {
-  if (!channelDocument || !playButton || playButton.dataset.mptvLiveRetryScheduled === '1') return;
+  if (!channelDocument || !playButton) return;
+
+  // Uma programação pode demorar mais que o primeiro ciclo de inicialização.
+  // O controle é por documento: não bloqueia uma nova tentativa ao trocar de canal.
+  if (playButton.dataset.mptvLiveRetryScheduled === '1') return;
   playButton.dataset.mptvLiveRetryScheduled = '1';
 
-  if (mptvLiveRetryTimer) clearTimeout(mptvLiveRetryTimer);
+  if (mptvLiveRetryTimer) {
+    clearTimeout(mptvLiveRetryTimer);
+    mptvLiveRetryTimer = null;
+  }
+
   const generation = ++mptvLiveRetryGeneration;
   const startedAt = Date.now();
-  const maxRetries = 5;
+  const maxRetries = 12;
+  const maxWaitMs = 120000;
   let retries = 0;
   let retryInFlight = false;
+  let checkTimer = null;
+
+  const isCurrentDocument = () => {
+    try {
+      const frame = $('playerFrame');
+      return generation === mptvLiveRetryGeneration &&
+        frame && frame.contentDocument === channelDocument &&
+        frame.contentWindow === channelDocument.defaultView;
+    } catch (_) {
+      return false;
+    }
+  };
 
   const getProgramState = () => {
     try {
       const offline = channelDocument.getElementById('__liveOffline');
-      if (offline) return 'loaded';
+      if (offline && offline.style.display !== 'none' &&
+          !offline.hidden && !offline.classList.contains('hidden')) {
+        return 'loaded';
+      }
+
       const current = channelDocument.getElementById('currentProgram');
       const value = current ? String(current.textContent || '').trim() : '';
-      if (value && value !== '-' && value !== '—' && !/^carregando(?:\.\.\.)?$/i.test(value)) return 'loaded';
-      return 'pending';
-    } catch (_) {
-      return 'pending';
-    }
+      if (value && value !== '-' && value !== '—' &&
+          !/^carregando(?:\.\.\.)?$/i.test(value) &&
+          !/^verificando(?: transmissão)?(?:\.\.\.)?$/i.test(value)) {
+        return 'loaded';
+      }
+    } catch (_) {}
+    return 'pending';
   };
 
   const scheduleCheck = (delay) => {
-    if (generation !== mptvLiveRetryGeneration) return;
-    mptvLiveRetryTimer = setTimeout(checkAndRetry, delay);
+    if (!isCurrentDocument()) return;
+    if (checkTimer) clearTimeout(checkTimer);
+    checkTimer = setTimeout(checkAndRetry, delay);
+    mptvLiveRetryTimer = checkTimer;
+  };
+
+  const finish = (reason) => {
+    if (checkTimer) clearTimeout(checkTimer);
+    if (mptvLiveRetryTimer === checkTimer) mptvLiveRetryTimer = null;
+    if (reason) console.log('[MPTV] Recuperação da programação Live encerrada:', reason);
   };
 
   const checkAndRetry = () => {
-    if (generation !== mptvLiveRetryGeneration) return;
-    let win;
-    try { win = channelDocument.defaultView; } catch (_) {}
-    if (!win || channelDocument.defaultView !== win) return;
-
+    if (!isCurrentDocument()) return;
     if (getProgramState() === 'loaded') {
-      console.log('[MPTV] Programação Live confirmada; mecanismo de recuperação encerrado.');
+      finish('programação recebida');
       return;
     }
 
-    if (retryInFlight) {
-      scheduleCheck(750);
-      return;
-    }
-
-    let forceRefresh;
-    try { forceRefresh = win.__liveForceRefresh; } catch (_) {}
-    if (typeof forceRefresh !== 'function') {
-      if (Date.now() - startedAt < 30000) {
-        scheduleCheck(300);
-      } else {
-        console.warn('[MPTV] Inicialização Live não disponibilizou __liveForceRefresh após 30 s.');
+    const elapsed = Date.now() - startedAt;
+    if (elapsed >= maxWaitMs || retries >= maxRetries) {
+      finish('limite de tentativas atingido; a verificação poderá ser reiniciada ao reabrir o canal');
+      console.warn('[MPTV] A programação Live não respondeu após ' + retries + ' tentativas.');
+      // Libera o marcador para que um novo ciclo de inicialização possa ser iniciado.
+      try { delete playButton.dataset.mptvLiveRetryScheduled; } catch (_) {
+        playButton.dataset.mptvLiveRetryScheduled = '';
       }
       return;
     }
 
-    const inFlight = Number(win.__mptvLiveApiInFlight) || 0;
-    const elapsed = Date.now() - startedAt;
-    // Aguarda a primeira chamada terminar. Se ela ficar presa por mais de 12 s,
-    // dispara uma nova consulta para não deixar o canal indefinidamente parado.
-    if (inFlight > 0 && elapsed < 12000) {
+    if (retryInFlight) {
+      scheduleCheck(1000);
+      return;
+    }
+
+    let win;
+    try { win = channelDocument.defaultView; } catch (_) {}
+    let forceRefresh;
+    try { forceRefresh = win && win.__liveForceRefresh; } catch (_) {}
+
+    if (typeof forceRefresh !== 'function') {
+      // O HTML do canal injeta o módulo Live de forma assíncrona.
       scheduleCheck(500);
       return;
     }
 
-    if (retries >= maxRetries) {
-      console.warn('[MPTV] Programação não carregou após ' + maxRetries + ' tentativas automáticas.');
+    const inFlight = Number(win.__mptvLiveApiInFlight) || 0;
+    const requestCount = Number(win.__mptvLiveApiRequestCount) || 0;
+
+    // Se uma consulta realmente estiver em andamento, damos tempo para que ela
+    // conclua. Se nenhuma chamada sequer começou, não ficamos aguardando-a.
+    if (inFlight > 0 && elapsed < 10000) {
+      scheduleCheck(900);
       return;
     }
 
     retries++;
     retryInFlight = true;
-    console.warn('[MPTV] Programação ainda não carregou; nova consulta Live ' + retries + '/' + maxRetries + '.');
+    console.warn(
+      '[MPTV] Programação Live pendente; forçando consulta ' +
+      retries + '/' + maxRetries +
+      ' (consultas detectadas: ' + requestCount + ').'
+    );
+
     let result;
     try {
       result = forceRefresh.call(win);
     } catch (error) {
-      console.warn('[MPTV] Nova consulta Live falhou:', error);
+      console.warn('[MPTV] Consulta Live forçada falhou:', error);
       retryInFlight = false;
-      scheduleCheck(2500);
+      scheduleCheck(Math.min(7000, 1500 + retries * 500));
       return;
     }
 
+    // Não considera HTTP/fetch concluído como programação carregada.
+    // Só encerra quando a página atualiza o programa ou mostra estado offline.
     Promise.resolve(result).catch(error => {
-      console.warn('[MPTV] Nova consulta Live rejeitada:', error);
+      console.warn('[MPTV] Consulta Live forçada rejeitada:', error);
       return null;
     }).finally(() => {
       retryInFlight = false;
-      // Dá tempo para aplicarStatusLive() atualizar a programação e o player.
-      scheduleCheck(2500);
+      if (!isCurrentDocument()) return;
+      if (getProgramState() === 'loaded') {
+        finish('programação recebida após consulta forçada');
+        return;
+      }
+      scheduleCheck(Math.min(7000, 1800 + retries * 450));
     });
   };
 
-  // Não considera a chamada fetch como sucesso: só encerra quando a página do
-  // canal realmente informa o programa atual ou apresenta o estado offline.
-  scheduleCheck(2200);
+  // Aguarda o primeiro ciclo normal do canal. Se ele não atualizar a interface,
+  // a rotina força novas consultas sem exigir avançar/retroceder de canal.
+  scheduleCheck(1800);
 }
 
 function startMptvChannelPlaybackWhenReady() {
