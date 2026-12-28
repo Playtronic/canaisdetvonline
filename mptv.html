@@ -3382,6 +3382,7 @@ function openChannel(channelId) {
 
   const url = getChannelUrl(channel);
   currentChannelId = channel.channelId;
+  revalidateTunedChannel(channel);
   updateNavigation();
   updateChannelCreatorEmail('');
   applySubscriptionGate();
@@ -3450,6 +3451,108 @@ function openChannel(channelId) {
   } catch(e) {}
 }
 
+// ---- Validação de canais (mesmas regras do index.html) ----
+// Um canal só entra na lista se: não está offline, tem ownerId, o cadastro em
+// users/{ownerId}/channels/{id} existe com published === true e o HTML responde.
+// Isso esconde canais apagados cujo registro em "channels" ficou para trás.
+const MPTV_VALIDATION_TTL_MS = 5 * 60 * 1000;
+const mptvValidationCache = new Map();
+let mptvChannelListSequence = 0;
+
+async function checkMptvChannel(channel) {
+  if (channel.isOffline) return false;
+  if (typeof channel.ownerId !== 'string' || !channel.ownerId.trim()) return false;
+
+  const snap = await hubDb.collection('users').doc(channel.ownerId)
+    .collection('channels').doc(channel.firestoreId).get({source: 'server'});
+  if (!snap.exists || (snap.data() || {}).published !== true) return false;
+
+  const url = new URL(getChannelUrl(channel), location.href);
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const options = {cache: 'no-store', redirect: 'follow', signal: controller.signal};
+    let response = await fetch(url.href, {...options, method: 'HEAD'});
+    if (response.status === 405 || response.status === 501) {
+      response = await fetch(url.href, {...options, method: 'GET'});
+    }
+    if (response.ok) return true;
+    if (response.status === 404 || response.status === 410) return false;
+    throw new Error('HTTP ' + response.status);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function isMptvChannelValid(channel, maxAge = MPTV_VALIDATION_TTL_MS) {
+  const signature = [channel.ownerId, channel.url, channel.isOffline].join('|');
+  const cached = mptvValidationCache.get(channel.firestoreId);
+  const sameRecord = !!cached && cached.signature === signature;
+  if (sameRecord && Date.now() - cached.checkedAt < maxAge) return cached.valid;
+  try {
+    const valid = await checkMptvChannel(channel);
+    mptvValidationCache.set(channel.firestoreId, {signature, valid, checkedAt: Date.now()});
+    return valid;
+  } catch (error) {
+    // Falha temporária (rede, servidor): mantém o último resultado conhecido.
+    console.warn('[MPTV] Não foi possível validar o canal:', channel.firestoreId, error);
+    return sameRecord ? cached.valid : false;
+  }
+}
+
+async function readValidMptvChannels(snapshot) {
+  const list = [];
+  snapshot.forEach(doc => {
+    const data = doc.data() || {};
+    const channelId = data.channelId || doc.id;
+    if (!channelId || data.suspended === true || data.accountSuspended === true) return;
+    list.push({
+      channelId,
+      firestoreId: doc.id,
+      ownerId: data.ownerId || '',
+      name: data.name || 'Canal sem nome',
+      logo: data.logo || '',
+      url: data.url || '',
+      isOffline: data.isOffline === true,
+      isAdultContent: data.isAdultContent === true,
+      category: data.category || '',
+      createdAt: data.createdAt || null
+    });
+  });
+  const results = await Promise.all(list.map(channel => isMptvChannelValid(channel)));
+  return list.filter((_, index) => results[index]);
+}
+
+function applyMptvChannelList(list) {
+  sortChannels(list);
+  if (!list.length) channels = [];
+  renderChannelList();
+  applySubscriptionGate();
+  notifyConstructReady();
+  if (currentChannelId && !channels.some(c => c.channelId === currentChannelId)) {
+    const next = zapChannels[0] || channels[0];
+    if (next) {
+      openChannel(next.channelId);
+    } else {
+      currentChannelId = null;
+      $('playerFrame').src = 'about:blank';
+      updateNavigation();
+      applySubscriptionGate();
+      setStatus('Nenhum canal publicado disponível.', true);
+      $('loading').style.display = 'flex';
+    }
+  }
+}
+
+// Reconfere o canal sintonizado: o criador pode apagá-lo durante a sessão sem
+// que o registro público mude (e então o listener de "channels" não dispara).
+async function revalidateTunedChannel(channel) {
+  if (await isMptvChannelValid(channel, 30000)) return;
+  if (!channels.some(c => c.channelId === channel.channelId)) return;
+  applyMptvChannelList(channels.filter(c => c.channelId !== channel.channelId));
+}
+
 async function loadChannels() {
   $('retry').style.display = 'none';
   $('spinner').style.display = 'block';
@@ -3457,25 +3560,9 @@ async function loadChannels() {
   try {
     // A coleção raiz channels é o índice público que o Gerador.html atualiza ao publicar.
     const snapshot = await hubDb.collection('channels').get();
-    const found = [];
-    snapshot.forEach(doc => {
-      const data = doc.data() || {};
-      const channelId = data.channelId || doc.id;
-      if (!channelId || data.suspended === true || data.accountSuspended === true) return;
-      found.push({
-        channelId,
-        firestoreId: doc.id,
-        name: data.name || 'Canal sem nome',
-        logo: data.logo || '',
-        url: data.url || '',
-        isOffline: data.isOffline === true,
-        isAdultContent: data.isAdultContent === true,
-        category: data.category || '',
-        createdAt: data.createdAt || null
-      });
-    });
+    const found = await readValidMptvChannels(snapshot);
     sortChannels(found);
-    channels = found;
+    if (!found.length) channels = [];
     renderChannelList();
     $('spinner').style.display = 'none';
     applySubscriptionGate();
@@ -3495,22 +3582,12 @@ async function loadChannels() {
 
     // Mantém a lista sincronizada caso novos canais sejam publicados ou suspensos.
     if (channelSnapshotUnsubscribe) channelSnapshotUnsubscribe();
-    channelSnapshotUnsubscribe = hubDb.collection('channels').onSnapshot(snapshotNow => {
-      const updated = [];
-      snapshotNow.forEach(doc => {
-        const data = doc.data() || {};
-        const id = data.channelId || doc.id;
-        if (!id || data.suspended === true || data.accountSuspended === true) return;
-        updated.push({channelId:id,firestoreId:doc.id,name:data.name || 'Canal sem nome',logo:data.logo || '',url:data.url || '',isOffline:data.isOffline === true,isAdultContent:data.isAdultContent === true,category:data.category || '',createdAt:data.createdAt || null});
-      });
-      sortChannels(updated);
-      channels = updated;
-      renderChannelList();
-      applySubscriptionGate();
-      notifyConstructReady();
-      if (currentChannelId && !channels.some(c => c.channelId === currentChannelId)) {
-        if (zapChannels.length) openChannel(zapChannels[0].channelId);
-      }
+    channelSnapshotUnsubscribe = hubDb.collection('channels').onSnapshot(async snapshotNow => {
+      const sequence = ++mptvChannelListSequence;
+      const updated = await readValidMptvChannels(snapshotNow);
+      // Uma atualização mais nova chegou durante a validação: descarta esta.
+      if (sequence !== mptvChannelListSequence) return;
+      applyMptvChannelList(updated);
     }, error => console.warn('[PLAYER MULTICANAL] Listener de canais:', error));
   } catch(error) {
     console.error('[PLAYER MULTICANAL] Erro ao consultar canais:', error);
