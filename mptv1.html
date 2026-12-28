@@ -3066,33 +3066,52 @@ function scheduleMptvLiveApiRetry(channelDocument, playButton) {
 
 function startMptvChannelPlaybackWhenReady() {
   const frame = $('playerFrame');
-  // Há chamadas simultâneas durante o onload, o clique de energia e a troca
-  // de canal. Mantém apenas um watchdog de inicialização por documento.
+  // Cancela apenas o watchdog anterior; a nova execução acompanha o documento atual.
   if (window.__mptvChannelStartTimer) {
     clearInterval(window.__mptvChannelStartTimer);
     window.__mptvChannelStartTimer = null;
   }
 
   let attempts = 0;
-  const maxAttempts = 720; // até 3 minutos, sem exigir troca manual de canal
+  const maxAttempts = 720; // até 3 minutos
   let finished = false;
+  let lastDocument = null;
 
-  const finish = () => {
+  const finish = (reason) => {
     finished = true;
     if (window.__mptvChannelStartTimer) {
       clearInterval(window.__mptvChannelStartTimer);
       window.__mptvChannelStartTimer = null;
     }
+    if (reason) console.log('[MPTV] Inicialização do canal confirmada:', reason);
+  };
+
+  const liveProgramReady = (doc) => {
+    try {
+      const offline = doc.getElementById('__liveOffline');
+      if (offline && offline.style.display !== 'none' &&
+          !offline.hidden && !offline.classList.contains('hidden')) return true;
+      const current = doc.getElementById('currentProgram');
+      const value = String(current && current.textContent || '').trim();
+      return !!value && value !== '-' && value !== '—' &&
+        !/^carregando(?:\.\.\.)?$/i.test(value) &&
+        !/^verificando(?: transmissão)?(?:\.\.\.)?$/i.test(value);
+    } catch (_) {
+      return false;
+    }
   };
 
   const attemptStart = () => {
-    // Não encerra o watchdog se o estado da TV ainda estiver sendo restaurado.
-    // A versão anterior retornava true aqui e cancelava todas as tentativas.
     if (!tvIsOn) return false;
 
     let doc = null;
     try { doc = frame && frame.contentDocument; } catch (_) {}
     if (!doc) return false;
+
+    if (lastDocument !== doc) {
+      lastDocument = doc;
+      console.log('[MPTV] Documento do canal detectado; iniciando verificação de reprodução.');
+    }
 
     const smartlink = doc.getElementById('smartlinkOverlay');
     if (smartlink) smartlink.style.setProperty('display', 'none', 'important');
@@ -3106,8 +3125,7 @@ function startMptvChannelPlaybackWhenReady() {
     if (isYoutubeLiveMode) {
       installMptvLiveApiTracker(doc);
 
-      // Nunca cair no fluxo genérico video.play() em uma página Live.
-      // O botão/handler pode demorar a aparecer; nesse caso o watchdog espera.
+      // O hook Live é instalado assincronamente pelo próprio canal.
       if (!playButton || playButton.__live !== true) return false;
 
       if (playButton.dataset.multichannelStarted !== '1') {
@@ -3121,12 +3139,23 @@ function startMptvChannelPlaybackWhenReady() {
           return false;
         }
       }
-      return true;
+
+      // Não encerra o watchdog só porque o clique foi enviado. Aguarda o canal
+      // confirmar programação ou estado offline; assim, falhas silenciosas
+      // continuam sendo acompanhadas sem exigir zapping manual.
+      return liveProgramReady(doc);
     }
 
     if (playButton && autoplayOverlay && !autoplayOverlay.classList.contains('hidden')) {
-      try { playButton.click(); }
-      catch (error) { console.warn('[MPTV] Não foi possível iniciar o canal:', error); }
+      if (playButton.dataset.multichannelStarted !== '1') {
+        try {
+          playButton.click();
+          playButton.dataset.multichannelStarted = '1';
+          console.log('[MPTV] Clique de reprodução enviado ao canal.');
+        } catch (error) {
+          console.warn('[MPTV] Não foi possível iniciar o canal:', error);
+        }
+      }
       if (!autoplayOverlay.classList.contains('hidden')) return false;
     }
 
@@ -3136,22 +3165,42 @@ function startMptvChannelPlaybackWhenReady() {
 
     const videos = Array.from(doc.querySelectorAll('video'));
     if (videos.length) {
-      let requested = false;
-      videos.forEach(video => {
-        if (video.paused) {
-          requested = true;
+      let anyPlaying = false;
+      videos.forEach((video) => {
+        if (!video.paused && video.readyState >= 2) {
+          anyPlaying = true;
+          return;
+        }
+
+        if (video.paused && video.dataset.mptvPlayRequested !== '1') {
+          video.dataset.mptvPlayRequested = '1';
           try {
             const result = video.play();
-            if (result && typeof result.catch === 'function') {
-              result.catch(error => console.warn('[MPTV] Reprodução bloqueada:', error));
+            if (result && typeof result.then === 'function') {
+              result.then(() => {
+                if (video.paused) video.dataset.mptvPlayRequested = '';
+              }).catch(error => {
+                video.dataset.mptvPlayRequested = '';
+                console.warn('[MPTV] Reprodução bloqueada; nova tentativa será feita:', error);
+              });
             }
           } catch (error) {
+            video.dataset.mptvPlayRequested = '';
             console.warn('[MPTV] Falha ao retomar vídeo:', error);
           }
         }
+        if (!video.paused && video.readyState >= 2) anyPlaying = true;
       });
-      if (requested || videos.some(video => !video.paused)) return true;
+      return anyPlaying;
     }
+
+    // Alguns canais usam um player incorporado em vez de <video>.
+    // Só considera inicializado quando o iframe do player realmente existe.
+    const embeddedPlayer = doc.querySelector(
+      'iframe[src*="youtube.com/embed/"], iframe[src*="player.vimeo.com/"], iframe[src*="content.jwplatform.com/"]'
+    );
+    if (embeddedPlayer && embeddedPlayer.getAttribute('src')) return true;
+
     return false;
   };
 
@@ -3159,18 +3208,18 @@ function startMptvChannelPlaybackWhenReady() {
     if (finished) return;
     attempts++;
     if (attemptStart()) {
-      finish();
+      finish('player/programação disponível');
       return;
     }
     if (attempts >= maxAttempts) {
-      console.warn('[MPTV] Inicialização do canal não foi concluída após 3 minutos; watchdog encerrado.');
+      console.warn('[MPTV] Inicialização do canal não foi confirmada após 3 minutos; será retomada na próxima troca/reabertura.');
       finish();
     }
   };
 
   run();
   if (!finished) {
-    window.__mptvChannelStartTimer = setInterval(run, 250);
+    window.__mptvChannelStartTimer = setInterval(run, 500);
   }
 }
 
