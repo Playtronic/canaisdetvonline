@@ -2982,13 +2982,30 @@ function scheduleMptvLiveApiRetry(channelDocument, playButton) {
 
 function startMptvChannelPlaybackWhenReady() {
   const frame = $('playerFrame');
+  // Há chamadas simultâneas durante o onload, o clique de energia e a troca
+  // de canal. Mantém apenas um watchdog de inicialização por documento.
+  if (window.__mptvChannelStartTimer) {
+    clearInterval(window.__mptvChannelStartTimer);
+    window.__mptvChannelStartTimer = null;
+  }
+
   let attempts = 0;
-  let timer = null;
-  const attemptStart = () => {
-    if (!tvIsOn) {
-      if (timer) clearInterval(timer);
-      return true;
+  const maxAttempts = 720; // até 3 minutos, sem exigir troca manual de canal
+  let finished = false;
+
+  const finish = () => {
+    finished = true;
+    if (window.__mptvChannelStartTimer) {
+      clearInterval(window.__mptvChannelStartTimer);
+      window.__mptvChannelStartTimer = null;
     }
+  };
+
+  const attemptStart = () => {
+    // Não encerra o watchdog se o estado da TV ainda estiver sendo restaurado.
+    // A versão anterior retornava true aqui e cancelava todas as tentativas.
+    if (!tvIsOn) return false;
+
     let doc = null;
     try { doc = frame && frame.contentDocument; } catch (_) {}
     if (!doc) return false;
@@ -3004,43 +3021,36 @@ function startMptvChannelPlaybackWhenReady() {
     const isYoutubeLiveMode = !!liveModeMeta;
 
     if (isYoutubeLiveMode && playButton) {
-      // Instala o monitor antes do clique: assim sabemos se a chamada
-      // refreshLiveStatus já está em andamento e evitamos duplicá-la.
       installMptvLiveApiTracker(doc);
 
-      // O modo Live substitui o handler comum por um handler próprio que
-      // consulta o estado da transmissão no servidor. Clicar antes dessa
-      // substituição apenas fecha/atualiza o overlay comum e NÃO inicia a Live.
-      // O clone recebe __live=true somente depois que o handler especial está
-      // instalado; portanto, aguardamos esse sinal antes do primeiro clique.
+      // Espera o handler especializado do canal. Se ainda não estiver pronto,
+      // mantém o watchdog ativo em vez de encerrar a inicialização.
       if (playButton.__live !== true) return false;
 
-      // O handler Live mantém o overlay visível como indicador de carregamento
-      // enquanto consulta o servidor. Não podemos usar o desaparecimento do
-      // overlay como confirmação nem repetir o clique a cada 100 ms.
       if (playButton.dataset.multichannelStarted !== '1') {
-        try { playButton.click(); }
-        catch (error) { console.warn('[MPTV] Não foi possível iniciar o canal Live:', error); return false; }
-        playButton.dataset.multichannelStarted = '1';
-        scheduleMptvLiveApiRetry(doc, playButton);
+        try {
+          playButton.click();
+          playButton.dataset.multichannelStarted = '1';
+          console.log('[MPTV] Clique de inicialização Live enviado ao canal.');
+          scheduleMptvLiveApiRetry(doc, playButton);
+        } catch (error) {
+          console.warn('[MPTV] Não foi possível iniciar o canal Live:', error);
+          return false;
+        }
       }
       return true;
     }
 
     if (playButton && autoplayOverlay && !autoplayOverlay.classList.contains('hidden')) {
-      // Cada HTML de canal recria o overlay Ligar TV. Não marcar a tentativa
-      // como concluída antes de confirmar que o handler do canal realmente
-      // recebeu o clique e ocultou o overlay. Se o handler ainda não estiver
-      // pronto, retornamos false para tentar novamente no próximo intervalo.
-      try { playButton.click(); } catch (error) { console.warn('[MPTV] Não foi possível iniciar o canal:', error); }
+      try { playButton.click(); }
+      catch (error) { console.warn('[MPTV] Não foi possível iniciar o canal:', error); }
       if (!autoplayOverlay.classList.contains('hidden')) return false;
     }
+
     if (playButton && autoplayOverlay && autoplayOverlay.classList.contains('hidden')) {
       playButton.dataset.multichannelStarted = '1';
     }
 
-    // Em uma reativação da TV, o botão original já pode ter sido usado.
-    // Nesse caso, retoma os vídeos pausados diretamente.
     const videos = Array.from(doc.querySelectorAll('video'));
     if (videos.length) {
       let requested = false;
@@ -3049,8 +3059,12 @@ function startMptvChannelPlaybackWhenReady() {
           requested = true;
           try {
             const result = video.play();
-            if (result && typeof result.catch === 'function') result.catch(error => console.warn('[MPTV] Reprodução bloqueada:', error));
-          } catch (error) { console.warn('[MPTV] Falha ao retomar vídeo:', error); }
+            if (result && typeof result.catch === 'function') {
+              result.catch(error => console.warn('[MPTV] Reprodução bloqueada:', error));
+            }
+          } catch (error) {
+            console.warn('[MPTV] Falha ao retomar vídeo:', error);
+          }
         }
       });
       if (requested || videos.some(video => !video.paused)) return true;
@@ -3058,11 +3072,23 @@ function startMptvChannelPlaybackWhenReady() {
     return false;
   };
 
-  if (attemptStart()) return;
-  timer = setInterval(() => {
+  const run = () => {
+    if (finished) return;
     attempts++;
-    if (attemptStart() || attempts >= 240) clearInterval(timer);
-  }, 250);
+    if (attemptStart()) {
+      finish();
+      return;
+    }
+    if (attempts >= maxAttempts) {
+      console.warn('[MPTV] Inicialização do canal não foi concluída após 3 minutos; watchdog encerrado.');
+      finish();
+    }
+  };
+
+  run();
+  if (!finished) {
+    window.__mptvChannelStartTimer = setInterval(run, 250);
+  }
 }
 
 async function turnOnMptvTv(event) {
