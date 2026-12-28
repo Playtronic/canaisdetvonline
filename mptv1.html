@@ -3133,8 +3133,29 @@ function startMptvChannelPlaybackWhenReady() {
     if (isYoutubeLiveMode) {
       installMptvLiveApiTracker(doc);
 
-      // O hook Live é instalado assincronamente pelo próprio canal.
+      // O hook Live e a API IFrame do YouTube são carregados em momentos
+      // diferentes. A existência de criarPlayerYouTube ou do botão não prova
+      // que YT.Player já esteja disponível. Se clicarmos antes disso, o canal
+      // pode consultar o status, mas falhar ao construir o player; ao trocar
+      // de canal a API já terminou de carregar e parece "se corrigir sozinha".
       if (!playButton || playButton.__live !== true) return false;
+
+      let youtubeApiReady = false;
+      try {
+        const channelWindow = doc.defaultView;
+        youtubeApiReady = !!(channelWindow && channelWindow.YT &&
+          typeof channelWindow.YT.Player === 'function');
+      } catch (_) {}
+
+      if (!youtubeApiReady) {
+        try {
+          if (!doc.defaultView.__mptvYoutubeApiWaitLogged) {
+            doc.defaultView.__mptvYoutubeApiWaitLogged = true;
+            console.log('[MPTV] Canal Live detectado; aguardando a API YT.Player antes de iniciar.');
+          }
+        } catch (_) {}
+        return false;
+      }
 
       if (playButton.dataset.multichannelStarted !== '1') {
         try {
