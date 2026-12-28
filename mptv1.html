@@ -171,6 +171,12 @@
     body.hud-visible #broadcastInfo{opacity:1}
     /* Em canais bloqueados, a programação permanece sobre o gate Premium. */
     body.premium-blocked #broadcastInfo{z-index:2147483010!important;opacity:1!important;visibility:visible!important;display:flex!important;pointer-events:none!important}
+    #broadcastLogo{
+      display:block;width:auto;height:auto;max-width:min(6em,40vw);
+      max-height:min(3em,14vh);object-fit:contain;
+      filter:drop-shadow(0 1px 3px rgba(0,0,0,.72));
+    }
+    #broadcastLogo[hidden]{display:none}
     #broadcastOnline{
       display:inline-block;max-width:100%;padding:.08em .34em;
       color:#efff00;background:rgba(0,0,0,.65);font-size:.52em;
@@ -409,6 +415,7 @@
     </div>
   </section>
   <section id="broadcastInfo" aria-live="polite" aria-label="Informações da transmissão">
+    <img id="broadcastLogo" alt="" hidden onload="this.hidden=false" onerror="this.hidden=true">
     <div id="broadcastOnline">ONLINE: <span id="broadcastOnlineCount">0</span></div>
     <div id="broadcastChannelName">Canal</div>
     <div id="broadcastSchedule">
@@ -2487,6 +2494,10 @@ function setupBroadcastInfo(channel) {
   broadcastChannelSelfCounts = null;
   $('broadcastChannelName').textContent = channel && channel.name ? channel.name : 'Canal';
   $('broadcastOnlineCount').textContent = '1';
+  const logo = $('broadcastLogo');
+  logo.hidden = true;
+  logo.removeAttribute('src');
+  if (channel && channel.logo) logo.src = channel.logo;
   $('broadcastCurrent').textContent = 'Você está assistindo: —';
   $('broadcastNext').textContent = 'Em seguida: —';
   $('broadcastAfter').textContent = 'Depois: —';
