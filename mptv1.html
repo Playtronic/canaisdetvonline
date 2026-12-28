@@ -2733,7 +2733,8 @@ let mptvOverlayWasVisible = false;
 let mptvTvWasOnBeforeOverlay = false;
 function enforceMptvPauseForOverlays() {
   const modalVisible = isAnyMptvModalVisible();
-  const powerButtonVisible = isMptvElementVisible($('tvPowerGate')) || isMptvElementVisible($('tvPowerButton'));
+  // tvIsOn é a fonte de verdade após a autorização. A visibilidade residual
+  // do botão de energia durante a transição não pode pausar o vídeo recém-iniciado.
   if (modalVisible) {
     if (!mptvOverlayWasVisible) mptvTvWasOnBeforeOverlay = tvIsOn;
     mptvOverlayWasVisible = true;
@@ -2759,7 +2760,7 @@ function enforceMptvPauseForOverlays() {
       }
     }
   }
-  if (powerButtonVisible || !tvIsOn) pauseMptvChannelMedia();
+  if (!tvIsOn) pauseMptvChannelMedia();
 }
 setInterval(enforceMptvPauseForOverlays, 180);
 document.addEventListener('visibilitychange', () => {
