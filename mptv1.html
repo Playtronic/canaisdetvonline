@@ -3555,7 +3555,9 @@ let channelListSequence = 0;
 
 async function isChannelDeleted(doc) {
   const data = doc.data() || {};
-  if (!data.url || typeof data.ownerId !== 'string' || !data.ownerId.trim()) return true;
+  // Ausência de URL/ownerId no índice público não prova que o canal foi apagado.
+  // Em documentos legados ou parcialmente sincronizados, mantenha o canal visível.
+  if (!data.url || typeof data.ownerId !== 'string' || !data.ownerId.trim()) return false;
   const key = doc.id + '|' + data.url;
   if (channelsConfirmed.has(key)) return false;
 
@@ -3590,79 +3592,137 @@ async function findDeletedChannels(snapshot) {
   return deleted;
 }
 
+let channelLoadSequence = 0;
+let channelLoadInProgress = false;
+
+function channelsFromSnapshot(snapshot, deletedIds = new Set()) {
+  const found = [];
+  snapshot.forEach(doc => {
+    if (deletedIds.has(doc.id)) return;
+    const data = doc.data() || {};
+    const channelId = data.channelId || doc.id;
+    if (!channelId || data.suspended === true || data.accountSuspended === true) return;
+    found.push({
+      channelId,
+      firestoreId: doc.id,
+      name: data.name || 'Canal sem nome',
+      logo: data.logo || '',
+      url: data.url || '',
+      isOffline: data.isOffline === true,
+      isAdultContent: data.isAdultContent === true,
+      category: data.category || '',
+      createdAt: data.createdAt || null
+    });
+  });
+  sortChannels(found);
+  return found;
+}
+
+function showChannelsFromSnapshot(snapshot) {
+  channels = channelsFromSnapshot(snapshot);
+  renderChannelList();
+  $('spinner').style.display = 'none';
+  applySubscriptionGate();
+  notifyConstructReady();
+  if (!channels.length) {
+    setStatus('Nenhum canal publicado foi encontrado na coleção channels do Firestore.', true);
+    $('retry').style.display = 'inline-block';
+    return false;
+  }
+  const params = new URLSearchParams(location.search);
+  const requested = params.get('channel');
+  const requestedNumber = params.get('number');
+  const directNumberChannel = requestedNumber != null ? findChannelByNumber(requestedNumber) : null;
+  const requestedChannel = channels.find(c => c.channelId === requested && !isAdultChannel(c));
+  const first = requestedChannel || directNumberChannel || zapChannels[0] || channels[0];
+  if (first && !currentChannelId) openChannel(first.channelId);
+  return true;
+}
+
+async function getPublicChannelsSnapshot() {
+  let lastError;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      // O timeout impede que a interface permaneça indefinidamente em "Carregando".
+      return await Promise.race([
+        hubDb.collection('channels').get({ source: 'server' }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Tempo esgotado ao consultar o Firestore')), 12000))
+      ]);
+    } catch (error) {
+      lastError = error;
+      console.warn('[PLAYER MULTICANAL] Consulta de canais falhou (' + attempt + '/3):', error);
+      if (attempt < 3) await new Promise(resolve => setTimeout(resolve, 700 * attempt));
+    }
+  }
+  throw lastError || new Error('Não foi possível consultar os canais.');
+}
+
 async function loadChannels() {
+  if (channelLoadInProgress) return;
+  channelLoadInProgress = true;
+  const sequence = ++channelLoadSequence;
   $('retry').style.display = 'none';
   $('spinner').style.display = 'block';
   setStatus('Consultando a coleção pública channels...');
   try {
-    // A coleção raiz channels é o índice público que o Gerador.html atualiza ao publicar.
-    const snapshot = await hubDb.collection('channels').get();
-    const deleted = await findDeletedChannels(snapshot);
-    const found = [];
-    snapshot.forEach(doc => {
-      if (deleted.has(doc.id)) return;
-      const data = doc.data() || {};
-      const channelId = data.channelId || doc.id;
-      if (!channelId || data.suspended === true || data.accountSuspended === true) return;
-      found.push({
-        channelId,
-        firestoreId: doc.id,
-        name: data.name || 'Canal sem nome',
-        logo: data.logo || '',
-        url: data.url || '',
-        isOffline: data.isOffline === true,
-        isAdultContent: data.isAdultContent === true,
-        category: data.category || '',
-        createdAt: data.createdAt || null
-      });
-    });
-    sortChannels(found);
-    channels = found;
-    renderChannelList();
-    $('spinner').style.display = 'none';
-    applySubscriptionGate();
-    notifyConstructReady();
-    if (!channels.length) {
-      setStatus('Nenhum canal publicado foi encontrado na coleção channels do Firestore.', true);
-      $('retry').style.display = 'inline-block';
-      return;
-    }
-    const params = new URLSearchParams(location.search);
-    const requested = params.get('channel');
-    const requestedNumber = params.get('number');
-    const directNumberChannel = requestedNumber != null ? findChannelByNumber(requestedNumber) : null;
-    const requestedChannel = channels.find(c => c.channelId === requested && !isAdultChannel(c));
-    const first = requestedChannel || directNumberChannel || zapChannels[0] || channels[0];
-    if (first) openChannel(first.channelId);
+    // A coleção raiz channels é o índice público atualizado pelo Gerador.html.
+    const snapshot = await getPublicChannelsSnapshot();
+    if (sequence !== channelLoadSequence) return;
 
-    // Mantém a lista sincronizada caso novos canais sejam publicados ou suspensos.
-    if (channelSnapshotUnsubscribe) channelSnapshotUnsubscribe();
-    channelSnapshotUnsubscribe = hubDb.collection('channels').onSnapshot(async snapshotNow => {
-      const sequence = ++channelListSequence;
-      const deletedNow = await findDeletedChannels(snapshotNow);
-      if (sequence !== channelListSequence) return;
-      const updated = [];
-      snapshotNow.forEach(doc => {
-        if (deletedNow.has(doc.id)) return;
-        const data = doc.data() || {};
-        const id = data.channelId || doc.id;
-        if (!id || data.suspended === true || data.accountSuspended === true) return;
-        updated.push({channelId:id,firestoreId:doc.id,name:data.name || 'Canal sem nome',logo:data.logo || '',url:data.url || '',isOffline:data.isOffline === true,isAdultContent:data.isAdultContent === true,category:data.category || '',createdAt:data.createdAt || null});
-      });
-      sortChannels(updated);
-      channels = updated;
+    // Primeiro mostra os canais sem esperar as verificações individuais de exclusão.
+    // Antes, cada canal podia aguardar até 6 segundos e deixar a tela presa no loading.
+    const hasChannels = showChannelsFromSnapshot(snapshot);
+
+    // A checagem de exclusão roda em segundo plano e nunca bloqueia a abertura do player.
+    findDeletedChannels(snapshot).then(deleted => {
+      if (sequence !== channelLoadSequence || !deleted.size) return;
+      channels = channelsFromSnapshot(snapshot, deleted);
       renderChannelList();
       applySubscriptionGate();
       notifyConstructReady();
       if (currentChannelId && !channels.some(c => c.channelId === currentChannelId)) {
         if (zapChannels.length) openChannel(zapChannels[0].channelId);
       }
-    }, error => console.warn('[PLAYER MULTICANAL] Listener de canais:', error));
+      console.log('[PLAYER MULTICANAL] Lista atualizada após verificação de exclusões.');
+    }).catch(error => console.warn('[PLAYER MULTICANAL] Verificação de exclusões adiada:', error));
+
+    if (!hasChannels) return;
+
+    // Listener em tempo real: a lista acompanha publicações, edições e suspensões.
+    if (channelSnapshotUnsubscribe) channelSnapshotUnsubscribe();
+    channelSnapshotUnsubscribe = hubDb.collection('channels').onSnapshot(snapshotNow => {
+      const listenerSequence = ++channelListSequence;
+      const updated = channelsFromSnapshot(snapshotNow);
+      channels = updated;
+      renderChannelList();
+      $('spinner').style.display = 'none';
+      applySubscriptionGate();
+      notifyConstructReady();
+      if (currentChannelId && !channels.some(c => c.channelId === currentChannelId)) {
+        if (zapChannels.length) openChannel(zapChannels[0].channelId);
+      }
+      // Verificação de exclusão também fica fora do caminho crítico do listener.
+      findDeletedChannels(snapshotNow).then(deletedNow => {
+        if (listenerSequence !== channelListSequence || !deletedNow.size) return;
+        channels = channelsFromSnapshot(snapshotNow, deletedNow);
+        renderChannelList();
+        applySubscriptionGate();
+        notifyConstructReady();
+      }).catch(error => console.warn('[PLAYER MULTICANAL] Verificação de exclusões do listener:', error));
+    }, error => {
+      console.warn('[PLAYER MULTICANAL] Listener de canais:', error);
+      if (!channels.length) {
+        setStatus('A conexão em tempo real falhou. Os canais já carregados continuam disponíveis.', true);
+        $('retry').style.display = 'inline-block';
+      }
+    });
   } catch(error) {
     console.error('[PLAYER MULTICANAL] Erro ao consultar canais:', error);
     $('spinner').style.display = 'none';
     setStatus('Falha ao consultar os canais no Firebase: ' + (error.message || error), true);
     $('retry').style.display = 'inline-block';
+  } finally {
+    if (sequence === channelLoadSequence) channelLoadInProgress = false;
   }
 }
 
