@@ -499,19 +499,25 @@ const $ = id => document.getElementById(id);
 // ao iniciar este documento. Login, conta, assinatura e demais dados são mantidos.
 const MPTV_TV_STARTED_KEY = 'playtronic_tv_started_v1';
 (function resetMptvTvAuthorizationOnAppLaunch() {
+  // mptv_started=1 é um sinal explícito de continuidade da sessão enviado
+  // durante a troca de canal. Não pode ser apagado antes de hasMptvTvStarted()
+  // lê-lo; apagá-lo aqui fazia a TV voltar a "desligada" aleatoriamente e
+  // impedia startMptvChannelPlaybackWhenReady() de clicar no botão Live.
+  let continuingSession = false;
+  try {
+    continuingSession = new URLSearchParams(location.search).get('mptv_started') === '1';
+  } catch (_) {}
+
+  // Só limpa uma autorização antiga quando a página foi aberta sem o marcador
+  // de continuidade. Em navegações internas, preserva o estado persistido.
+  if (continuingSession) return;
+
   try { localStorage.removeItem(MPTV_TV_STARTED_KEY); } catch (_) {}
   try { sessionStorage.removeItem(MPTV_TV_STARTED_KEY); } catch (_) {}
   try {
     const parts = String(window.name || '').split('|').filter(Boolean)
       .filter(part => part !== 'MPTV_TV_STARTED');
     window.name = parts.join('|');
-  } catch (_) {}
-  try {
-    const url = new URL(location.href);
-    if (url.searchParams.has('mptv_started')) {
-      url.searchParams.delete('mptv_started');
-      history.replaceState(history.state, '', url.pathname + url.search + url.hash);
-    }
   } catch (_) {}
 })();
 function hasMptvTvStarted() {
@@ -3650,6 +3656,7 @@ function openChannel(channelId) {
       mptvTvSessionStarted = true;
       tvIsOn = true;
       document.body.classList.add('mptv-tv-authorized');
+      console.log('[MPTV] Sessão da TV preservada; iniciando canal automaticamente.');
     }
     const resumePreviousTvSession = hasMptvTvStarted() || (mptvTvWasOnBeforeChannelSwitch && tvIsOn);
     mptvChannelSwitchInProgress = false;
