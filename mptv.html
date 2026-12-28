@@ -3501,6 +3501,48 @@ function openChannel(channelId) {
   } catch(e) {}
 }
 
+// Esconde canais apagados (mesmos critérios do index.html). Só esconde com
+// resposta definitiva: se a consulta falhar ou for recusada, o canal continua.
+const channelsConfirmed = new Set();
+let channelListSequence = 0;
+
+async function isChannelDeleted(doc) {
+  const data = doc.data() || {};
+  if (!data.url || typeof data.ownerId !== 'string' || !data.ownerId.trim()) return true;
+  const key = doc.id + '|' + data.url;
+  if (channelsConfirmed.has(key)) return false;
+
+  const htmlGone = (async () => {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 6000);
+    try {
+      const response = await fetch(new URL(data.url, location.href).href, {method:'HEAD', cache:'no-store', signal:abort.signal});
+      return response.status === 404 || response.status === 410;
+    } catch (error) { return false; }
+    finally { clearTimeout(timer); }
+  })();
+  const recordGone = Promise.race([
+    hubDb.collection('users').doc(data.ownerId).collection('channels').doc(doc.id).get()
+      // Resposta vinda só do cache (sem rede) não prova que foi apagado.
+      .then(snap => !(snap.metadata && snap.metadata.fromCache) && (!snap.exists || (snap.data() || {}).published !== true))
+      .catch(() => false),
+    new Promise(resolve => setTimeout(() => resolve(false), 6000))
+  ]);
+
+  const gone = (await Promise.all([htmlGone, recordGone])).some(Boolean);
+  if (!gone) channelsConfirmed.add(key);
+  return gone;
+}
+
+async function findDeletedChannels(snapshot) {
+  const docs = [];
+  snapshot.forEach(doc => docs.push(doc));
+  const results = await Promise.all(docs.map(isChannelDeleted));
+  const deleted = new Set(docs.filter((doc, i) => results[i]).map(doc => doc.id));
+  console.log('[PLAYER MULTICANAL] Canais ocultados como apagados:', deleted.size, 'de', docs.length, Array.from(deleted));
+  return deleted;
+}
+
 async function loadChannels() {
   $('retry').style.display = 'none';
   $('spinner').style.display = 'block';
@@ -3508,8 +3550,10 @@ async function loadChannels() {
   try {
     // A coleção raiz channels é o índice público que o Gerador.html atualiza ao publicar.
     const snapshot = await hubDb.collection('channels').get();
+    const deleted = await findDeletedChannels(snapshot);
     const found = [];
     snapshot.forEach(doc => {
+      if (deleted.has(doc.id)) return;
       const data = doc.data() || {};
       const channelId = data.channelId || doc.id;
       if (!channelId || data.suspended === true || data.accountSuspended === true) return;
@@ -3546,9 +3590,13 @@ async function loadChannels() {
 
     // Mantém a lista sincronizada caso novos canais sejam publicados ou suspensos.
     if (channelSnapshotUnsubscribe) channelSnapshotUnsubscribe();
-    channelSnapshotUnsubscribe = hubDb.collection('channels').onSnapshot(snapshotNow => {
+    channelSnapshotUnsubscribe = hubDb.collection('channels').onSnapshot(async snapshotNow => {
+      const sequence = ++channelListSequence;
+      const deletedNow = await findDeletedChannels(snapshotNow);
+      if (sequence !== channelListSequence) return;
       const updated = [];
       snapshotNow.forEach(doc => {
+        if (deletedNow.has(doc.id)) return;
         const data = doc.data() || {};
         const id = data.channelId || doc.id;
         if (!id || data.suspended === true || data.accountSuspended === true) return;
