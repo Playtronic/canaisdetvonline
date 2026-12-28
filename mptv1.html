@@ -2845,6 +2845,7 @@ function installMptvLiveApiTracker(channelDocument) {
     if (typeof originalFetch !== 'function') return;
 
     win.__mptvLiveApiInFlight = 0;
+    win.__mptvLiveApiRequestCount = 0;
     win.__mptvLiveApiTrackerInstalled = true;
     win.fetch = function(input, init) {
       let requestUrl = '';
@@ -2853,7 +2854,10 @@ function installMptvLiveApiTracker(channelDocument) {
           (input && input.url) || String(input || '');
       } catch (_) {}
       const isLiveApi = /refreshLiveStatus/i.test(requestUrl);
-      if (isLiveApi) win.__mptvLiveApiInFlight++;
+      if (isLiveApi) {
+        win.__mptvLiveApiInFlight++;
+        win.__mptvLiveApiRequestCount++;
+      }
       let request;
       try {
         request = originalFetch.apply(this, arguments);
@@ -2878,46 +2882,39 @@ function scheduleMptvLiveApiRetry(channelDocument, playButton) {
   if (mptvLiveRetryTimer) clearTimeout(mptvLiveRetryTimer);
   const generation = ++mptvLiveRetryGeneration;
   const startedAt = Date.now();
+  let retrySent = false;
 
-  const currentProgramIsMissing = () => {
-    if (generation !== mptvLiveRetryGeneration) return false;
-    const outer = $('broadcastCurrent');
-    let innerText = '';
-    try {
-      const el = channelDocument.getElementById('currentProgram');
-      innerText = String(el && el.textContent || '').trim();
-    } catch (_) {}
-    const outerText = String(outer && outer.textContent || '').trim();
-    const missing = value => !value || value === '-' || /:\s*[—–-]$/.test(value);
-    return missing(innerText) && missing(outerText);
-  };
-
-  const tryOnceWhenIdle = () => {
-    if (generation !== mptvLiveRetryGeneration || !currentProgramIsMissing()) return;
+  const retryIfApiWasNeverStarted = () => {
+    if (generation !== mptvLiveRetryGeneration || retrySent) return;
 
     let win;
     try { win = channelDocument.defaultView; } catch (_) {}
-    const inFlight = Number(win && win.__mptvLiveApiInFlight) || 0;
+    if (!win || channelDocument.defaultView !== win) return;
 
-    // Aguarda a primeira chamada terminar. Se nenhuma chamada foi iniciada,
-    // ou se ela terminou sem preencher a programação, tenta mais uma vez.
-    if (inFlight > 0) {
-      if (Date.now() - startedAt < 20000) {
-        mptvLiveRetryTimer = setTimeout(tryOnceWhenIdle, 250);
-      } else {
-        console.warn('[MPTV] API Live ainda está em andamento; evitando chamada duplicada.');
-      }
+    const requestCount = Number(win.__mptvLiveApiRequestCount) || 0;
+    const inFlight = Number(win.__mptvLiveApiInFlight) || 0;
+
+    // Se a API já foi acionada, não duplicamos a consulta. Esta proteção
+    // atende exatamente ao caso em que o handler Live não iniciou a chamada.
+    if (requestCount > 0 || inFlight > 0) {
+      console.log('[MPTV] API Live já foi acionada; segunda chamada automática dispensada.');
       return;
     }
 
     let forceRefresh;
-    try { forceRefresh = win && win.__liveForceRefresh; } catch (_) {}
+    try { forceRefresh = win.__liveForceRefresh; } catch (_) {}
     if (typeof forceRefresh !== 'function') {
-      console.warn('[MPTV] __liveForceRefresh ainda não está disponível para a segunda tentativa.');
+      // O HTML do canal pode ainda estar terminando de instalar o handler.
+      if (Date.now() - startedAt < 10000) {
+        mptvLiveRetryTimer = setTimeout(retryIfApiWasNeverStarted, 250);
+      } else {
+        console.warn('[MPTV] API Live não foi iniciada e __liveForceRefresh não ficou disponível.');
+      }
       return;
     }
 
-    console.warn('[MPTV] Programação Live não carregou; fazendo a segunda consulta à API após 1,5 s.');
+    retrySent = true;
+    console.warn('[MPTV] Nenhuma chamada à API Live foi iniciada; repetindo a consulta após 1,5 s.');
     try {
       const result = forceRefresh.call(win);
       if (result && typeof result.catch === 'function') {
@@ -2928,7 +2925,7 @@ function scheduleMptvLiveApiRetry(channelDocument, playButton) {
     }
   };
 
-  mptvLiveRetryTimer = setTimeout(tryOnceWhenIdle, 1500);
+  mptvLiveRetryTimer = setTimeout(retryIfApiWasNeverStarted, 1500);
 }
 
 function startMptvChannelPlaybackWhenReady() {
