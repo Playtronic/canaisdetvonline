@@ -2832,6 +2832,105 @@ function setMptvTvOn() {
   showHud();
 }
 
+// Reconsulta única da API Live quando a primeira tentativa não iniciou
+// nenhuma chamada ou terminou sem preencher "Você está assistindo".
+let mptvLiveRetryTimer = null;
+let mptvLiveRetryGeneration = 0;
+
+function installMptvLiveApiTracker(channelDocument) {
+  try {
+    const win = channelDocument && channelDocument.defaultView;
+    if (!win || win.__mptvLiveApiTrackerInstalled) return;
+    const originalFetch = win.fetch;
+    if (typeof originalFetch !== 'function') return;
+
+    win.__mptvLiveApiInFlight = 0;
+    win.__mptvLiveApiTrackerInstalled = true;
+    win.fetch = function(input, init) {
+      let requestUrl = '';
+      try {
+        requestUrl = typeof input === 'string' ? input :
+          (input && input.url) || String(input || '');
+      } catch (_) {}
+      const isLiveApi = /refreshLiveStatus/i.test(requestUrl);
+      if (isLiveApi) win.__mptvLiveApiInFlight++;
+      let request;
+      try {
+        request = originalFetch.apply(this, arguments);
+      } catch (error) {
+        if (isLiveApi) win.__mptvLiveApiInFlight = Math.max(0, win.__mptvLiveApiInFlight - 1);
+        throw error;
+      }
+      if (!isLiveApi || !request || typeof request.finally !== 'function') return request;
+      return request.finally(() => {
+        win.__mptvLiveApiInFlight = Math.max(0, win.__mptvLiveApiInFlight - 1);
+      });
+    };
+  } catch (error) {
+    console.warn('[MPTV] Não foi possível monitorar a consulta da API Live:', error);
+  }
+}
+
+function scheduleMptvLiveApiRetry(channelDocument, playButton) {
+  if (!channelDocument || !playButton || playButton.dataset.mptvLiveRetryScheduled === '1') return;
+  playButton.dataset.mptvLiveRetryScheduled = '1';
+
+  if (mptvLiveRetryTimer) clearTimeout(mptvLiveRetryTimer);
+  const generation = ++mptvLiveRetryGeneration;
+  const startedAt = Date.now();
+
+  const currentProgramIsMissing = () => {
+    if (generation !== mptvLiveRetryGeneration) return false;
+    const outer = $('broadcastCurrent');
+    let innerText = '';
+    try {
+      const el = channelDocument.getElementById('currentProgram');
+      innerText = String(el && el.textContent || '').trim();
+    } catch (_) {}
+    const outerText = String(outer && outer.textContent || '').trim();
+    const missing = value => !value || value === '-' || /:\s*[—–-]$/.test(value);
+    return missing(innerText) && missing(outerText);
+  };
+
+  const tryOnceWhenIdle = () => {
+    if (generation !== mptvLiveRetryGeneration || !currentProgramIsMissing()) return;
+
+    let win;
+    try { win = channelDocument.defaultView; } catch (_) {}
+    const inFlight = Number(win && win.__mptvLiveApiInFlight) || 0;
+
+    // Aguarda a primeira chamada terminar. Se nenhuma chamada foi iniciada,
+    // ou se ela terminou sem preencher a programação, tenta mais uma vez.
+    if (inFlight > 0) {
+      if (Date.now() - startedAt < 20000) {
+        mptvLiveRetryTimer = setTimeout(tryOnceWhenIdle, 250);
+      } else {
+        console.warn('[MPTV] API Live ainda está em andamento; evitando chamada duplicada.');
+      }
+      return;
+    }
+
+    let forceRefresh;
+    try { forceRefresh = win && win.__liveForceRefresh; } catch (_) {}
+    if (typeof forceRefresh !== 'function') {
+      console.warn('[MPTV] __liveForceRefresh ainda não está disponível para a segunda tentativa.');
+      return;
+    }
+
+    console.warn('[MPTV] Programação Live não carregou; fazendo a segunda consulta à API após 1,5 s.');
+    try {
+      const result = forceRefresh.call(win);
+      if (result && typeof result.catch === 'function') {
+        result.catch(error => console.warn('[MPTV] Segunda consulta da API Live falhou:', error));
+      }
+    } catch (error) {
+      console.warn('[MPTV] Segunda consulta da API Live falhou:', error);
+    }
+  };
+
+  mptvLiveRetryTimer = setTimeout(tryOnceWhenIdle, 1500);
+}
+
 function startMptvChannelPlaybackWhenReady() {
   const frame = $('playerFrame');
   let attempts = 0;
@@ -2856,6 +2955,10 @@ function startMptvChannelPlaybackWhenReady() {
     const isYoutubeLiveMode = !!liveModeMeta;
 
     if (isYoutubeLiveMode && playButton) {
+      // Instala o monitor antes do clique: assim sabemos se a chamada
+      // refreshLiveStatus já está em andamento e evitamos duplicá-la.
+      installMptvLiveApiTracker(doc);
+
       // O modo Live substitui o handler comum por um handler próprio que
       // consulta o estado da transmissão no servidor. Clicar antes dessa
       // substituição apenas fecha/atualiza o overlay comum e NÃO inicia a Live.
@@ -2870,6 +2973,7 @@ function startMptvChannelPlaybackWhenReady() {
         try { playButton.click(); }
         catch (error) { console.warn('[MPTV] Não foi possível iniciar o canal Live:', error); return false; }
         playButton.dataset.multichannelStarted = '1';
+        scheduleMptvLiveApiRetry(doc, playButton);
       }
       return true;
     }
@@ -3452,6 +3556,8 @@ function openChannel(channelId) {
 
   // A troca de canal não deve desligar a TV nem exigir um segundo clique.
   const switchSequence = ++mptvChannelSwitchSequence;
+  mptvLiveRetryGeneration++;
+  if (mptvLiveRetryTimer) { clearTimeout(mptvLiveRetryTimer); mptvLiveRetryTimer = null; }
   const keepTvOn = !!(tvIsOn || mptvTvSessionStarted || hasMptvTvStarted());
   if (keepTvOn) {
     tvIsOn = true;
