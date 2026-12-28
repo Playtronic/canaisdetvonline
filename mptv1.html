@@ -2714,11 +2714,30 @@ function isMptvFullscreen() {
 }
 
 function pauseMptvChannelMedia() {
+  // Proteção central: nenhuma rotina externa do MPTV pode pausar o canal
+  // enquanto a TV está ligada, exceto quando um modal realmente precisa
+  // bloquear a reprodução. Isso evita interromper play() durante o boot Live.
+  let modalVisible = false;
+  try { modalVisible = isAnyMptvModalVisible(); } catch (_) {}
+  if (tvIsOn && !modalVisible) {
+    return;
+  }
+
   try {
     const doc = $('playerFrame') && $('playerFrame').contentDocument;
     if (!doc) return;
     doc.querySelectorAll('video').forEach(video => {
-      try { video.pause(); } catch (_) {}
+      try {
+        if (!video.paused) {
+          console.warn('[MPTV] Pausando mídia por estado de TV/modal.', {
+            tvIsOn: tvIsOn,
+            modalVisible: modalVisible,
+            src: video.currentSrc || video.src || '(sem src)',
+            stack: new Error().stack
+          });
+          video.pause();
+        }
+      } catch (_) {}
     });
   } catch (_) {}
 }
