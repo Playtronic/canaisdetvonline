@@ -16,7 +16,7 @@
 
 
  <!-- METADADOS DE VERSÃO E CONTEÚDO ADULTO -->
-    <meta name="version" content="1.0.0.4">
+    <meta name="version" content="1.0.0.5">
     <meta name="channel-category" content="series">
     <meta name="channel-id" content="NvyxkVlxLvETbfTiuI8N">
     <meta name="channel-name" content="Rayner Tv">
@@ -145,361 +145,9 @@
         }
         
         
-        .video-wrapper:fullscreen {
-            width: 100vw;
-            height: 100vh;
-            max-width: none;
-            max-height: none;
-            border-radius: 0;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            background: #000;
-        }
-        
-        .video-wrapper:fullscreen video {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-        }
-        
-        .video-wrapper:fullscreen .custom-controls {
-            bottom: 0;
-            padding: 20px 20px 15px;
-            z-index: 1000;
-        }
-        
-        .video-wrapper:fullscreen .like-dislike-container {
-            top: 70px;
-            right: 20px;
-        }
-        
-        .video-wrapper video {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-            display: block;
-        }
-        
-        .youtube-container {
-            width: 100%;
-            height: 100%;
-            position: absolute;
-            top: 0;
-            left: 0;
-        }
-        
-        .youtube-iframe {
-            width: 100%;
-            height: 100%;
-            border: none;
-            pointer-events: none;
-        }
-        
-        /* [v74-patcher:p2] força TODOS iframes do YouTube a ignorar cliques/hover — esconde controles nativos */
-        .youtube-container iframe,
-        .youtube-container > div > iframe,
-        #youtube-player {
-            pointer-events: none !important;
-        }
-        
-        .custom-controls {
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            background: linear-gradient(to top, rgba(0,0,0,0.9), transparent);
-            padding: 20px 15px 15px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            opacity: 0;
-            transition: opacity 0.3s;
-            z-index: 1000;
-        }
-        
-        .video-wrapper:hover .custom-controls {
-            opacity: 1;
-        }
-        
-        .video-wrapper:fullscreen .custom-controls {
-            opacity: 0;
-            transition: opacity 0.3s;
-        }
-        
-        .video-wrapper:fullscreen:hover .custom-controls {
-            opacity: 1;
-        }
-        
-        .playback-controls {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        
-        .control-btn {
-            background: rgba(255, 255, 255, 0.2);
-            border: none;
-            color: white;
-            padding: 8px 12px;
-            border-radius: 5px;
-            cursor: pointer;
-            font-size: 0.9rem;
-            transition: background 0.3s;
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-        
-        .control-btn:hover {
-            background: rgba(255, 255, 255, 0.3);
-        }
-        
-        .control-btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-        
-        .live-dot {
-            display: inline-block;
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background-color: #ccc;
-            margin-right: 5px;
-            transition: background-color 0.3s;
-        }
-        
-        .live-dot.active {
-            background-color: #ff0000;
-            animation: pulse 1.5s infinite;
-        }
-        
-        @keyframes pulse {
-            0% { opacity: 1; }
-            50% { opacity: 0.5; }
-            100% { opacity: 1; }
-        }
-        
-        .volume-controls {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin-left: auto;
-            margin-right: 15px;
-        }
-        
-        .volume-btn {
-            background: none;
-            border: none;
-            color: white;
-            font-size: 1.5rem;
-            cursor: pointer;
-            padding: 5px;
-        }
-        
-        .volume-slider {
-            width: 80px;
-            height: 5px;
-            -webkit-appearance: none;
-            background: rgba(255, 255, 255, 0.3);
-            border-radius: 5px;
-            outline: none;
-        }
-        
-        .volume-slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            width: 15px;
-            height: 15px;
-            border-radius: 50%;
-            background: white;
-            cursor: pointer;
-        }
-        
-        .fullscreen-btn {
-            background: none;
-            border: none;
-            color: white;
-            font-size: 1.5rem;
-            cursor: pointer;
-            padding: 5px;
-        }
-        
-        .autoplay-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background-color: rgba(0, 0, 0, 0.7);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            flex-direction: column;
-            border-radius: 12px;
-            z-index: 10;
-            color: white;
-            text-align: center;
-            padding: 20px;
-        }
-
-        .autoplay-overlay.hidden {
-            display: none;
-        }
-
-        .autoplay-button {
-            background: #fdbb2d;
-            color: #000;
-            border: none;
-            padding: 12px 24px;
-            font-size: 1.2rem;
-            border-radius: 50px;
-            cursor: pointer;
-            font-weight: bold;
-            margin-top: 15px;
-            transition: background 0.3s;
-        }
-
-        .autoplay-button:hover {
-            background: #ffcc44;
-        }
-        
-        .loading {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            font-size: 1.2rem;
-            z-index: 5;
-        }
-        
-        .debug-info {
-            display: flex;
-            justify-content: space-between;
-            background: rgba(255,255,255,0.1);
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            backdrop-filter: blur(5px);
-            width: 100%;
-        }
-        
-        .contact-info {
-            text-align: center;
-            margin-top: 20px;
-            padding: 10px;
-            font-size: 14px;
-            color: white;
-            width: 100%;
-            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
-        }
-        
-        .error-message {
-            color: #ff6b6b;
-            padding: 10px;
-            border-radius: 5px;
-            background: rgba(255, 107, 107, 0.1);
-            margin: 10px 0;
-        }
-        
-        .social-media-links {
-            margin: 20px 0;
-        }
-        
-        .social-media-links a {
-            transition: transform 0.3s;
-        }
-        
-        .social-media-links a:hover {
-            transform: scale(1.1);
-        }
-        
-        .video-wrapper {
-            -webkit-touch-callout: none;
-            -webkit-user-select: none;
-            -khtml-user-select: none;
-            -moz-user-select: none;
-            -ms-user-select: none;
-            user-select: none;
-        }
-        
-        .video-wrapper video {
-            pointer-events: none;
-        }
-        
-        .youtube-container iframe {
-            pointer-events: none;
-        }
-        
-        .commercial-controls {
-        }
-        
-        .like-dislike-container {
-            position: absolute;
-            top: 10px;
-            right: 10px;
-            display: flex;
-            z-index: 100;
-            background: rgba(0, 0, 0, 0.7);
-            border-radius: 5px;
-            padding: 5px 10px;
-            gap: 10px;
-            align-items: center;
-            transition: opacity 0.3s;
-            opacity: 0;
-        }
-        
-        .commercial-controls .playback-controls {
-            /* Manter flex para alinhamento, mas esconder botões específicos */
-            display: flex !important;
-        }
-        
-        .commercial-controls #rewind10Btn,
-        .commercial-controls #restartBtn,
-        .commercial-controls #liveBtn {
-            display: none !important;
-        }
-        
-        .like-btn, .dislike-btn {
-            background: #555555;
-            border: none;
-            color: white;
-            font-size: 1.2rem;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 5px;
-            padding: 5px 10px;
-            border-radius: 5px;
-            transition: all 0.3s;
-        }
-        
-        .like-btn:hover {
-            background: #666666;
-        }
-        
-        .dislike-btn:hover {
-            background: #666666;
-        }
-        
-        .like-btn.active {
-            background: #2ecc71;
-        }
-        
-        .dislike-btn.active {
-            background: #e74c3c;
-        }
-        
-        .like-count, .dislike-count {
-            font-size: 0.9rem;
-            font-weight: bold;
-            min-width: 20px;
-            text-align: center;
-        }
-        
         
         .program-info {
-            display: flex;
+            display: none;
             justify-content: space-between;
             background: rgba(255,255,255,0.1);
             padding: 15px;
@@ -1120,41 +768,11 @@
         <div class="video-wrapper" oncontextmenu="return false;" style="position: relative;">
 
             
- 
-            <div class="commercial-indicator" id="commercialIndicator">INTERVALO COMERCIAL</div>
-            <div class="time-display" id="timeDisplay"></div>
-            
-            <!-- CONTAINER DE CURTIDAS/DESCURTIDAS -->
-            <div class="like-dislike-container" id="likeDislikeContainer">
-                <button id="likeBtn" class="like-btn" title="Curtir">
-                    <span id="likeCount" class="like-count">0</span> 👍
-                </button>
-                <button id="dislikeBtn" class="dislike-btn" title="Descurtir">
-                    <span id="dislikeCount" class="dislike-count">0</span> 👎
-                </button>
-            </div>
-            
-            <video id="myVideo" playsinline style="display: none;">
-                Seu navegador não suporta a reprodução de vídeos HTML5.
-            </video>
-            
-            <div id="youtubeContainer" class="youtube-container" style="display: none;"></div>
-            
-            <div class="autoplay-overlay" id="autoplayOverlay">
-                <button class="autoplay-button" id="autoplayButton">Ligar TV</button>
-            </div>
-            
-            <div class="custom-controls" id="custom-controls">
-                <div class="playback-controls" id="playbackControls">
-                    <button class="control-btn" id="rewind10Btn" title="Retroceder 10 segundos">-10s</button>
-                    <button class="control-btn" id="restartBtn" title="Voltar ao início">⏮ Início</button>
-                    <button class="control-btn" id="liveBtn" title="Ir para Ao Vivo"><span class="live-dot" id="liveDot"></span> AO VIVO</button>
-                </div>
-                <div class="volume-controls">
-                    <button class="volume-btn" id="volumeBtn">🔊</button>
-                    <input type="range" class="volume-slider" id="volumeSlider" min="0" max="1" step="0.1" value="1">
-                </div>
-                <button class="fullscreen-btn" id="fullscreenBtn">⛶</button>
+            <img src="https://raw.githubusercontent.com/Playtronic/tv/refs/heads/main/template/TesteDeCores.png" class="offline-image" alt="Canal fora do ar">
+            <div class="offline-message">
+                <h3>Canal Temporariamente Fora do Ar</h3>
+                <p style="font-size: 0.9rem;">Este canal está passando por manutenção.</p>
+                <p style="font-size: 0.9rem;">Tente novamente mais tarde.</p>
             </div>
             
         </div>        
@@ -1188,32 +806,6 @@
             </div>
         </div>
    
-    <div class="debug-info">
-        <div class="program-item">
-            <div class="program-label">Modo de Programação:</div>
-            <div class="program-name" id="programmingModeDisplay">Grade</div>
-        </div>
-        <div class="program-item">
-            <div class="program-label">Comerciais por intervalo:</div>
-            <div class="program-name" id="commercialModeDisplay">-</div>
-        </div>
-        <div class="program-item">
-            <div class="program-label">Dias desde a estreia:</div>
-            <div class="program-name" id="debugDays">-</div>
-        </div>
-        <div class="program-item">
-            <div class="program-label">Número do programa:</div>
-            <div class="program-name" id="debugProgram">-</div>
-        </div>
-        <div class="program-item">
-            <div class="program-label">Espectadores online:</div>
-            <div class="program-name" id="onlineViewers">0</div>
-        </div>
-        <div class="program-item">
-            <div class="program-label">Nota do Canal:</div>
-            <div class="program-name" id="channelRating">N/D</div>
-        </div>
-    </div>
 
                 <!-- 🔥 SEÇÃO DE ANÚNCIO RESPONSIVA SIMPLES -->
         <div style="margin: 20px auto; width: 100%; text-align: center;">
@@ -1244,7 +836,7 @@
         
  <div class="contact-info">Contato: ofantaimedubby@gmail.com</div>
         <div style="text-align: center; margin-top: 5px; font-size: 0.75rem; opacity: 0.5;">
-            Versão 1.0.0.4
+            Versão 1.0.0.5
         </div>
     </div> <!-- Fecha container -->
 </div> <!-- Fecha mainContent -->
@@ -2409,7 +2001,7 @@ function calculateExpectedTime(duration) {
     <script>
         // CONFIGURAÇÕES DO CANAL
 
-        const TV_PROGRAMS = [{"id":0,"name":"SESSÃO GOZYUGER","totalVideos":13,"videos":["PTVX::pGmTgbXJ7GwuJ+248mHTMm6n5o8EE8IHxf8R5lljxMM8xBsJW60WT8nLb2Cwnvp2torrPUNNM9KDc8fygS3Jj3pY/mdC/9qaKnnBXFT/VDEMVMDHWQ8JrqPoVB7TsmBuL9kCUNuE/NdzmMBwnlQ=","PTVX::p6pFUkSMVR8dHkc6s+5tOFq97QxpoRRABgklsYC/gcPbrgBejSDOiDVXuT33vBjY9839kJMICOLQciqW7bxH3c44yiihiPfqYXaJYnYgxbDNVy5ZfTmN+vS7T92HkZ8kK2pNVK+qmLbiS4nX5xY=","PTVX::F14xOvHfuIe5rEaHgfMI4nNEKo6q/PYfF5bWuq/nrsRZxFjd8Kdv2/lb5TAFWcnTNUXhIBkn+OjcjvRFJGMZ14FsYa+ASF/xU8+O5g9Jx/xHuLtG3JqnWZyixfBaQA8VYnUODF+OK/T3setyPY46Ogs=","PTVX::DZ0o5Sb1RYVTh6xW3qM1k476e1B5vT93B4zz3TT5r7vZEXb6TNQv3jToZ6p7xzDGw7QlPlXa30V88xhyrloUVRfDV4t7ZwGf/5+zWJHmU/ohVozpaleTvZEadTz2ANx6FYrvsC+4eTNrVP/wRc3CPhM=","PTVX::asGbPUsTGksLznVQR9We7pXZYB1a0J2/6/ITsF3xwUHFhg4GjhOoRkII9mmuHDtpEE/oG45qlJiXWKa/74HZjMI46TOjMhOU1OuGr/mdhXzXlANFhr0kGpyTfjAQ3S2QyUGLqape8MVhexsytG8zefw=","PTVX::5EfIv17b5CCdACXXtkqKZ/CXtiAPUr+UwSKBSGJqmLaz9svb2EcRYNnGmpQqcgQN3OJGd8cpwVND1n+/QZClB4jpOJ//KM2usHBwa0C8yFu0icLryME9p56TYNFxocPSQzqUnWlLn8PZa2ioRBGJuhA=","PTVX::d10OD+vHZ/y5KekgZQWhruXh6XRD1YgXQ4r4im8CHB7XmJaT5Wv3ivQsqMj5BkflP8upYIyReTN5PoP5RxW8gLLTfkgJGrrUvmsEJSN4FXGNmO43jVhb6bDbQjTG1gSBu6K+XBbaUH6bztRky8HLKwQ=","PTVX::dRMELIf4YTKLK6a8YauOCLpLtAanilgv+mEIwT3fZS/2qJpHD7Q7j6HiisKUWdO83OmpzHt9TAReRw6gAiegLdBOrnBrgJmQ8kqLpZaS3+10lRrS4s+iql42ehlLZUCnpav76TYjQter7/KEHV5wHNU=","PTVX::eh26ouBYruu1S4ARby1mKxtmAyF7lJzOUTjhGD4YtNuplzeHS+7OI3xDciJ9wCV8QBd0yrZ9nU8uNoujdV6FeXdpF70F2cJqYSz28BFWLf9NMqgV1EYmxlK1EqTpnYHwuqY6Ntng4XtJPHGDzDQLNyI=","PTVX::MEo4r0d8Mx+AhrRmS45Ta+AuMpiWHE1txzQGy0A6mC4rJP3e37KQQSrVo6wxk4G09/5MmWJzLnbmER12S4vFrMMkf/XLonztB2sagXSNZDbuRaei/eDMFnis/Asik/OxqqJh3aiSlzenFLNYAipo+Y8=","PTVX::lpkWhq2AphSV5rpRFWElogWwMbPlPbkePhQ+miwvfCJjulxLSzCu99E6ckl+bUNU1pmX9bWSBft7QKE1Bc6q9SXZQ6baHofK0Y9saFAHttq6y9ar2pHw7J31UXLulLkgWRNRLrXsLLc8LDt20ssQ0Yw=","PTVX::/fKow8C2hNs35BQue48VKRtgmoyb7Zy6EtZ858HOHgz0WnE+KJZ2ahAv/P0FiOUXTDkMP3h528SAtIYEKxBVN0ccZI54RjcC6qwKVO6ooekN2IIW6QTNgY4cR87kxrGwYyba23tDjdb+hF7pjWIP8Tc=","PTVX::CxjuVwJS0LX5wrjeURxdXOr13xG5DvVoGqZVNN2aEVrbgQcowWx7FpnHDevaO9DocZVM+wUNq63f/x2NppdYlJhxuK12M+pgZzlguo6JzHQE+6qYo0ePMhEsc5raofvsj84UOfEBmOj9qYyc089HIqw="]},{"id":1,"name":"SESSÃO BE MY BOYFRIEND","totalVideos":3,"videos":["PTVX::aQQLMIha6aJ4dKRtQiMaoQkB9XUbrzLwSq5/p1Ih9Tx/J7nwk00619CyJvEBUdMPdO8grWWr2rJ0BVPgYzAgHqVbOTLMA6sJuNC5msCT4712scQSY5i6YRform6E7+UO0q3bHhONH4UaT/AYVQE=","PTVX::hoTSgb8i55iiRrzalWUK2UMnlb9mzzHnpVpL5OvFZrC/rB3zHFvRXsfqJmC6+xusM0at5tokLPf9GS8ImeXXHywqu/Y+1RGHfqRhbCS+zDbv+wBIWABXVNQIZFZbH41J9UL3lwHwdHEG5ED0Itw=","PTVX::6sDizeBwdbT7Tl1Dqy2Z0NxJy92hR+uBcXXsSlzke0PLiyLqAd8C77EJzcdJmkbNgZn2xSQ9jrODac6ohJEP2wLVFt+xwzcbInGnJNWjDtHqa1NUroKovE64GAClABqQ6dWIO7Vf6ija/wth/VU="]},{"id":2,"name":"SESSÃO 4 RAZÕES PELAS QUAIS EU ODEIO O NATAL","totalVideos":6,"videos":["PTVX::xaO9yEEmU7P89N4p/rfRK4JctuOhyueZBzvD11OrPUbqAMKJ9HJrHiwTyTxPGagXVOTAJncU3huMBCvORjP1Tq6klOBnnCRHcJL1YKIT1YbYlhuQkdznxyDkFX5OMyx/buyMXc3OGY9hT1BZlYZ9A/I=","PTVX::N/qcTsezkWMcW7cgOtJ6IgGSf8qHz4czNdwVo6XB8gncd20dQ0qXnLL3xXF8hKoEdJYDoMIIGx9NAuAwOIPGVjFUkIpywbidjx/WvZcFEq+Hk7QxOoxyqRMkWQijif3RJX12c0mW0gAQPELnRvhUsmg=","PTVX::p+VZc+elyz89ntSetNvdVn4xGmOZGgDGWxznc8ycDXPZIDgHLTIQXXMb9UiavWCUuESG9JGJKGaSZEO77m0/tATg3SIZ1asXsvUcxTMZzPamQwbaPdMrDdHKHEzRyVW4K78c0yYTxzKz2cFHk1wIfRE=","PTVX::7Z4KU/2fQT7Ja+OCtw/2Ch/haYBfmAc+nB4sW1qVbKi5q874m3r06iYd65Hpo3dGFD7SJ0FJxhmw4e7JtgDbAhdANmwqykBUggmgmODNuhOqSdnz5Y4gO6Bm6e/DPs2QkQ4OmP6pmJfCaV/hZrkedIg=","PTVX::TMCVx+E8wRW8/yCi0L1ZWIOgZRcFvE4NMO41wRL2y/jl908jKKvhqjK88jKeeJriK5jdio98yY8ImxHFY43qhM0bKb0B29WlT79bREoPW7k5qlzlE5lueNHdrKubVnG5xXKt9S8HoTUOa3Y5bEfLC3M=","PTVX::w8PO+DL7lOxbeBeBfSzNAMmUj/DU0uVKkYxY9on+ETkly3xR/TIA70zh/5ahh7Xx5/S/87hVmmeORVauchVue5tENDfh8xiZSN9H04jIIipNz5NRPaqucEJJQxeOz+5+4EU+6Rh4yt2zJ4Y6z3tU/0Q="]},{"id":3,"name":"SESSÃO ZYUOHGER","totalVideos":2,"videos":["PTVX::UvK57LZim/SoCBIIIpGMOUZYCulRmKv/axz2UkAoUtvTqa7PAEY9eDqtphKpA6c0E7lclBjZ/Xt7dwsEe0PImPe9nXCKEqd6S/1XHgXxSZCT88sB1a/vvZzAwjW0iIXWu/8DpfepvUk6ZJ3MvigP","PTVX::myDIoi4O47qg14MttzqtKvPMSHxY66FmKmM0n1lTJZCtGLUg04ZwUR415mYplXbr1UMVSWkdNFUW0pvsxY9EV5NGkCn0X+4YO3xcb1BM3nUH2s2VOX9ucc2/VOfYVyx00d7Dbv0NbMuqetiRR7Un"]}];
+        const TV_PROGRAMS = [{"id":0,"name":"SESSÃO GOZYUGER","totalVideos":13,"videos":["PTVX::sD2ZF3PJREMI+8D5cq6jgUc4MUKv01Esh+A94TrQPrvU0w4rKRjWnSOZJqWxUi2CktyOlGAKGekWatFxNqKglxAdgWhsyHSiJAgFgwsBRQ+d56OuB2B/9JUCvABkOIEMmGPrqN/kAiA+NV3BOUA=","PTVX::HE164hUW13OOJ7RzMl6HfA+vkzu3R4PnVW6FUpqCb7IIsavcn6YVv9VW23bLkZCvCbfhu0ZxYCVIqh4MQnrwMRGv6wTFr5LrsEwAvgWkeJ6jYeOJpVX5EkmQDVc+a0cfEVCAHKwMz9RkJkQVhUs=","PTVX::WfZQUeZCYSQalnItW2MErAqWEwN6os4l6paoAlavalA1tPUyEtljffsIfYzHeVc4xrluOJ4+UyrzqXyuLMQWsHxPGqA8conAAQ2wjFNhpIb8DnAJnXOvDnSrTMoNgOHna4Zbmgj9TyJ19uvOzKV3c/k=","PTVX::xuEtK0TeQaR3/cLfBrD99xaNbUTqE2Y1MHkFT+XokapOpI81ECmBHvUALJeHO5pvjq46NGEcFiZTplv7bLbHVjrt8Z51UZqpZh0uDo4xFZuo3sGlN36mgv0CApazcYIcGqLFrBRAX+W/pn7udkSjXxg=","PTVX::29XUKtZXp8FNiArdxO+5V1Eo+dPJdwNAwSyDaohRinyVzn8H4BedlOLkC3yY8nhHp3keehQhEY8VTL1z32GIIMXTF2buEcDOP72Vh1R1UO6tuQKhxn1Ip5TRm6naXqGMiH9ud48MgpvkuSEGwzFc3/4=","PTVX::yCQACLpllVEVyphSbG7id2sLdPQbZLezPZDuypInCVypJHPyulxeut1rKH5KxlQ0NVz8d9RYEv26/kNdykFuv8uMuNZ0aD43SM7VAproVrSO2b3/zxUKjF41y8/bCouW0PsPN3U9pZshRFs9Is2UlcM=","PTVX::qCs3t0MN9mO33UCisFRhY1Ok+XbOrowl0bob4SqyGeUa1pwev2R4/zNLfWeSRXxJpniQDL70+MFfntI3+qWSF6jO6G7wsO25o9vkC+QtZT7ibv8V+66EmnSPYw/S26VWXnqt5y7B9KpYQDdzetGTAYg=","PTVX::mIrJqbyPNu0gHta7FPH1lqW1U7W/yi6YGaFTBv01hYymkcfjYFPO9hHke10ejz8XmWBL81TrThP8YcacBWAwuLkfg5O/3ZlcpnJNlIBgO65FqTwpTF81UTSY7mAzFDAEwhQvKh87DriD/vgV9mNvkQ8=","PTVX::IyH06ZGaw5pyUUwTgZPtmhU02AHZhyEUwmb1bhZs5H6F76f7DwMt2ZIP0gJhafObMWjG2cxXw/dYZq6Cq0s7jFPXF7OT06azbnyWHMypyJKYuJBy3jMS3pFaPioA9Ud4tK7oTgs5C/j5FT5aFmPIy+A=","PTVX::G/Dc5419oL4uv6xq1ck9h9aCT24haQ+s6o6poGyPD82A0+Jg/25hg5TsizbDZ+yc9mlZFbiubJ+1oAWdLGgZdeMBH0gtpXdbFf399Pu198bRkieBzk+o7fNClGI8NdqrSdZkCdC0YKq5mEtJrdtxGcY=","PTVX::DA9IsPxWs1e+X51DTpchxSvhHobNkrGrW6jDpPCnXw/BvvcHMegyxve4ZEFjLdekvrEnlfLbRoAJxI2PmAZq6DuBG4JlzUWWvT6dgIntSbNhAJu1QQPcBc3FhjR5pKQN1EzRaq2QHaWDA1QY1WR7AEU=","PTVX::mTT2aplYiDmi9YTYOKtKY287SrLt+2eTzuoZnzibXGfXDHX+uBbjeCx7MLS7Q5Gnf7EI8KxkzXRLw/7R7B7qWK2uiXAMK4Cp3vcuPwwG0l69mkjicgQxMQ21ndU5arys1XhYqLZXLRzPoynrHhiyDB8=","PTVX::hxpojQ4/gX1YhDZK1xTmxXeif1JmQlGt0QAt13+65H7VHymLmny80Si7Ug7tp00MX+r+x9U09FefooVu/nKj5d6zNmmX1sCZmJtSqFAr8GfggWJyJxES/jq91qirkxZNoyHNoI5OwJGrhIW8pJhyzzM="]},{"id":1,"name":"SESSÃO BE MY BOYFRIEND","totalVideos":3,"videos":["PTVX::Tvy0qf1f1DuGhkdNXBNUku2nNjCAvzj+i+mR/mxxJ2fqYCEPaUMfK7i/vMhyyzlhf6D2y/fj3YMygXUXsQqqlsG3r0Hqf6osaiR15RvdLCtrtJRJ7XM08BaGzN0qFWnJed0TcGy5DaCQ53RnJdM=","PTVX::bBHiwaD2/4MdGSrU89/w6LbmNzilA9L5H7Ijisjg5JsZrqiDmHJfX2x84dnxY4Fwf2K42qXisunabg5dUINE0NljPuNT7qpntXf6KcEMUG71iHfGQOWaJgS6l74QFYMmr90qtPpwOv6/5uwAsDs=","PTVX::GwbV8c35KR6H0yGqROz2qGSirC9IX/1tEpMyUEtbAigCzoCJfwAldR0C/xDS8lEmEVXo/4EYcCKT7T9an8iAXJoXRrzFyQRn3Y0mt0flv3DI8bbcXXq3LKe3XB8Oz8OvS7Kojdj53KQ2gpfAEQM="]},{"id":2,"name":"SESSÃO 4 RAZÕES PELAS QUAIS EU ODEIO O NATAL","totalVideos":6,"videos":["PTVX::tv1/gRlUKcGyTNPCVAml/FMXCCq2J9U28NwIsDL6+B2Z8KMo/9gCzqoeQsz63gmEmXasgiqs20BEeT26/DV68yRcx6r0rm3TzTQ296zezi+8OZLKoGegB4uP0StRBYmVWnEVWXzaiMnwEVb3IaPxydw=","PTVX::6oM6GSLLWhiWoXUARqMEynK1hrZh9UgVYGJ85imUJnPcmlufHS5OwyLzLdysWJ5rszctrrtTcbwbxSr0+T2jKBIC4FcDkF9rxMj55Hjck1aeqtsAbB4jel5CkabSLthNShTHw3ZqK9O5JGAJrItvG8g=","PTVX::P1kZspC7JSz9DtbEkpyIlCpfFpN3VcJc+VSn7R8XMAJLYeJhGFAbLrEuqCZQItwpR8450mXZCoypU8BUmsJEb9JZsi8nl7s5uIaJT7HMwgT8HFHjCBNQMZeWHvLfcAN12wCd/PdyMK69T9kuGP3WoWc=","PTVX::6CUvvJGLC1h4ndIvV2aw6wz/0BeyGKozyzdqsx7n59bEBW559sSnvs4KpkLlk/wHCBJDI8p7yZm2GUrYlnS6WDWIZI3xKlhdgh/q4k4kOBqd75PF11vduju2GBINzmUTzGNlvL89cTbFeIWPBFFicJs=","PTVX::eU4hYnCxiIHs/Meox9lflQFMwhg3+vDuKKfXfL+NI64xY9VWUUEx0Is0P5FjT1mgzyo8ynx6WAP3mJ+iTMGGlIWLTS86tHeLKm8QezMY/I98PmTXq5yxiFHeBOpdX/1nYabzwKTfx2QRcLqw1Belg4g=","PTVX::9btT0YH1HqsD/4hT3Ks5Q+R7qz8AXazpT2ul1x+UXTgKwyUxb/NHMThOmtA2h/7ECuT8V8fu8o3ppOrCfrlOw/6Vwodo0MnA7kNiigUVSNdPjAmzD5uQn4QeVKYqq3rSO216/HnbRs+t7mCJ3NRqX0Y="]},{"id":3,"name":"SESSÃO ZYUOHGER","totalVideos":2,"videos":["PTVX::INYejW24svKSiStFvfcc0zXErWPxbkuoFXcKKQElIcnM9SF/d4K4Nj1fkKkh2+ryOFX1JCecn9P26hOb8rMZqg35/RmuW9j+wuqxLavvYbJm+2eWMUcTIGTRiKPd0GTwsiUizmE0eSQ94CBIbaTE","PTVX::ue445KMFv3QzBTOw0VKKEqCx13P5IySnKzh2Mly61sNMHPKEnYoWOBFJJ3PgQyCJNUwoRlXulbDK2Z9Q1mFIA91UhnuI003+/DP8tCgeTIAOFRgXwwfnJXvh3LQ4ZtOeGLnNFl5aWqq4MJbmIqPL"]}];
         const TV_PLAYLIST = [];
         const PROGRAMMING_MODE = "grade";const TOTAL_PROGRAMS = 4;
         const TOTAL_PLAYLIST_VIDEOS = 0;
@@ -2429,8 +2021,8 @@ function calculateExpectedTime(duration) {
         const IS_ADULT_CONTENT = false;
         
         const RELEASE_DATE = "2026-12-28";
-        const IS_OFFLINE = false;
-        const CHANNEL_VERSION = "1.0.0.4";
+        const IS_OFFLINE = true;
+        const CHANNEL_VERSION = "1.0.0.5";
         const CHANNEL_ID = "NvyxkVlxLvETbfTiuI8N";
         // --- Subscription ---
         const SUBSCRIPTION_ENABLED = false;
