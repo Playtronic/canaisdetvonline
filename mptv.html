@@ -171,6 +171,12 @@
     body.hud-visible #broadcastInfo{opacity:1}
     /* Em canais bloqueados, a programação permanece sobre o gate Premium. */
     body.premium-blocked #broadcastInfo{z-index:2147483010!important;opacity:1!important;visibility:visible!important;display:flex!important;pointer-events:none!important}
+    #broadcastLogo{
+      display:block;width:auto;height:auto;max-width:min(6em,40vw);
+      max-height:min(3em,14vh);object-fit:contain;
+      filter:drop-shadow(0 1px 3px rgba(0,0,0,.72));
+    }
+    #broadcastLogo[hidden]{display:none}
     #broadcastOnline{
       display:inline-block;max-width:100%;padding:.08em .34em;
       color:#efff00;background:rgba(0,0,0,.65);font-size:.52em;
@@ -309,6 +315,42 @@
     body.account-menu-open #channelControls{z-index:2147483012!important}
 
 
+
+    /* Logo do canal: quadrada, centralizada logo abaixo do número do canal. */
+    #broadcastLogo{
+      position:fixed!important;
+      top:66px!important;
+      left:50%!important;
+      right:auto!important;
+      bottom:auto!important;
+      transform:translateX(-50%)!important;
+      width:clamp(76px,10vw,124px)!important;
+      height:clamp(76px,10vw,124px)!important;
+      max-width:none!important;
+      max-height:none!important;
+      aspect-ratio:1/1!important;
+      object-fit:cover!important;
+      border-radius:18%!important;
+      overflow:hidden!important;
+      filter:drop-shadow(0 3px 9px rgba(0,0,0,.72));
+      z-index:2147483011!important;
+    }
+    #broadcastLogo[hidden]{display:none!important}
+    @media(max-width:560px){
+      #broadcastLogo{
+        top:59px!important;
+        width:clamp(68px,19vw,94px)!important;
+        height:clamp(68px,19vw,94px)!important;
+      }
+    }
+    @media(max-height:420px) and (orientation:landscape){
+      #broadcastLogo{
+        top:55px!important;
+        width:64px!important;
+        height:64px!important;
+      }
+    }
+
 </style>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
@@ -409,6 +451,7 @@
     </div>
   </section>
   <section id="broadcastInfo" aria-live="polite" aria-label="Informações da transmissão">
+    <img id="broadcastLogo" alt="" hidden onload="this.hidden=false" onerror="this.hidden=true">
     <div id="broadcastOnline">ONLINE: <span id="broadcastOnlineCount">0</span></div>
     <div id="broadcastChannelName">Canal</div>
     <div id="broadcastSchedule">
@@ -456,19 +499,25 @@ const $ = id => document.getElementById(id);
 // ao iniciar este documento. Login, conta, assinatura e demais dados são mantidos.
 const MPTV_TV_STARTED_KEY = 'playtronic_tv_started_v1';
 (function resetMptvTvAuthorizationOnAppLaunch() {
+  // mptv_started=1 é um sinal explícito de continuidade da sessão enviado
+  // durante a troca de canal. Não pode ser apagado antes de hasMptvTvStarted()
+  // lê-lo; apagá-lo aqui fazia a TV voltar a "desligada" aleatoriamente e
+  // impedia startMptvChannelPlaybackWhenReady() de clicar no botão Live.
+  let continuingSession = false;
+  try {
+    continuingSession = new URLSearchParams(location.search).get('mptv_started') === '1';
+  } catch (_) {}
+
+  // Só limpa uma autorização antiga quando a página foi aberta sem o marcador
+  // de continuidade. Em navegações internas, preserva o estado persistido.
+  if (continuingSession) return;
+
   try { localStorage.removeItem(MPTV_TV_STARTED_KEY); } catch (_) {}
   try { sessionStorage.removeItem(MPTV_TV_STARTED_KEY); } catch (_) {}
   try {
     const parts = String(window.name || '').split('|').filter(Boolean)
       .filter(part => part !== 'MPTV_TV_STARTED');
     window.name = parts.join('|');
-  } catch (_) {}
-  try {
-    const url = new URL(location.href);
-    if (url.searchParams.has('mptv_started')) {
-      url.searchParams.delete('mptv_started');
-      history.replaceState(history.state, '', url.pathname + url.search + url.hash);
-    }
   } catch (_) {}
 })();
 function hasMptvTvStarted() {
@@ -2487,6 +2536,10 @@ function setupBroadcastInfo(channel) {
   broadcastChannelSelfCounts = null;
   $('broadcastChannelName').textContent = channel && channel.name ? channel.name : 'Canal';
   $('broadcastOnlineCount').textContent = '1';
+  const logo = $('broadcastLogo');
+  logo.hidden = true;
+  logo.removeAttribute('src');
+  if (channel && channel.logo) logo.src = channel.logo;
   $('broadcastCurrent').textContent = 'Você está assistindo: —';
   $('broadcastNext').textContent = 'Em seguida: —';
   $('broadcastAfter').textContent = 'Depois: —';
@@ -2660,12 +2713,47 @@ function isMptvFullscreen() {
   return !!(document.fullscreenElement || document.webkitFullscreenElement);
 }
 
+// Reconhece a página Live mesmo durante a inicialização, inclusive se o botão
+// especializado ainda não foi criado pelo script do canal. Nessas páginas o
+// elemento <video> é apenas um fallback/legado: o conteúdo real usa o YouTube
+// Player API. Chamar video.play() e logo depois video.pause() gera AbortError.
+function isMptvYoutubeLiveDocument(doc) {
+  if (!doc) return false;
+  try {
+    if (doc.querySelector('meta[name="programming-mode"][content="youtube_live"]')) return true;
+    return !!(doc.getElementById('currentProgram') && doc.getElementById('youtubeContainer'));
+  } catch (_) {
+    return false;
+  }
+}
+
 function pauseMptvChannelMedia() {
+  // A mídia de páginas Live é controlada pelo YouTube Player API do próprio
+  // canal. Não tocar no <video> auxiliar evita cancelar uma tentativa de play.
+  try {
+    const doc = $('playerFrame') && $('playerFrame').contentDocument;
+    if (!doc || isMptvYoutubeLiveDocument(doc)) return;
+  } catch (_) { return; }
+
+  let modalVisible = false;
+  try { modalVisible = isAnyMptvModalVisible(); } catch (_) {}
+  if (tvIsOn && !modalVisible) return;
+
   try {
     const doc = $('playerFrame') && $('playerFrame').contentDocument;
     if (!doc) return;
     doc.querySelectorAll('video').forEach(video => {
-      try { video.pause(); } catch (_) {}
+      try {
+        if (!video.paused) {
+          console.warn('[MPTV] Pausando mídia por estado de TV/modal.', {
+            tvIsOn: tvIsOn,
+            modalVisible: modalVisible,
+            src: video.currentSrc || video.src || '(sem src)',
+            stack: new Error().stack
+          });
+          video.pause();
+        }
+      } catch (_) {}
     });
   } catch (_) {}
 }
@@ -2686,7 +2774,8 @@ let mptvOverlayWasVisible = false;
 let mptvTvWasOnBeforeOverlay = false;
 function enforceMptvPauseForOverlays() {
   const modalVisible = isAnyMptvModalVisible();
-  const powerButtonVisible = isMptvElementVisible($('tvPowerGate')) || isMptvElementVisible($('tvPowerButton'));
+  // tvIsOn é a fonte de verdade após a autorização. A visibilidade residual
+  // do botão de energia durante a transição não pode pausar o vídeo recém-iniciado.
   if (modalVisible) {
     if (!mptvOverlayWasVisible) mptvTvWasOnBeforeOverlay = tvIsOn;
     mptvOverlayWasVisible = true;
@@ -2712,7 +2801,7 @@ function enforceMptvPauseForOverlays() {
       }
     }
   }
-  if (powerButtonVisible || !tvIsOn) pauseMptvChannelMedia();
+  if (!tvIsOn) pauseMptvChannelMedia();
 }
 setInterval(enforceMptvPauseForOverlays, 180);
 document.addEventListener('visibilitychange', () => {
@@ -2785,18 +2874,270 @@ function setMptvTvOn() {
   showHud();
 }
 
+// Reconsulta única da API Live quando a primeira tentativa não iniciou
+// nenhuma chamada ou terminou sem preencher "Você está assistindo".
+let mptvLiveRetryTimer = null;
+let mptvLiveRetryGeneration = 0;
+
+function installMptvLiveApiTracker(channelDocument) {
+  try {
+    const win = channelDocument && channelDocument.defaultView;
+    if (!win || win.__mptvLiveApiTrackerInstalled) return;
+    const originalFetch = win.fetch;
+    if (typeof originalFetch !== 'function') return;
+
+    win.__mptvLiveApiInFlight = 0;
+    win.__mptvLiveApiRequestCount = 0;
+    win.__mptvLiveApiTrackerInstalled = true;
+    win.fetch = function(input, init) {
+      let requestUrl = '';
+      try {
+        requestUrl = typeof input === 'string' ? input :
+          (input && input.url) || String(input || '');
+      } catch (_) {}
+      const isLiveApi = /refreshLiveStatus/i.test(requestUrl);
+      if (isLiveApi) {
+        win.__mptvLiveApiInFlight++;
+        win.__mptvLiveApiRequestCount++;
+      }
+      let request;
+      try {
+        request = originalFetch.apply(this, arguments);
+      } catch (error) {
+        if (isLiveApi) win.__mptvLiveApiInFlight = Math.max(0, win.__mptvLiveApiInFlight - 1);
+        throw error;
+      }
+      if (!isLiveApi || !request || typeof request.finally !== 'function') return request;
+      return request.finally(() => {
+        win.__mptvLiveApiInFlight = Math.max(0, win.__mptvLiveApiInFlight - 1);
+      });
+    };
+  } catch (error) {
+    console.warn('[MPTV] Não foi possível monitorar a consulta da API Live:', error);
+  }
+}
+
+function scheduleMptvLiveApiRetry(channelDocument, playButton) {
+  if (!channelDocument || !playButton) return;
+
+  // O ciclo pertence ao documento atualmente exibido no iframe.
+  if (playButton.dataset.mptvLiveRetryScheduled === '1') return;
+  playButton.dataset.mptvLiveRetryScheduled = '1';
+
+  if (mptvLiveRetryTimer) {
+    clearTimeout(mptvLiveRetryTimer);
+    mptvLiveRetryTimer = null;
+  }
+
+  const generation = ++mptvLiveRetryGeneration;
+  const startedAt = Date.now();
+  const maxWaitMs = 120000;
+  const maxApiRetries = 12;
+  const maxClickRetries = 4;
+  let apiRetries = 0;
+  let clickRetries = 0;
+  let retryInFlight = false;
+  let checkTimer = null;
+  let lastClickAt = startedAt;
+  let initialRequestCount = 0;
+  try { initialRequestCount = Number(channelDocument.defaultView.__mptvLiveApiRequestCount) || 0; } catch (_) {}
+
+  const isCurrentDocument = () => {
+    try {
+      const frame = $('playerFrame');
+      return generation === mptvLiveRetryGeneration && frame &&
+        frame.contentDocument === channelDocument &&
+        frame.contentWindow === channelDocument.defaultView;
+    } catch (_) { return false; }
+  };
+
+  const getProgramState = () => {
+    try {
+      const offline = channelDocument.getElementById('__liveOffline');
+      if (offline && offline.style.display !== 'none' && !offline.hidden &&
+          !offline.classList.contains('hidden')) return 'loaded';
+      const current = channelDocument.getElementById('currentProgram');
+      const value = String(current && current.textContent || '').trim();
+      if (value && value !== '-' && value !== '—' &&
+          !/^carregando(?:\.\.\.)?$/i.test(value) &&
+          !/^verificando(?: transmissão)?(?:\.\.\.)?$/i.test(value)) return 'loaded';
+    } catch (_) {}
+    return 'pending';
+  };
+
+  const scheduleCheck = (delay) => {
+    if (!isCurrentDocument()) return;
+    if (checkTimer) clearTimeout(checkTimer);
+    checkTimer = setTimeout(checkAndRetry, delay);
+    mptvLiveRetryTimer = checkTimer;
+  };
+
+  const finish = (reason) => {
+    if (checkTimer) clearTimeout(checkTimer);
+    if (mptvLiveRetryTimer === checkTimer) mptvLiveRetryTimer = null;
+    try { delete playButton.dataset.mptvLiveRetryScheduled; } catch (_) {
+      playButton.dataset.mptvLiveRetryScheduled = '';
+    }
+    if (reason) console.log('[MPTV] Inicialização Live:', reason);
+  };
+
+  const checkAndRetry = () => {
+    if (!isCurrentDocument()) return;
+    if (getProgramState() === 'loaded') {
+      finish('programação/estado offline confirmado');
+      return;
+    }
+
+    const elapsed = Date.now() - startedAt;
+    if (elapsed >= maxWaitMs || apiRetries >= maxApiRetries) {
+      console.warn('[MPTV] Canal Live sem programação após ' + apiRetries +
+        ' consultas e ' + clickRetries + ' reenvios do acionamento.');
+      finish('limite de recuperação atingido');
+      return;
+    }
+
+    let win;
+    try { win = channelDocument.defaultView; } catch (_) {}
+    if (!win) return;
+
+    const requestCount = Number(win.__mptvLiveApiRequestCount) || 0;
+    const inFlight = Number(win.__mptvLiveApiInFlight) || 0;
+    const newRequestObserved = requestCount > initialRequestCount;
+
+    // Ponto central da falha intermitente: o botão pode existir e receber o
+    // marcador __live, mas o clique inicial nem sempre chega ao listener que
+    // dispara refreshManual(). Só marcamos o acionamento como efetivo quando
+    // observamos a chamada real à função refreshLiveStatus.
+    if (!newRequestObserved && inFlight === 0 && elapsed >= 2200 &&
+        Date.now() - lastClickAt >= 2200 && clickRetries < maxClickRetries) {
+      clickRetries++;
+      lastClickAt = Date.now();
+      try {
+        console.warn('[MPTV] Nenhuma consulta Live detectada; reenviando acionamento ' +
+          clickRetries + '/' + maxClickRetries + '.');
+        playButton.click();
+      } catch (error) {
+        console.warn('[MPTV] Reenvio do acionamento Live falhou:', error);
+      }
+      scheduleCheck(1800);
+      return;
+    }
+
+    if (retryInFlight) {
+      scheduleCheck(900);
+      return;
+    }
+
+    let forceRefresh;
+    try { forceRefresh = win.__liveForceRefresh; } catch (_) {}
+    if (typeof forceRefresh !== 'function') {
+      scheduleCheck(500);
+      return;
+    }
+
+    // Se a chamada inicial foi iniciada, damos uma janela para ela terminar.
+    if (inFlight > 0 && elapsed < 12000) {
+      scheduleCheck(900);
+      return;
+    }
+
+    apiRetries++;
+    retryInFlight = true;
+    console.warn('[MPTV] Programação Live pendente; consulta forçada ' +
+      apiRetries + '/' + maxApiRetries + ' (requisições observadas: ' + requestCount + ').');
+
+    let result;
+    try { result = forceRefresh.call(win); }
+    catch (error) {
+      console.warn('[MPTV] Consulta Live forçada falhou:', error);
+      retryInFlight = false;
+      scheduleCheck(Math.min(7000, 1500 + apiRetries * 500));
+      return;
+    }
+
+    Promise.resolve(result).catch(error => {
+      console.warn('[MPTV] Consulta Live forçada rejeitada:', error);
+      return null;
+    }).finally(() => {
+      retryInFlight = false;
+      if (!isCurrentDocument()) return;
+      if (getProgramState() === 'loaded') {
+        finish('programação recebida após consulta forçada');
+        return;
+      }
+
+      // A API pode responder isLive=true sem que o listener do botão tenha
+      // recebido o clique inicial (por exemplo, se o hook do canal terminou
+      // de instalar durante a inicialização do iframe). Nesse caso, apenas
+      // repetir refreshLiveStatus não inicia o player: é necessário reenviar
+      // o acionamento do canal depois que a consulta anterior terminou.
+      if (clickRetries < maxClickRetries &&
+          Date.now() - lastClickAt >= 2200) {
+        clickRetries++;
+        lastClickAt = Date.now();
+        try {
+          console.warn('[MPTV] API Live consultada, mas o canal continua sem programação; reenviando acionamento ' +
+            clickRetries + '/' + maxClickRetries + '.');
+          playButton.click();
+        } catch (error) {
+          console.warn('[MPTV] Reenvio do acionamento após consulta Live falhou:', error);
+        }
+      }
+      scheduleCheck(Math.min(7000, 1800 + apiRetries * 450));
+    });
+  };
+
+  scheduleCheck(1800);
+}
+
 function startMptvChannelPlaybackWhenReady() {
   const frame = $('playerFrame');
+  // Cancela apenas o watchdog anterior; a nova execução acompanha o documento atual.
+  if (window.__mptvChannelStartTimer) {
+    clearInterval(window.__mptvChannelStartTimer);
+    window.__mptvChannelStartTimer = null;
+  }
+
   let attempts = 0;
-  let timer = null;
-  const attemptStart = () => {
-    if (!tvIsOn) {
-      if (timer) clearInterval(timer);
-      return true;
+  const maxAttempts = 720; // até 3 minutos
+  let finished = false;
+  let lastDocument = null;
+
+  const finish = (reason) => {
+    finished = true;
+    if (window.__mptvChannelStartTimer) {
+      clearInterval(window.__mptvChannelStartTimer);
+      window.__mptvChannelStartTimer = null;
     }
+    if (reason) console.log('[MPTV] Inicialização do canal confirmada:', reason);
+  };
+
+  const liveProgramReady = (doc) => {
+    try {
+      const offline = doc.getElementById('__liveOffline');
+      if (offline && offline.style.display !== 'none' &&
+          !offline.hidden && !offline.classList.contains('hidden')) return true;
+      const current = doc.getElementById('currentProgram');
+      const value = String(current && current.textContent || '').trim();
+      return !!value && value !== '-' && value !== '—' &&
+        !/^carregando(?:\.\.\.)?$/i.test(value) &&
+        !/^verificando(?: transmissão)?(?:\.\.\.)?$/i.test(value);
+    } catch (_) {
+      return false;
+    }
+  };
+
+  const attemptStart = () => {
+    if (!tvIsOn) return false;
+
     let doc = null;
     try { doc = frame && frame.contentDocument; } catch (_) {}
     if (!doc) return false;
+
+    if (lastDocument !== doc) {
+      lastDocument = doc;
+      console.log('[MPTV] Documento do canal detectado; iniciando verificação de reprodução.');
+    }
 
     const smartlink = doc.getElementById('smartlinkOverlay');
     if (smartlink) smartlink.style.setProperty('display', 'none', 'important');
@@ -2805,64 +3146,130 @@ function startMptvChannelPlaybackWhenReady() {
 
     const playButton = doc.getElementById('autoplayButton');
     const autoplayOverlay = doc.getElementById('autoplayOverlay');
-    const liveModeMeta = doc.querySelector('meta[name="programming-mode"][content="youtube_live"]');
-    const isYoutubeLiveMode = !!liveModeMeta;
+    const isYoutubeLiveMode = isMptvYoutubeLiveDocument(doc);
 
-    if (isYoutubeLiveMode && playButton) {
-      // O modo Live substitui o handler comum por um handler próprio que
-      // consulta o estado da transmissão no servidor. Clicar antes dessa
-      // substituição apenas fecha/atualiza o overlay comum e NÃO inicia a Live.
-      // O clone recebe __live=true somente depois que o handler especial está
-      // instalado; portanto, aguardamos esse sinal antes do primeiro clique.
-      if (playButton.__live !== true) return false;
+    if (isYoutubeLiveMode) {
+      installMptvLiveApiTracker(doc);
 
-      // O handler Live mantém o overlay visível como indicador de carregamento
-      // enquanto consulta o servidor. Não podemos usar o desaparecimento do
-      // overlay como confirmação nem repetir o clique a cada 100 ms.
-      if (playButton.dataset.multichannelStarted !== '1') {
-        try { playButton.click(); }
-        catch (error) { console.warn('[MPTV] Não foi possível iniciar o canal Live:', error); return false; }
-        playButton.dataset.multichannelStarted = '1';
+      // O hook Live e a API IFrame do YouTube são carregados em momentos
+      // diferentes. A existência de criarPlayerYouTube ou do botão não prova
+      // que YT.Player já esteja disponível. Se clicarmos antes disso, o canal
+      // pode consultar o status, mas falhar ao construir o player; ao trocar
+      // de canal a API já terminou de carregar e parece "se corrigir sozinha".
+      if (!playButton || playButton.__live !== true) return false;
+
+      let youtubeApiReady = false;
+      try {
+        const channelWindow = doc.defaultView;
+        youtubeApiReady = !!(channelWindow && channelWindow.YT &&
+          typeof channelWindow.YT.Player === 'function');
+      } catch (_) {}
+
+      if (!youtubeApiReady) {
+        try {
+          if (!doc.defaultView.__mptvYoutubeApiWaitLogged) {
+            doc.defaultView.__mptvYoutubeApiWaitLogged = true;
+            console.log('[MPTV] Canal Live detectado; aguardando a API YT.Player antes de iniciar.');
+          }
+        } catch (_) {}
+        return false;
       }
-      return true;
+
+      if (playButton.dataset.multichannelStarted !== '1') {
+        try {
+          playButton.click();
+          playButton.dataset.multichannelStarted = '1';
+          console.log('[MPTV] Clique de inicialização Live enviado ao canal.');
+        } catch (error) {
+          console.warn('[MPTV] Não foi possível iniciar o canal Live:', error);
+          return false;
+        }
+      }
+      // O supervisor é garantido mesmo se outra chamada ao watchdog já tiver
+      // marcado o botão como iniciado, mas o ciclo de recuperação não existir.
+      scheduleMptvLiveApiRetry(doc, playButton);
+
+      // Não encerra o watchdog só porque o clique foi enviado. Aguarda o canal
+      // confirmar programação ou estado offline; assim, falhas silenciosas
+      // continuam sendo acompanhadas sem exigir zapping manual.
+      return liveProgramReady(doc);
     }
 
     if (playButton && autoplayOverlay && !autoplayOverlay.classList.contains('hidden')) {
-      // Cada HTML de canal recria o overlay Ligar TV. Não marcar a tentativa
-      // como concluída antes de confirmar que o handler do canal realmente
-      // recebeu o clique e ocultou o overlay. Se o handler ainda não estiver
-      // pronto, retornamos false para tentar novamente no próximo intervalo.
-      try { playButton.click(); } catch (error) { console.warn('[MPTV] Não foi possível iniciar o canal:', error); }
+      if (playButton.dataset.multichannelStarted !== '1') {
+        try {
+          playButton.click();
+          playButton.dataset.multichannelStarted = '1';
+          console.log('[MPTV] Clique de reprodução enviado ao canal.');
+        } catch (error) {
+          console.warn('[MPTV] Não foi possível iniciar o canal:', error);
+        }
+      }
       if (!autoplayOverlay.classList.contains('hidden')) return false;
     }
+
     if (playButton && autoplayOverlay && autoplayOverlay.classList.contains('hidden')) {
       playButton.dataset.multichannelStarted = '1';
     }
 
-    // Em uma reativação da TV, o botão original já pode ter sido usado.
-    // Nesse caso, retoma os vídeos pausados diretamente.
     const videos = Array.from(doc.querySelectorAll('video'));
     if (videos.length) {
-      let requested = false;
-      videos.forEach(video => {
-        if (video.paused) {
-          requested = true;
+      let anyPlaying = false;
+      videos.forEach((video) => {
+        if (!video.paused && video.readyState >= 2) {
+          anyPlaying = true;
+          return;
+        }
+
+        if (video.paused && video.dataset.mptvPlayRequested !== '1') {
+          video.dataset.mptvPlayRequested = '1';
           try {
             const result = video.play();
-            if (result && typeof result.catch === 'function') result.catch(error => console.warn('[MPTV] Reprodução bloqueada:', error));
-          } catch (error) { console.warn('[MPTV] Falha ao retomar vídeo:', error); }
+            if (result && typeof result.then === 'function') {
+              result.then(() => {
+                if (video.paused) video.dataset.mptvPlayRequested = '';
+              }).catch(error => {
+                video.dataset.mptvPlayRequested = '';
+                console.warn('[MPTV] Reprodução bloqueada; nova tentativa será feita:', error);
+              });
+            }
+          } catch (error) {
+            video.dataset.mptvPlayRequested = '';
+            console.warn('[MPTV] Falha ao retomar vídeo:', error);
+          }
         }
+        if (!video.paused && video.readyState >= 2) anyPlaying = true;
       });
-      if (requested || videos.some(video => !video.paused)) return true;
+      return anyPlaying;
     }
+
+    // Alguns canais usam um player incorporado em vez de <video>.
+    // Só considera inicializado quando o iframe do player realmente existe.
+    const embeddedPlayer = doc.querySelector(
+      'iframe[src*="youtube.com/embed/"], iframe[src*="player.vimeo.com/"], iframe[src*="content.jwplatform.com/"]'
+    );
+    if (embeddedPlayer && embeddedPlayer.getAttribute('src')) return true;
+
     return false;
   };
 
-  if (attemptStart()) return;
-  timer = setInterval(() => {
+  const run = () => {
+    if (finished) return;
     attempts++;
-    if (attemptStart() || attempts >= 120) clearInterval(timer);
-  }, 100);
+    if (attemptStart()) {
+      finish('player/programação disponível');
+      return;
+    }
+    if (attempts >= maxAttempts) {
+      console.warn('[MPTV] Inicialização do canal não foi confirmada após 3 minutos; será retomada na próxima troca/reabertura.');
+      finish();
+    }
+  };
+
+  run();
+  if (!finished) {
+    window.__mptvChannelStartTimer = setInterval(run, 500);
+  }
 }
 
 async function turnOnMptvTv(event) {
@@ -3405,6 +3812,8 @@ function openChannel(channelId) {
 
   // A troca de canal não deve desligar a TV nem exigir um segundo clique.
   const switchSequence = ++mptvChannelSwitchSequence;
+  mptvLiveRetryGeneration++;
+  if (mptvLiveRetryTimer) { clearTimeout(mptvLiveRetryTimer); mptvLiveRetryTimer = null; }
   const keepTvOn = !!(tvIsOn || mptvTvSessionStarted || hasMptvTvStarted());
   if (keepTvOn) {
     tvIsOn = true;
@@ -3454,6 +3863,7 @@ function openChannel(channelId) {
       mptvTvSessionStarted = true;
       tvIsOn = true;
       document.body.classList.add('mptv-tv-authorized');
+      console.log('[MPTV] Sessão da TV preservada; iniciando canal automaticamente.');
     }
     const resumePreviousTvSession = hasMptvTvStarted() || (mptvTvWasOnBeforeChannelSwitch && tvIsOn);
     mptvChannelSwitchInProgress = false;
@@ -3508,7 +3918,9 @@ let channelListSequence = 0;
 
 async function isChannelDeleted(doc) {
   const data = doc.data() || {};
-  if (!data.url || typeof data.ownerId !== 'string' || !data.ownerId.trim()) return true;
+  // Ausência de URL/ownerId no índice público não prova que o canal foi apagado.
+  // Em documentos legados ou parcialmente sincronizados, mantenha o canal visível.
+  if (!data.url || typeof data.ownerId !== 'string' || !data.ownerId.trim()) return false;
   const key = doc.id + '|' + data.url;
   if (channelsConfirmed.has(key)) return false;
 
@@ -3543,79 +3955,137 @@ async function findDeletedChannels(snapshot) {
   return deleted;
 }
 
+let channelLoadSequence = 0;
+let channelLoadInProgress = false;
+
+function channelsFromSnapshot(snapshot, deletedIds = new Set()) {
+  const found = [];
+  snapshot.forEach(doc => {
+    if (deletedIds.has(doc.id)) return;
+    const data = doc.data() || {};
+    const channelId = data.channelId || doc.id;
+    if (!channelId || data.suspended === true || data.accountSuspended === true) return;
+    found.push({
+      channelId,
+      firestoreId: doc.id,
+      name: data.name || 'Canal sem nome',
+      logo: data.logo || '',
+      url: data.url || '',
+      isOffline: data.isOffline === true,
+      isAdultContent: data.isAdultContent === true,
+      category: data.category || '',
+      createdAt: data.createdAt || null
+    });
+  });
+  sortChannels(found);
+  return found;
+}
+
+function showChannelsFromSnapshot(snapshot) {
+  channels = channelsFromSnapshot(snapshot);
+  renderChannelList();
+  $('spinner').style.display = 'none';
+  applySubscriptionGate();
+  notifyConstructReady();
+  if (!channels.length) {
+    setStatus('Nenhum canal publicado foi encontrado na coleção channels do Firestore.', true);
+    $('retry').style.display = 'inline-block';
+    return false;
+  }
+  const params = new URLSearchParams(location.search);
+  const requested = params.get('channel');
+  const requestedNumber = params.get('number');
+  const directNumberChannel = requestedNumber != null ? findChannelByNumber(requestedNumber) : null;
+  const requestedChannel = channels.find(c => c.channelId === requested && !isAdultChannel(c));
+  const first = requestedChannel || directNumberChannel || zapChannels[0] || channels[0];
+  if (first && !currentChannelId) openChannel(first.channelId);
+  return true;
+}
+
+async function getPublicChannelsSnapshot() {
+  let lastError;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      // O timeout impede que a interface permaneça indefinidamente em "Carregando".
+      return await Promise.race([
+        hubDb.collection('channels').get({ source: 'server' }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Tempo esgotado ao consultar o Firestore')), 12000))
+      ]);
+    } catch (error) {
+      lastError = error;
+      console.warn('[PLAYER MULTICANAL] Consulta de canais falhou (' + attempt + '/3):', error);
+      if (attempt < 3) await new Promise(resolve => setTimeout(resolve, 700 * attempt));
+    }
+  }
+  throw lastError || new Error('Não foi possível consultar os canais.');
+}
+
 async function loadChannels() {
+  if (channelLoadInProgress) return;
+  channelLoadInProgress = true;
+  const sequence = ++channelLoadSequence;
   $('retry').style.display = 'none';
   $('spinner').style.display = 'block';
   setStatus('Consultando a coleção pública channels...');
   try {
-    // A coleção raiz channels é o índice público que o Gerador.html atualiza ao publicar.
-    const snapshot = await hubDb.collection('channels').get();
-    const deleted = await findDeletedChannels(snapshot);
-    const found = [];
-    snapshot.forEach(doc => {
-      if (deleted.has(doc.id)) return;
-      const data = doc.data() || {};
-      const channelId = data.channelId || doc.id;
-      if (!channelId || data.suspended === true || data.accountSuspended === true) return;
-      found.push({
-        channelId,
-        firestoreId: doc.id,
-        name: data.name || 'Canal sem nome',
-        logo: data.logo || '',
-        url: data.url || '',
-        isOffline: data.isOffline === true,
-        isAdultContent: data.isAdultContent === true,
-        category: data.category || '',
-        createdAt: data.createdAt || null
-      });
-    });
-    sortChannels(found);
-    channels = found;
-    renderChannelList();
-    $('spinner').style.display = 'none';
-    applySubscriptionGate();
-    notifyConstructReady();
-    if (!channels.length) {
-      setStatus('Nenhum canal publicado foi encontrado na coleção channels do Firestore.', true);
-      $('retry').style.display = 'inline-block';
-      return;
-    }
-    const params = new URLSearchParams(location.search);
-    const requested = params.get('channel');
-    const requestedNumber = params.get('number');
-    const directNumberChannel = requestedNumber != null ? findChannelByNumber(requestedNumber) : null;
-    const requestedChannel = channels.find(c => c.channelId === requested && !isAdultChannel(c));
-    const first = requestedChannel || directNumberChannel || zapChannels[0] || channels[0];
-    if (first) openChannel(first.channelId);
+    // A coleção raiz channels é o índice público atualizado pelo Gerador.html.
+    const snapshot = await getPublicChannelsSnapshot();
+    if (sequence !== channelLoadSequence) return;
 
-    // Mantém a lista sincronizada caso novos canais sejam publicados ou suspensos.
-    if (channelSnapshotUnsubscribe) channelSnapshotUnsubscribe();
-    channelSnapshotUnsubscribe = hubDb.collection('channels').onSnapshot(async snapshotNow => {
-      const sequence = ++channelListSequence;
-      const deletedNow = await findDeletedChannels(snapshotNow);
-      if (sequence !== channelListSequence) return;
-      const updated = [];
-      snapshotNow.forEach(doc => {
-        if (deletedNow.has(doc.id)) return;
-        const data = doc.data() || {};
-        const id = data.channelId || doc.id;
-        if (!id || data.suspended === true || data.accountSuspended === true) return;
-        updated.push({channelId:id,firestoreId:doc.id,name:data.name || 'Canal sem nome',logo:data.logo || '',url:data.url || '',isOffline:data.isOffline === true,isAdultContent:data.isAdultContent === true,category:data.category || '',createdAt:data.createdAt || null});
-      });
-      sortChannels(updated);
-      channels = updated;
+    // Primeiro mostra os canais sem esperar as verificações individuais de exclusão.
+    // Antes, cada canal podia aguardar até 6 segundos e deixar a tela presa no loading.
+    const hasChannels = showChannelsFromSnapshot(snapshot);
+
+    // A checagem de exclusão roda em segundo plano e nunca bloqueia a abertura do player.
+    findDeletedChannels(snapshot).then(deleted => {
+      if (sequence !== channelLoadSequence || !deleted.size) return;
+      channels = channelsFromSnapshot(snapshot, deleted);
       renderChannelList();
       applySubscriptionGate();
       notifyConstructReady();
       if (currentChannelId && !channels.some(c => c.channelId === currentChannelId)) {
         if (zapChannels.length) openChannel(zapChannels[0].channelId);
       }
-    }, error => console.warn('[PLAYER MULTICANAL] Listener de canais:', error));
+      console.log('[PLAYER MULTICANAL] Lista atualizada após verificação de exclusões.');
+    }).catch(error => console.warn('[PLAYER MULTICANAL] Verificação de exclusões adiada:', error));
+
+    if (!hasChannels) return;
+
+    // Listener em tempo real: a lista acompanha publicações, edições e suspensões.
+    if (channelSnapshotUnsubscribe) channelSnapshotUnsubscribe();
+    channelSnapshotUnsubscribe = hubDb.collection('channels').onSnapshot(snapshotNow => {
+      const listenerSequence = ++channelListSequence;
+      const updated = channelsFromSnapshot(snapshotNow);
+      channels = updated;
+      renderChannelList();
+      $('spinner').style.display = 'none';
+      applySubscriptionGate();
+      notifyConstructReady();
+      if (currentChannelId && !channels.some(c => c.channelId === currentChannelId)) {
+        if (zapChannels.length) openChannel(zapChannels[0].channelId);
+      }
+      // Verificação de exclusão também fica fora do caminho crítico do listener.
+      findDeletedChannels(snapshotNow).then(deletedNow => {
+        if (listenerSequence !== channelListSequence || !deletedNow.size) return;
+        channels = channelsFromSnapshot(snapshotNow, deletedNow);
+        renderChannelList();
+        applySubscriptionGate();
+        notifyConstructReady();
+      }).catch(error => console.warn('[PLAYER MULTICANAL] Verificação de exclusões do listener:', error));
+    }, error => {
+      console.warn('[PLAYER MULTICANAL] Listener de canais:', error);
+      if (!channels.length) {
+        setStatus('A conexão em tempo real falhou. Os canais já carregados continuam disponíveis.', true);
+        $('retry').style.display = 'inline-block';
+      }
+    });
   } catch(error) {
     console.error('[PLAYER MULTICANAL] Erro ao consultar canais:', error);
     $('spinner').style.display = 'none';
     setStatus('Falha ao consultar os canais no Firebase: ' + (error.message || error), true);
     $('retry').style.display = 'inline-block';
+  } finally {
+    if (sequence === channelLoadSequence) channelLoadInProgress = false;
   }
 }
 
