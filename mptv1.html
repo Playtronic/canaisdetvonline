@@ -2345,12 +2345,14 @@ function detectBroadcastChannelCounter(doc) {
   }
   broadcastChannelSelfCounts = selfCounts;
 
-  if (selfCounts && frameId !== broadcastOnlineChannelId && !/[.#$\[\]\/]/.test(frameId)) {
-    broadcastFrameRef = firebase.database().ref('onlineUsers/' + frameId);
-    broadcastFrameRef.on('value', snapshot => {
-      broadcastFrameValue = snapshot.val() || {};
-      updateBroadcastOnlineCount();
-    }, error => console.warn('[PLAYER MULTICANAL] Falha ao ler onlineUsers/' + frameId + ':', error));
+  if (selfCounts && frameId && !/[.#$\[\]\/]/.test(frameId)) {
+    // CHANNEL_ID/meta[name=channel-id] é a chave que o próprio Gerador usa
+    // em onlineUsers. Não somamos o ID Firestore com o ID interno: isso pode
+    // misturar árvores diferentes e produzir uma contagem divergente.
+    if (broadcastFrameRef) broadcastFrameRef.off();
+    broadcastFrameRef = null;
+    broadcastFrameValue = {};
+    attachBroadcastOnlineListener(frameId);
   }
   // Canal sem contador próprio: o MPTV registra a presença por ele.
   if (!selfCounts && broadcastOnlineChannelId) {
@@ -2361,27 +2363,19 @@ function detectBroadcastChannelCounter(doc) {
 
 function countChannelSessions(viewers) {
   const now = Date.now();
-  return Object.keys(viewers).filter(key => {
-    // Entradas "mptv_" repetem a sessão que o próprio canal já registrou.
-    if (key.startsWith('mptv_')) return false;
-    const lastSeen = Number(viewers[key] && viewers[key].lastHeartbeat || 0);
-    return lastSeen > 0 && now - lastSeen < 45000;
+  return Object.keys(viewers || {}).filter(key => {
+    const viewer = viewers[key];
+    if (!viewer || viewer.isActive === false) return false;
+    const lastSeen = Number(viewer.lastHeartbeat || 0);
+    const age = now - lastSeen;
+    return Number.isFinite(lastSeen) && lastSeen > 0 && age >= 0 && age < 45000;
   }).length;
 }
 
 function countBroadcastOnlineUsers(viewers) {
-  const now = Date.now();
-  const activeUsers = new Set();
-  Object.keys(viewers || {}).forEach(key => {
-    const viewer = viewers[key];
-    if (!viewer || viewer.isActive === false) return;
-    const lastSeen = Number(viewer.lastHeartbeat || viewer.timestamp || 0);
-    if (!lastSeen || now - lastSeen > 60000) return;
-    // O iframe do canal e a moldura do player podem registrar a mesma pessoa.
-    // Contamos UIDs únicos para não duplicar um espectador com duas sessões.
-    activeUsers.add(viewer.uid ? String(viewer.uid) : 'session:' + key);
-  });
-  return activeUsers.size;
+  // Mesmo critério usado pelo Gerador: uma sessão ativa com heartbeat nos
+  // últimos 45 segundos equivale a um espectador conectado.
+  return countChannelSessions(viewers);
 }
 
 function updateBroadcastOnlineCount() {
@@ -2460,17 +2454,18 @@ async function registerBroadcastPresence(channelId, user = null) {
       sessionStart: now
     };
 
-    // A limpeza automática não pode impedir o registro da presença.
+    // Aguarda o servidor registrar a limpeza automática antes do set.
+    // Uma falha no onDisconnect não pode impedir a presença normal.
+    let disconnectReady = Promise.resolve();
     try {
-      const disconnectPromise = presenceRef.onDisconnect().remove();
-      if (disconnectPromise && typeof disconnectPromise.catch === 'function') {
-        disconnectPromise.catch(error =>
-          console.warn('[PLAYER MULTICANAL] onDisconnect indisponível:', error));
-      }
+      disconnectReady = Promise.resolve(presenceRef.onDisconnect().remove()).catch(error => {
+        console.warn('[PLAYER MULTICANAL] onDisconnect indisponível:', error);
+      });
     } catch (disconnectError) {
       console.warn('[PLAYER MULTICANAL] onDisconnect indisponível:', disconnectError);
     }
 
+    await disconnectReady;
     await presenceRef.set(presenceData);
     if (generation !== broadcastPresenceGeneration || channelId !== broadcastOnlineChannelId) {
       presenceRef.remove().catch(() => {});
@@ -2917,7 +2912,7 @@ function installMptvLiveApiTracker(channelDocument) {
   }
 }
 
-function scheduleMptvLiveApiRetry(channelDocument, playButton) {
+function scheduleMptvLiveApiRetry(channelDocument, playButton, initialRequestCount) {
   if (!channelDocument || !playButton) return;
 
   // O ciclo pertence ao documento atualmente exibido no iframe.
@@ -2939,8 +2934,9 @@ function scheduleMptvLiveApiRetry(channelDocument, playButton) {
   let retryInFlight = false;
   let checkTimer = null;
   let lastClickAt = startedAt;
-  let initialRequestCount = 0;
-  try { initialRequestCount = Number(channelDocument.defaultView.__mptvLiveApiRequestCount) || 0; } catch (_) {}
+  if (!Number.isFinite(initialRequestCount)) {
+    try { initialRequestCount = Number(channelDocument.defaultView.__mptvLiveApiRequestCount) || 0; } catch (_) { initialRequestCount = 0; }
+  }
 
   const isCurrentDocument = () => {
     try {
@@ -3158,18 +3154,27 @@ function startMptvChannelPlaybackWhenReady() {
       }
 
       if (playButton.dataset.multichannelStarted !== '1') {
+        // Captura o contador ANTES do clique. A consulta pode começar de forma
+        // síncrona dentro do listener; capturá-lo depois fazia o watchdog
+        // interpretar uma chamada bem-sucedida como se nenhuma tivesse ocorrido.
+        let requestCountBeforeClick = 0;
+        try { requestCountBeforeClick = Number(doc.defaultView.__mptvLiveApiRequestCount) || 0; } catch (_) {}
+        scheduleMptvLiveApiRetry(doc, playButton, requestCountBeforeClick);
         try {
           playButton.click();
+          // Este marcador significa apenas que o evento foi enviado. A
+          // confirmação real continua sendo feita pelo watchdog.
           playButton.dataset.multichannelStarted = '1';
           console.log('[MPTV] Clique de inicialização Live enviado ao canal.');
         } catch (error) {
+          playButton.dataset.multichannelStarted = '';
           console.warn('[MPTV] Não foi possível iniciar o canal Live:', error);
           return false;
         }
+      } else {
+        // Recupera o watchdog caso uma execução anterior tenha sido interrompida.
+        scheduleMptvLiveApiRetry(doc, playButton);
       }
-      // O supervisor é garantido mesmo se outra chamada ao watchdog já tiver
-      // marcado o botão como iniciado, mas o ciclo de recuperação não existir.
-      scheduleMptvLiveApiRetry(doc, playButton);
 
       // Não encerra o watchdog só porque o clique foi enviado. Aguarda o canal
       // confirmar programação ou estado offline; assim, falhas silenciosas
