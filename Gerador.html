@@ -11020,7 +11020,16 @@ if (!isOffline && isPublished) {
         }
         
         const viewers = snapshot.val();
-        const totalCount = Object.keys(viewers).length;
+        const now = Date.now();
+        // Mesmo critério do MPTV: somente sessões ativas com heartbeat
+        // válido nos últimos 45 segundos. Entradas antigas não são espectadores.
+        const totalCount = Object.keys(viewers || {}).filter((key) => {
+            const viewer = viewers[key];
+            if (!viewer || viewer.isActive === false) return false;
+            const lastSeen = Number(viewer.lastHeartbeat || 0);
+            const age = now - lastSeen;
+            return Number.isFinite(lastSeen) && lastSeen > 0 && age >= 0 && age < 45000;
+        }).length;
         
         console.log('✅ ' + totalCount + ' espectadores para ' + channel.name);
         
