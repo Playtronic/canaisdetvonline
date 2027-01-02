@@ -14858,6 +14858,7 @@ window.fetch = function(input, init){
       if (!db) { warn("Firestore nao disponivel"); return; }
       _liveStatusUnsub = db.collection("liveStatus_yt").doc(CH)
         .onSnapshot(function(snap){
+          if (!_livePageIsActive) return;
           if (!snap.exists){ log("liveStatus_yt/" + CH + " ainda nao existe"); return; }
           aplicarStatusLive(snap.data());
         }, function(err){
@@ -14866,15 +14867,54 @@ window.fetch = function(input, init){
       log("listener Firestore ativo em liveStatus_yt/" + CH);
     } catch(e) { warn("iniciarListenerFirestore:", e.message); }
   }
-  /* [v63-patcher:p1] refreshManual aceita forceFresh + atalho global */
+  /* [MPTV-race-fix] Uma consulta por documento/canal; aborta ao sair do iframe. */
+  var _refreshManualInFlight = null;
+  var _refreshManualController = null;
+  var _refreshManualSequence = 0;
+  var _livePageIsActive = true;
+
+  // Ao trocar de canal, o navegador descarrega este documento do iframe.
+  // Abortamos a requisição antiga e impedimos que qualquer resposta tardia
+  // tente atualizar um player que já não está visível.
+  window.addEventListener("pagehide", function(){
+    _livePageIsActive = false;
+    _refreshManualSequence++;
+    if (_refreshManualController) {
+      try { _refreshManualController.abort(); } catch (_) {}
+    }
+    _refreshManualController = null;
+    _refreshManualInFlight = null;
+  });
+  window.addEventListener("pageshow", function(){
+    _livePageIsActive = true;
+  });
+
   function refreshManual(forceFresh) {
+    if (!_livePageIsActive) return Promise.resolve(null);
+
+    // O clique inicial, o watchdog e o timer periódico podem coincidir.
+    // Compartilham a mesma Promise em vez de disparar consultas concorrentes.
+    if (_refreshManualInFlight) return _refreshManualInFlight;
+
+    var requestSequence = ++_refreshManualSequence;
+    var controller = (typeof AbortController === "function") ? new AbortController() : null;
+    _refreshManualController = controller;
     var url = REFRESH_CF + "?ytId=" + encodeURIComponent(CH) +
               (FS_CHANNEL_ID ? "&channelId=" + encodeURIComponent(FS_CHANNEL_ID) : "") +
               (forceFresh ? "&fresh=1" : "") +
               "&_=" + Date.now();
-    return fetch(url, { cache: "no-store" })
-      .then(function(r){ return r.json(); })
+
+    var requestOptions = { cache: "no-store" };
+    if (controller) requestOptions.signal = controller.signal;
+
+    var request = fetch(url, requestOptions)
+      .then(function(r){
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
       .then(function(d){
+        // Uma resposta só pode atualizar o mesmo documento que iniciou a chamada.
+        if (!_livePageIsActive || requestSequence !== _refreshManualSequence) return null;
         if (d && d.success){
           aplicarStatusLive({
             ytId: CH,
@@ -14887,7 +14927,25 @@ window.fetch = function(input, init){
         }
         return d;
       })
-      .catch(function(e){ warn("refreshManual:", e.message); return null; });
+      .catch(function(e){
+        if (e && e.name === "AbortError") {
+          log("refreshManual cancelada: o canal deixou de estar ativo.");
+          return null;
+        }
+        if (_livePageIsActive && requestSequence === _refreshManualSequence)
+          warn("refreshManual:", e && e.message ? e.message : e);
+        return null;
+      })
+      .then(function(result){
+        if (requestSequence === _refreshManualSequence) {
+          _refreshManualInFlight = null;
+          _refreshManualController = null;
+        }
+        return result;
+      });
+
+    _refreshManualInFlight = request;
+    return request;
   }
 
   // [v63-patcher:p1] atalho global — força revalidação pulando o Tier 1
