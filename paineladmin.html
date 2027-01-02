@@ -93,6 +93,12 @@ select option {
 .badge-acc-suspended{background:#9b59b6}
 .card-meta{font-size:.85rem;color:rgba(255,255,255,.75);line-height:1.5;word-break:break-word}
 .card-meta b{color:#fdbb2d}
+.online-count{display:inline-flex;align-items:center;gap:6px;margin:8px 0 2px;padding:5px 10px;border-radius:20px;background:rgba(46,204,113,.14);border:1px solid rgba(46,204,113,.35);color:#8ff0b0;font-size:.82rem;font-weight:700;white-space:nowrap}
+.online-count::before{content:"";width:7px;height:7px;border-radius:50%;background:#2ecc71;box-shadow:0 0 7px rgba(46,204,113,.8)}
+.online-count.is-loading{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);color:rgba(255,255,255,.65)}
+.online-count.is-loading::before{background:#aaa;box-shadow:none}
+.online-count.is-error{background:rgba(231,76,60,.12);border-color:rgba(231,76,60,.3);color:#ff9b9b}
+.online-count.is-error::before{background:#e74c3c;box-shadow:none}
 
 .card-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .card-actions button{padding:8px 12px;border:none;border-radius:6px;font-size:.78rem;font-weight:bold;cursor:pointer;transition:all .15s;white-space:nowrap}
@@ -363,15 +369,19 @@ select option {
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
 <script>
 const firebaseConfig = {
   apiKey: "AIzaSyAfD0QOlAVb50612u6siwCxzfZfGmgEB2E",
   authDomain: "playtronic-tv.firebaseapp.com",
+  databaseURL: "https://playtronic-tv-default-rtdb.firebaseio.com",
   projectId: "playtronic-tv"
 };
 if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const dbAdmin = firebase.firestore();
+// Mesma origem de presença usada pelo MPTV/Gerador: Realtime Database /onlineUsers/{channelId}.
+const dbPresence = firebase.database();
 const CF = 'https://us-central1-playtronic-tv.cloudfunctions.net';
 
 const YT_QUOTA_LIMIT = 10000;
@@ -384,10 +394,103 @@ let activeTab = 'channels';
 let regenFrameReady = false;
 let isRepublishing = false;
 let quotaInterval = null;
+let presenceRefreshInterval = null;
+const presenceListeners = new Map();
+const presenceDataByChannel = new Map();
+const onlineCounts = Object.create(null);
+const presenceErrors = Object.create(null);
+const PRESENCE_HEARTBEAT_TTL_MS = 45000;
 
 const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const fmtDate = ms => ms ? new Date(ms).toLocaleString('pt-BR') : '—';
 const fmtNum = n => Number(n||0).toLocaleString('pt-BR');
+
+// Lê as sessões em onlineUsers/{channelId} e ignora heartbeats expirados.
+function presenceTimestampMs(value){
+  if (value == null) return 0;
+  if (typeof value === 'object') {
+    if (typeof value.toMillis === 'function') return value.toMillis();
+    if (Number.isFinite(Number(value.seconds))) return Number(value.seconds) * 1000;
+    if (Number.isFinite(Number(value._seconds))) return Number(value._seconds) * 1000;
+  }
+  const n = Number(value);
+  if (Number.isFinite(n) && n > 0) return n < 1000000000000 ? n * 1000 : n;
+  const parsed = Date.parse(String(value));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+function countActivePresenceSessions(raw, now){
+  if (!raw || typeof raw !== 'object') return 0;
+  return Object.keys(raw).reduce((total, sessionKey) => {
+    const session = raw[sessionKey];
+    if (!session || typeof session !== 'object') return total;
+    const heartbeat = presenceTimestampMs(
+      session.lastHeartbeat != null ? session.lastHeartbeat : session.timestamp
+    );
+    const age = now - heartbeat;
+    return heartbeat > 0 && age >= -5000 && age <= PRESENCE_HEARTBEAT_TTL_MS ? total + 1 : total;
+  }, 0);
+}
+function updateChannelOnlineBadge(channelId){
+  const id = String(channelId || '');
+  const count = onlineCounts[id];
+  const failed = !!presenceErrors[id];
+  const label = failed ? 'Espectadores: indisponível'
+    : count == null ? 'Espectadores: …'
+    : 'Espectadores: ' + fmtNum(count);
+  document.querySelectorAll('.card[data-cid]').forEach(card => {
+    if (String(card.dataset.cid || '') !== id) return;
+    const badge = card.querySelector('[data-online-count]');
+    if (!badge) return;
+    badge.textContent = label;
+    badge.classList.toggle('is-loading', count == null && !failed);
+    badge.classList.toggle('is-error', failed);
+    badge.title = failed
+      ? 'Não foi possível ler a presença deste canal no Realtime Database.'
+      : 'Sessões com heartbeat nos últimos 45 segundos.';
+  });
+}
+function refreshOnlinePresenceCounts(){
+  const now = Date.now();
+  presenceDataByChannel.forEach((data, channelId) => {
+    onlineCounts[channelId] = countActivePresenceSessions(data, now);
+    updateChannelOnlineBadge(channelId);
+  });
+}
+function stopChannelPresenceMonitoring(){
+  presenceListeners.forEach(listener => {
+    try { listener.ref.off('value', listener.callback); } catch (_) {}
+  });
+  presenceListeners.clear();
+  presenceDataByChannel.clear();
+  Object.keys(onlineCounts).forEach(k => delete onlineCounts[k]);
+  Object.keys(presenceErrors).forEach(k => delete presenceErrors[k]);
+  if (presenceRefreshInterval) {
+    clearInterval(presenceRefreshInterval);
+    presenceRefreshInterval = null;
+  }
+}
+function startChannelPresenceMonitoring(channels){
+  stopChannelPresenceMonitoring();
+  const ids = Array.from(new Set((channels || [])
+    .map(c => String(c && c.channelId || '').trim()).filter(Boolean)));
+  ids.forEach(channelId => {
+    const ref = dbPresence.ref('onlineUsers/' + channelId);
+    const callback = snapshot => {
+      presenceDataByChannel.set(channelId, snapshot.val() || {});
+      delete presenceErrors[channelId];
+      refreshOnlinePresenceCounts();
+    };
+    ref.on('value', callback, error => {
+      console.warn('[admin] falha ao ler presença de ' + channelId + ':', error);
+      presenceErrors[channelId] = true;
+      onlineCounts[channelId] = null;
+      updateChannelOnlineBadge(channelId);
+    });
+    presenceListeners.set(channelId, { ref, callback });
+  });
+  // Recalcula periodicamente para expirar sessões mesmo sem novas alterações no nó.
+  presenceRefreshInterval = setInterval(refreshOnlinePresenceCounts, 5000);
+}
 function closeModal(id){ document.getElementById(id).classList.remove('active'); }
 
 async function callCF(name, body){
@@ -945,6 +1048,7 @@ auth.onAuthStateChanged(async u => {
     document.getElementById('loginScreen').style.display = 'block';
     document.getElementById('mainContent').style.display = 'none';
     if (quotaInterval) { clearInterval(quotaInterval); quotaInterval = null; }
+    stopChannelPresenceMonitoring();
     return;
   }
   document.getElementById('loginScreen').style.display = 'none';
@@ -988,6 +1092,7 @@ async function loadChannels(){
     const d = await callCF('adminListAllChannels', {});
     allChannels = d.channels || [];
     renderChannels();
+    startChannelPresenceMonitoring(allChannels);
   } catch(e) {
     document.getElementById('listChannels').innerHTML = '<div class="empty" style="color:#ff6b6b">Erro: '+esc(e.message)+'</div>';
   }
@@ -1071,8 +1176,13 @@ function renderChannels(){
           '<b>Categoria:</b> '+esc(c.category||'—')+' · <b>Criado:</b> '+fmtDate(c.createdAt)+
           (c.suspendReason ? '<br><b>Motivo:</b> '+esc(c.suspendReason) : '') +
         '</div>' +
+        '<span class="online-count'+(presenceErrors[c.channelId] ? ' is-error' : onlineCounts[c.channelId] == null ? ' is-loading' : '')+'" data-online-count>'+(
+          presenceErrors[c.channelId] ? 'Espectadores: indisponível' :
+          onlineCounts[c.channelId] == null ? 'Espectadores: …' :
+          'Espectadores: '+fmtNum(onlineCounts[c.channelId])
+        )+'</span>' +
       '</div>' +
-      '<div class="card-actions">' +
+      '<div class="card-actions">'
         (c.url ? '<button class="btn-view" data-a="view">Ver</button>' : '') +
         '<button class="btn-republish" data-a="republish">🔄 Republicar</button>' +
         '<button class="btn-edit" data-a="edit" title="Abre o Gerador completo para editar todas as telas (1 a 5)">✏️ Editar</button>' +
