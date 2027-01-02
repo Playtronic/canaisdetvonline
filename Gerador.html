@@ -12669,49 +12669,55 @@ console.log("Preenchendo formulário...");
 
         // ==================== FUNÇÕES AUXILIARES GLOBAIS ====================
         
-        // Converte links compartilhados do Google Drive em URL de imagem.
-        // O arquivo precisa estar acessível para qualquer pessoa com o link.
-        function normalizarUrlImagemDrive(url) {
-            const u = String(url || '').trim();
-            if (!u) return '';
-            let id = '';
+        // Converte links compartilhados do Google Drive em possíveis URLs diretas de imagem.
+        // O Drive pode responder de forma diferente conforme o tipo de compartilhamento/arquivo.
+        function obterCandidatasUrlImagem(url) {
+            const original = String(url || '').trim();
+            if (!original) return [];
             try {
-                const parsed = new URL(u);
-                if (!/(^|\.)drive\.google\.com$/i.test(parsed.hostname)) return u;
-                id = parsed.searchParams.get('id') || '';
+                const parsed = new URL(original);
+                if (!/(^|\.)drive\.google\.com$/i.test(parsed.hostname)) return [original];
+                let id = parsed.searchParams.get('id') || '';
                 const match = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
                 if (!id && match) id = match[1];
-                if (!id) return u;
-                return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1200';
-            } catch (_) { return u; }
+                if (!id) return [original];
+                const resourceKey = parsed.searchParams.get('resourcekey');
+                const extra = resourceKey ? '&resourcekey=' + encodeURIComponent(resourceKey) : '';
+                return [
+                    'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(id) + extra,
+                    'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1600' + extra,
+                    'https://lh3.googleusercontent.com/d/' + encodeURIComponent(id)
+                ];
+            } catch (_) { return [original]; }
         }
 
-        // 🔥 [LOGO-FIX v1] Valida se uma URL é realmente uma imagem carregável
+        // 🔥 Valida a imagem tentando os formatos de entrega pública do Google Drive.
         async function validarImagemUrl(url) {
             if (!url || typeof url !== 'string') return '';
-            const u = normalizarUrlImagemDrive(url);
-            if (!u) return '';
-            if (!/^https?:\/\//i.test(u)) return '';
-            return new Promise((resolve) => {
-                const img = new Image();
-                let done = false;
-                const finalizar = (result) => {
-                    if (done) return;
-                    done = true;
-                    img.onload = img.onerror = null;
-                    resolve(result);
-                };
-                const timer = setTimeout(() => finalizar(''), 6000);
-                img.onload = () => {
-                    clearTimeout(timer);
-                    finalizar(img.naturalWidth > 0 && img.naturalHeight > 0 ? u : '');
-                };
-                img.onerror = () => {
-                    clearTimeout(timer);
-                    finalizar('');
-                };
-                try { img.src = u; } catch (e) { clearTimeout(timer); finalizar(''); }
-            });
+            const candidatas = obterCandidatasUrlImagem(url);
+            for (const candidata of candidatas) {
+                if (!/^https?:\/\//i.test(candidata)) continue;
+                const carregada = await new Promise((resolve) => {
+                    const img = new Image();
+                    let done = false;
+                    const finalizar = (result) => {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(timer);
+                        img.onload = img.onerror = null;
+                        resolve(result);
+                    };
+                    const timer = setTimeout(() => finalizar(''), 7000);
+                    img.onload = () => finalizar(img.naturalWidth > 0 && img.naturalHeight > 0 ? candidata : '');
+                    img.onerror = () => finalizar('');
+                    try {
+                        img.referrerPolicy = 'no-referrer';
+                        img.src = candidata;
+                    } catch (_) { finalizar(''); }
+                });
+                if (carregada) return carregada;
+            }
+            return '';
         }
 
         // 🔥 [LOGO-FIX v1] Função para atualizar o preview da logo (agora async e valida a URL)
