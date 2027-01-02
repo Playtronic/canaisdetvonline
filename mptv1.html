@@ -2337,9 +2337,11 @@ function detectBroadcastChannelCounter(doc) {
   try {
     const meta = doc.querySelector('meta[name="channel-id"]');
     frameId = String((meta && meta.content) || '').trim();
-    selfCounts = !!frameId && Array.from(doc.scripts).some(script =>
-      script.textContent.includes('function inicializarContagemEspectadores') &&
-      /const ENABLE_DEBUG = true\b/.test(script.textContent));
+    // ENABLE_DEBUG controla apenas logs; não pode decidir se o canal tem contador.
+    const hasGeneratorMeta = !!doc.querySelector('meta[name="generator"][content="Gerador de TV Online"]');
+    const hasOwnViewerCounter = Array.from(doc.scripts).some(script =>
+      /function\s+inicializarContagemEspectadores\s*\(/.test(script.textContent));
+    selfCounts = !!frameId && hasGeneratorMeta && hasOwnViewerCounter;
   } catch (error) {
     console.warn('[PLAYER MULTICANAL] Não foi possível ler o contador do canal:', error);
   }
