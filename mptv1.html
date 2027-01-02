@@ -2917,7 +2917,7 @@ function installMptvLiveApiTracker(channelDocument) {
   }
 }
 
-function scheduleMptvLiveApiRetry(channelDocument, playButton, initialRequestCount) {
+function scheduleMptvLiveApiRetry(channelDocument, playButton) {
   if (!channelDocument || !playButton) return;
 
   // O ciclo pertence ao documento atualmente exibido no iframe.
@@ -2939,13 +2939,8 @@ function scheduleMptvLiveApiRetry(channelDocument, playButton, initialRequestCou
   let retryInFlight = false;
   let checkTimer = null;
   let lastClickAt = startedAt;
-  // O baseline é capturado antes do primeiro clique. Se for lido aqui,
-  // a consulta iniciada pelo clique inicial já estará contabilizada e será
-  // confundida com "nenhuma consulta disparada".
-  if (!Number.isFinite(Number(initialRequestCount))) {
-    initialRequestCount = 0;
-    try { initialRequestCount = Number(channelDocument.defaultView.__mptvLiveApiRequestCount) || 0; } catch (_) {}
-  }
+  let initialRequestCount = 0;
+  try { initialRequestCount = Number(channelDocument.defaultView.__mptvLiveApiRequestCount) || 0; } catch (_) {}
 
   const isCurrentDocument = () => {
     try {
@@ -3036,9 +3031,7 @@ function scheduleMptvLiveApiRetry(channelDocument, playButton, initialRequestCou
     let forceRefresh;
     try { forceRefresh = win.__liveForceRefresh; } catch (_) {}
     if (typeof forceRefresh !== 'function') {
-      // O documento ainda pode estar terminando o boot do Gerador.
-      // Aguarda por tempo limitado; o limite geral de 120s continua valendo.
-      scheduleCheck(1000);
+      scheduleCheck(500);
       return;
     }
 
@@ -3071,6 +3064,24 @@ function scheduleMptvLiveApiRetry(channelDocument, playButton, initialRequestCou
       if (getProgramState() === 'loaded') {
         finish('programação recebida após consulta forçada');
         return;
+      }
+
+      // A API pode responder isLive=true sem que o listener do botão tenha
+      // recebido o clique inicial (por exemplo, se o hook do canal terminou
+      // de instalar durante a inicialização do iframe). Nesse caso, apenas
+      // repetir refreshLiveStatus não inicia o player: é necessário reenviar
+      // o acionamento do canal depois que a consulta anterior terminou.
+      if (clickRetries < maxClickRetries &&
+          Date.now() - lastClickAt >= 2200) {
+        clickRetries++;
+        lastClickAt = Date.now();
+        try {
+          console.warn('[MPTV] API Live consultada, mas o canal continua sem programação; reenviando acionamento ' +
+            clickRetries + '/' + maxClickRetries + '.');
+          playButton.click();
+        } catch (error) {
+          console.warn('[MPTV] Reenvio do acionamento após consulta Live falhou:', error);
+        }
       }
       scheduleCheck(Math.min(7000, 1800 + apiRetries * 450));
     });
@@ -3164,12 +3175,6 @@ function startMptvChannelPlaybackWhenReady() {
         return false;
       }
 
-      // Registra o contador antes do clique: o fetch pode começar
-      // sincronamente no listener do botão e incrementar o contador antes
-      // de scheduleMptvLiveApiRetry ser chamado.
-      let liveRequestBaseline = 0;
-      try { liveRequestBaseline = Number(channelWindow.__mptvLiveApiRequestCount) || 0; } catch (_) {}
-
       if (playButton.dataset.multichannelStarted !== '1') {
         try {
           playButton.click();
@@ -3180,9 +3185,9 @@ function startMptvChannelPlaybackWhenReady() {
           return false;
         }
       }
-      // O supervisor recebe o baseline anterior ao clique inicial, para
-      // distinguir a consulta original de uma ausência real de requisição.
-      scheduleMptvLiveApiRetry(doc, playButton, liveRequestBaseline);
+      // O supervisor é garantido mesmo se outra chamada ao watchdog já tiver
+      // marcado o botão como iniciado, mas o ciclo de recuperação não existir.
+      scheduleMptvLiveApiRetry(doc, playButton);
 
       // Não encerra o watchdog só porque o clique foi enviado. Aguarda o canal
       // confirmar programação ou estado offline; assim, falhas silenciosas
