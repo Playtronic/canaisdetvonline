@@ -3799,6 +3799,8 @@ function openChannel(channelId) {
 
   // A troca de canal não deve desligar a TV nem exigir um segundo clique.
   const switchSequence = ++mptvChannelSwitchSequence;
+  // Invalida imediatamente qualquer watchdog/resposta associada ao canal anterior.
+  // A consulta antiga é abortada pelo pagehide do documento dentro do iframe.
   mptvLiveRetryGeneration++;
   if (mptvLiveRetryTimer) { clearTimeout(mptvLiveRetryTimer); mptvLiveRetryTimer = null; }
   const keepTvOn = !!(tvIsOn || mptvTvSessionStarted || hasMptvTvStarted());
