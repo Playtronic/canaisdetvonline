@@ -14907,11 +14907,35 @@ window.fetch = function(input, init){
     var requestOptions = { cache: "no-store" };
     if (controller) requestOptions.signal = controller.signal;
 
-    var request = fetch(url, requestOptions)
-      .then(function(r){
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return r.json();
-      })
+    // Retenta falhas transitórias da Cloud Function sem abrir chamadas paralelas.
+    function _waitLiveRetry(ms) {
+      return new Promise(function(resolve){ setTimeout(resolve, ms); });
+    }
+    function _fetchLiveWithRetry(attempt) {
+      if (!_livePageIsActive || requestSequence !== _refreshManualSequence) return Promise.resolve(null);
+      return fetch(url, requestOptions).then(function(r){
+        return r.json().catch(function(){ return {}; }).then(function(d){
+          if (!r.ok || !d || d.success !== true) {
+            var err = new Error("HTTP " + r.status + (d && d.error ? " — " + d.error : ""));
+            err.status = r.status;
+            err.retryable = !!(d && d.retryable) || r.status === 408 || r.status === 429 || r.status >= 500;
+            throw err;
+          }
+          return d;
+        });
+      }).catch(function(error){
+        if (error && error.name === "AbortError") throw error;
+        var retryable = error && (error.retryable || !Number.isFinite(error.status));
+        if (!retryable || attempt >= 3) throw error;
+        var delay = attempt === 1 ? 1800 : 4200;
+        warn("refreshLiveStatus falhou na tentativa " + attempt + "; nova tentativa em " + delay + "ms:", error.message);
+        return _waitLiveRetry(delay).then(function(){
+          return _fetchLiveWithRetry(attempt + 1);
+        });
+      });
+    }
+
+    var request = _fetchLiveWithRetry(1)
       .then(function(d){
         // Uma resposta só pode atualizar o mesmo documento que iniciou a chamada.
         if (!_livePageIsActive || requestSequence !== _refreshManualSequence) return null;
